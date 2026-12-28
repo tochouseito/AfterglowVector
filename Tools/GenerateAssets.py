@@ -309,7 +309,7 @@ PRIVATE_MODELS = {
 }
 
 
-def jpeg_to_png(raw):
+def texture_png(raw, limit):
     # CueEngine のテクスチャ入力は PNG と DDS。追加パッケージ不要の Windows 標準機能で変換
     command = """
     $ErrorActionPreference = 'Stop'
@@ -319,15 +319,25 @@ def jpeg_to_png(raw):
     $stream.Position = 0
     $image = [Drawing.Image]::FromStream($stream)
     try {
+        $ratio = [Math]::Min(1.0, [double]MAXIMUM / [Math]::Max($image.Width, $image.Height))
+        $w = [Math]::Max(1, [int]($ratio * $image.Width))
+        $h = [Math]::Max(1, [int]($ratio * $image.Height))
+        $bitmap = [Drawing.Bitmap]::new($w, $h)
+        $g = [Drawing.Graphics]::FromImage($bitmap)
+        $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.DrawImage($image, 0, 0, $w, $h)
+        $g.Dispose()
         $out = [IO.MemoryStream]::new()
-        $image.Save($out, [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Save($out, [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Dispose()
         $out.WriteTo([Console]::OpenStandardOutput())
     } finally {
         $image.Dispose()
         $stream.Dispose()
     }
     """
-    result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                             command.replace("MAXIMUM", str(limit))],
                             input=raw, stdout=subprocess.PIPE, check=True)
     if not result.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("PNG 変換に失敗")
@@ -377,15 +387,15 @@ def import_glb(root, art, shape):
         label = space + "_" + hashlib.sha256(raw).hexdigest()[:20]
         tid = asset_id("local/tex/" + label)
         dst = root / "Textures" / (label + ".png")
-        if img["mimeType"] == "image/jpeg":
-            raw = jpeg_to_png(raw)
-        elif img["mimeType"] != "image/png":
+        if img["mimeType"] not in ("image/png", "image/jpeg"):
             raise ValueError(f"非対応の画像形式です {path}")
-        put(dst, raw)
+        limit = 256 if shape in ("Heli", "Drone", "Ace", "Ship", "Bomber") else 512
+        if not dst.is_file() or struct.unpack_from(">II", dst.read_bytes(), 16) != (limit, limit):
+            put(dst, texture_png(raw, limit))
         put(dst.with_suffix(".png.cuemeta"), f"version=1\nassetId={tid}\ntype=Texture\ncolorSpace={space}\n")
         return tid
 
-    # 両機の GLB は機首 +Z。Y 軸で 180 度回転させ、CueEngine の前方 -Z に合わせる
+    # 既存の自機・敵機は機首 +Z。新規モデルは PrepareModels.py で前方 -Z に調整済み
     sign = -1 if shape in ("Player", "Fighter") else 1
     model = Model()
     for p in doc["meshes"][0]["primitives"]:

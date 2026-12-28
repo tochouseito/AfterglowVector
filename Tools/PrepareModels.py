@@ -1,6 +1,6 @@
 """Tripo の大きな GLB をゲーム用に軽量化する。Blender 5.3 同梱の meshoptimizer を実行時だけ使用。
 
-python Tools/PrepareModels.py PlayerB Boss
+python -B Tools/PrepareModels.py PlayerB Boss
 入力 Intermediate/Tripo/Raw/<shape>.glb
 出力 Intermediate/Tripo/Prepared/<shape>.glb
 """
@@ -16,7 +16,7 @@ from GenerateAssets import PROJECT, put
 ROOT = PROJECT / "Intermediate" / "Tripo"
 # 三角形数の目標と、機首を -Z に合わせる Y 軸回転（度）
 TARGET = {
-    "PlayerB": (42000, 0), "PlayerC": (42000, 0), "Boss": (42000, 0),
+    "PlayerB": (42000, 0), "PlayerC": (42000, 180), "Boss": (42000, 0),
     "Bomber": (18000, 0), "Ace": (16000, 0), "Drone": (9000, 0),
     "Heli": (19000, 0), "Ship": (18000, 0)
 }
@@ -33,6 +33,10 @@ def simplify(lib, data, position, uv, indices, count, n, budget):
     weights = (flt*2)(.1, .1)
     limit = min(n, budget * 3)
     used = fn(dest, base+indices, n, base+position, count, 12, base+uv, 8, weights, 2, None, limit, 1, 0, None)
+    if used > limit * 1.25:
+        # 分断の多いモデルだけ微細な独立パーツを除き、UV 境界の縮約も許す
+        flags = (1 << 3) | (1 << 5)
+        used = fn(dest, dest, used, base+position, count, 12, base+uv, 8, weights, 2, None, limit, 1, flags, None)
     if not (0 < used <= n and used % 3 == 0):
         raise ValueError("無効なインデックス数")
     return dest[:used]
