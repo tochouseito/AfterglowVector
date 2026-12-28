@@ -28,6 +28,7 @@ struct Session
     {
         g.intro = k_introDuration;
         g.page = a_page;
+        g.menuTime = k_menuDuration;
         g.cursor = a_cursor;
         g.timer = hold = 0;
         if (a_page == Page::Fly)
@@ -166,14 +167,14 @@ struct Session
             else
                 return;
             g.confirming = false;
-            page(g.previous, g.previous == Page::Title ? 2 : 1);
+            page(g.previous, g.previous == Page::MainMenu ? 2 : 1);
             return;
         }
         g.cursor = (8 + g.cursor + vertical) % 8;
         if (i.cancel || (g.cursor == 7 && i.ok))
         {
             g.settings = original;
-            page(g.previous, g.previous == Page::Title ? 2 : 1);
+            page(g.previous, g.previous == Page::MainMenu ? 2 : 1);
             return;
         }
         if (g.cursor == 6 && i.ok)
@@ -187,7 +188,7 @@ struct Session
             else
             {
                 save = true;
-                page(g.previous, g.previous == Page::Title ? 2 : 1);
+                page(g.previous, g.previous == Page::MainMenu ? 2 : 1);
             }
             return;
         }
@@ -224,7 +225,7 @@ struct Session
         if (g.page == Page::Title && g.intro < k_introDuration)
         {
             // スキップしたフレームの決定操作をメニューに渡さない
-            g.intro = i.ok ? k_introDuration : std::min(k_introDuration, g.intro + dt);
+            g.intro = (i.ok || i.start) ? k_introDuration : std::min(k_introDuration, g.intro + dt);
             if (k_introDuration - g.intro < .0001f)
                 g.intro = k_introDuration;
             return;
@@ -238,10 +239,21 @@ struct Session
         switch (g.page)
         {
         case Page::Title:
+            if (i.ok || i.start)
+            {
+                // 空と光点の時間を引き継ぎ、ロゴと機体だけを移動する
+                const float idle = g.timer;
+                page(Page::MainMenu);
+                g.timer = idle;
+                g.menuTime = 0;
+            }
+            break;
+        case Page::MainMenu:
+            g.menuTime = v ? k_menuDuration : std::min(k_menuDuration, g.menuTime + dt);
             select(5, v);
-            g.previous = Page::Title;
+            g.previous = Page::MainMenu;
             if (i.cancel)
-                page(Page::Quit);
+                page(Page::Title);
             else if (i.ok)
             {
                 if (g.cursor < 2)
@@ -268,7 +280,7 @@ struct Session
             select(3, h);
             g.craft = g.cursor;
             if (i.cancel)
-                page(Page::Title, g.practice ? 1 : 0);
+                page(Page::MainMenu, g.practice ? 1 : 0);
             else if (i.ok)
                 page(Page::Confirm);
             break;
@@ -310,11 +322,11 @@ struct Session
         case Page::Retry:
         case Page::Quit:
             select(2, h ? h : v);
-            if (g.previous == Page::Title)
+            if (g.previous == Page::MainMenu)
             {
                 if (i.ok || i.cancel)
                 {
-                    page(Page::Title, 4);
+                    page(Page::MainMenu, 4);
                 }
             }
             else if (i.cancel || (i.ok && !g.cursor))
@@ -396,7 +408,7 @@ struct Session
                     page(Page::Result);
                 }
                 else
-                    page(Page::Title, 3);
+                    page(Page::MainMenu, 3);
             }
             break;
         case Page::Failed:

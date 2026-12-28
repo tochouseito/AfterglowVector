@@ -32,10 +32,9 @@ class StageView
     }
     void place(Object root, Shape shape, Tint tint, V p, V size, V angles = {})
     {
-        constexpr const char *names[] = {"Box",      "Ball",   "Floor",   "WallA", "WallB",   "Pillar",
-                                         "Overhang", "Player", "Fighter", "Line",  "PlayerB", "PlayerC",
-                                         "Bomber",   "Boss",   "Heli",    "Drone", "Ace",     "Ship",
-                                         "Logo"};
+        constexpr const char *names[] = {"Box",    "Ball",    "Floor", "WallA",   "WallB",   "Pillar", "Overhang",
+                                         "Player", "Fighter", "Line",  "PlayerB", "PlayerC", "Bomber", "Boss",
+                                         "Heli",   "Drone",   "Ace",   "Ship",    "Logo"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         auto &pool = m_pools[int(shape)][int(tint)];
@@ -161,9 +160,10 @@ class StageView
     void draw(Object root, const Session &s)
     {
         auto &g = s.g;
-        const bool title = g.page == Page::Title, select = g.page == Page::Select || g.page == Page::Confirm;
+        const bool title = g.page == Page::Title || g.page == Page::MainMenu,
+                   select = g.page == Page::Select || g.page == Page::Confirm;
         const bool front = title || select || g.page == Page::Ranking ||
-                           ((g.page == Page::Settings || g.page == Page::Quit) && g.previous == Page::Title);
+                           ((g.page == Page::Settings || g.page == Page::Quit) && g.previous == Page::MainMenu);
         m_view = s.flight.view;
         m_fov = g.fov;
         if (front)
@@ -171,7 +171,7 @@ class StageView
             m_fov = 50;
             m_view.eye = {0, 0, 0};
             if (title)
-                TitleSequence{g.intro, g.timer, g.imageLogo}.orient(m_view, m_fov);
+                TitleSequence::from(g).orient(m_view, m_fov);
             else
                 m_view.orient(0, 0, 0, m_fov);
         }
@@ -196,9 +196,8 @@ class StageView
         {
             if (title)
             {
-                TitleSequence{g.intro, g.timer, g.imageLogo}.draw(m_view,
-                    [&](Shape type, Tint tint, V position, V size, V rotation)
-                    { place(root, type, tint, position, size, rotation); });
+                TitleSequence::from(g).draw(m_view, [&](Shape type, Tint tint, V position, V size, V rotation)
+                                            { place(root, type, tint, position, size, rotation); });
                 return;
             }
             pane(root, .5f, .5f, 1.2f, 1.2f, Tint::Dark, 120);

@@ -98,7 +98,7 @@ class Interface final
         }
 
         /// @brief 字形を16マス内の直線で組み、プレイ時と同じシアンの翼端を持つロゴにする
-        void insignia(float progress = 1, float sweep = -1) const
+        void insignia(float progress = 1, float sweep = -1, float large = 0) const
         {
             struct Stroke
             {
@@ -167,6 +167,8 @@ class Interface final
                                          {78, 16, 71, 16},
                                          {71, 16, 71, 10}};
             const float count = static_cast<float>(sizeof(k_logo) / sizeof(Stroke));
+            const float unit = 3.85f * (1 + large);
+            const float ox = 65 + 111 * large, oy = 68 + 80 * large;
             float written = progress * count;
             for (const auto &segment : k_logo)
             {
@@ -177,36 +179,55 @@ class Interface final
                 float y = segment.y + (segment.endY - segment.y) * u;
                 const bool shine = sweep >= 0 && std::abs(segment.x - sweep) < 1.4f;
                 const auto color = segment.x < 20 || u < 1.f || shine ? Tint::White : Tint::Cyan;
-                stroke(65 + segment.x * 3.85f, 68 + segment.y * 3.85f, 65 + x * 3.85f,
-                       68 + y * 3.85f, shine ? 4.25f : 3.5f, color);
+                stroke(ox + segment.x * unit, oy + segment.y * unit, ox + x * unit, oy + y * unit,
+                       (shine ? 4.25f : 3.5f) * (1 + large), color);
                 if (u < 1.f)
-                    stroke(63 + x * 3.85f, 68 + y * 3.85f, 67 + x * 3.85f, 68 + y * 3.85f, 6, Tint::Gold);
+                    stroke(ox - 2 + x * unit, oy + y * unit, ox + 2 + x * unit, oy + y * unit, 6, Tint::Gold);
                 written -= 1;
             }
         }
 
-        /// @brief 画面右半分を機体の展示に空ける
+        /// @brief 公開版でも立体ロゴと同じ軌道で線画を移動する
+        void fallback_logo() const
+        {
+            if (game.imageLogo)
+                return;
+            const float large = 1 - TitleSequence::from(game).menu;
+            const float shine = std::fmod(game.timer + 4.8f, 6.f);
+            const float sweep = shine < 1.f ? shine * 88 : -1.f;
+            insignia(TitleSequence::ease(game.intro, TitleSequence::k_writeStart, 3.20f), sweep, large);
+            const float underline = TitleSequence::ease(game.intro, 2.24f, 3.33f);
+            if (underline > .01f)
+                strip(64 + 110 * large, 148 + 137 * large, 306 * (1 + large) * underline, 3);
+            if (game.page == Page::MainMenu && game.menuTime >= k_menuDuration)
+                text(64, 154, 306, "A F T E R G L O W    V E C T O R", 34);
+        }
+
+        /// @brief 開始できる時だけ案内を出し、左右の矢印をゆっくり寄せる
         void title() const
         {
-            const float t = game.intro;
-            if (!game.imageLogo)
+            fallback_logo();
+            if (game.intro < k_introDuration)
             {
-                const float shine = std::fmod(game.timer + 4.8f, 6.f);
-                const float sweep = shine < 1.f ? shine * 88 : -1.f;
-                insignia(TitleSequence::ease(t, TitleSequence::k_writeStart, 3.20f), sweep);
-                const float underline = TitleSequence::ease(t, 2.24f, 3.33f);
-                if (underline > .01f)
-                    strip(64, 148, 306 * underline, 3);
-            }
-            if (t < 3.91f && (t < 1.62f || t > 1.97f))
-                text(750, 478, 162, game.pad ? "A    スキップ" : "Enter   スキップ", 32);
-            if (t < 3.32f)
+                if (game.intro < 1.62f || game.intro > 1.97f)
+                    text(750, 478, 162, game.pad ? "A    スキップ" : "Enter   スキップ", 32);
                 return;
-            if (!game.imageLogo)
-            {
-                const float sub = TitleSequence::ease(t, 3.32f, 3.85f);
-                text(64 - 38 * (1 - sub), 154, 306, "A F T E R G L O W    V E C T O R", 34);
             }
+
+            text(368, 380, 224, "PRESS START BUTTON", 40);
+            for (float side : {-1.f, 1.f})
+            {
+                const float x = 480 + side * (128 + 5 * std::sin(3.6f * game.timer));
+                stroke(x, 400, x + side * 9, 391, 3, Tint::Gold);
+                stroke(x, 400, x + side * 9, 409, 3, Tint::Gold);
+                stroke(x + side * 16, 400, x + side * 71, 400, 2, Tint::White);
+            }
+        }
+
+        /// @brief 画面右半分を機体の展示に空ける
+        void main_menu() const
+        {
+            fallback_logo();
             constexpr const char *k_menu[] = {"作戦開始", "大渓谷練習", "設定", "ランキング", "終了    Alt+F4"};
             constexpr const char *k_tip[] = {"救援航空隊の先導機となり、５つの戦場を飛び抜けろ。",
                                              "大渓谷を単独飛行。練習のスコアは記録されません。",
@@ -215,13 +236,14 @@ class Interface final
                                              "Alt+F4 またはウィンドウ右上の × で終了します。"};
             for (int i = 0; i < 5; ++i)
             {
-                const float start = 3.83f + i * .095f;
+                const float t = game.menuTime;
+                const float start = .39f + i * .025f;
                 if (t < start)
                     break;
-                float offset = 38 * (1 - TitleSequence::ease(t, start, start + .23f));
+                float offset = 38 * (1 - TitleSequence::ease(t, start, start + .11f));
                 option(i, 64 - offset, 219 + i * 45.0f, 256, k_menu[i]);
             }
-            if (t < k_introDuration)
+            if (game.menuTime < k_menuDuration)
                 return;
 
             // 既存の選択枠の外側に光の両端を伸縮させる
@@ -280,7 +302,7 @@ class Interface final
                 hint("Enter   保存     /     Esc   元に戻す", "A   保存     /     B   元に戻す");
                 return;
             }
-            const bool notice = game.noticeTime > 0 && !game.notice.empty() && game.previous == Page::Title;
+            const bool notice = game.noticeTime > 0 && !game.notice.empty() && game.previous == Page::MainMenu;
             header("設定   /   OPTIONS", notice ? game.notice : "左右で変更し、「適用」で保存");
             constexpr const char *k_names[] = {"解像度", "描画品質", "垂直同期", "上下反転", "画面の揺れ", "画面回転"};
             constexpr const char *k_resolution[] = {"1920 x 1080", "1280 x 720", "2560 x 1440"};
@@ -335,11 +357,11 @@ class Interface final
         /// @brief ゲーム終了・撤退・再挑戦の誤操作を防ぐ確認
         void confirm_action() const
         {
-            if (game.page == Page::Quit && game.previous == Page::Title)
+            if (game.page == Page::Quit && game.previous == Page::MainMenu)
             {
                 strip(210, 184, 540, 4);
                 text(210, 188, 540, "Alt+F4 またはウィンドウ右上の × で終了します。", 53);
-                hint("Esc   タイトルへ戻る", "B   タイトルへ戻る");
+                hint("Esc   メニューへ戻る", "B   メニューへ戻る");
                 return;
             }
             const auto question =
@@ -709,7 +731,7 @@ class Interface final
             if (game.previous == Page::Result)
                 hint("← →   航路切替     /     Enter   総合成績へ", "十字キー左右   航路切替     /     A   総合成績へ");
             else
-                hint("← →   航路切替     /     Enter   タイトルへ", "十字キー左右   航路切替     /     A   タイトルへ");
+                hint("← →   航路切替     /     Enter   メニューへ", "十字キー左右   航路切替     /     A   メニューへ");
         }
 
         /// @brief 現在の画面だけを提出し、画面遷移を起こす操作は呼出元に任せる
@@ -719,6 +741,9 @@ class Interface final
             {
             case Page::Title:
                 title();
+                break;
+            case Page::MainMenu:
+                main_menu();
                 break;
             case Page::Select:
             case Page::Confirm:

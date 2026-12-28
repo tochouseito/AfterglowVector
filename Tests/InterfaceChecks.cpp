@@ -67,7 +67,9 @@ struct Frame
 void transitions()
 {
     av::Game game;
-    assert(Frame(game).contains("Alt+F4"));
+    assert(Frame(game).contains("PRESS START BUTTON") && !Frame(game).contains("作戦開始"));
+    game.page = av::Page::MainMenu;
+    assert(Frame(game).contains("Alt+F4") && !Frame(game).contains("PRESS START BUTTON"));
     game.page = av::Page::Settings;
     game.confirming = true;
     game.timer = 3.5f;
@@ -156,7 +158,7 @@ int main()
             game.pad = i % 2 != 0;
             game.route = i % 3;
             game.practice = i % 5 == 0;
-            game.cursor = i % (game.page == av::Page::Title ? 5 : 8);
+            game.cursor = i % (game.page == av::Page::MainMenu ? 5 : 8);
             game.gauge = i % 2 == 0 ? 100.0f : 18.0f;
             game.hp = i % 2 == 0 ? 2 : 100;
             game.invincible = static_cast<float>(i % 3);

@@ -74,6 +74,7 @@ enum class Tint
 enum class Page
 {
     Title,
+    MainMenu,
     Select,
     Confirm,
     Launch,
@@ -96,8 +97,8 @@ enum class Page
 struct Input
 {
     float x{}, y{}, throttle{};
-    bool gun{}, missile{}, special{}, leftRoll{}, rightRoll{}, pause{}, ok{}, cancel{}, up{}, down{}, left{}, right{},
-        skip{}, pad{};
+    bool gun{}, missile{}, special{}, leftRoll{}, rightRoll{}, pause{}, start{}, ok{}, cancel{}, up{}, down{}, left{},
+        right{}, skip{}, pad{};
 };
 struct Enemy
 {
@@ -140,10 +141,12 @@ struct Settings
     bool vsync{true}, invert{}, bank{true}, rumble{true};
 };
 inline constexpr float k_introDuration = 4.5f;
+inline constexpr float k_menuDuration = .6f;
 struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
     float intro = k_introDuration;
+    float menuTime = k_menuDuration;
     bool imageLogo{};
     Page page{Page::Title}, previous{Page::Title};
     int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, stageBaseline{},

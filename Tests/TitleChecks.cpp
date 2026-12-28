@@ -34,9 +34,11 @@ void draw_title(const Game &g)
     std::map<Tint, Screen> logo;
     std::map<Tint, float> widths;
     View view;
-    TitleSequence{g.intro, g.timer, g.imageLogo}.orient(view, 50);
+    const auto sequence = TitleSequence::from(g);
+    const float scale = 1 + .64f * (1 - sequence.menu);
+    sequence.orient(view, 50);
     assert(view.forward.y > 0);
-    TitleSequence{g.intro, g.timer, g.imageLogo}.draw(
+    sequence.draw(
         view,
         [&](Shape shape, Tint tint, V p, V size, V rot)
         {
@@ -50,8 +52,15 @@ void draw_title(const Game &g)
                 const auto upper = view.project(offset(offset(p, view.right, -size.x / 2), view.up, size.y / 2));
                 const auto lower = view.project(offset(offset(p, view.right, size.x / 2), view.up, -size.y / 2));
                 widths[tint] = (lower.x - upper.x) * 960;
-                assert(upper.x > 0 && upper.y > 0 && lower.x < (tint == Tint::White ? .52f : .54f));
-                assert(lower.y < 219.f / 540);
+                assert(upper.x > 0 && upper.y > 0 && lower.x < 1 && lower.y < 1);
+                if (g.page == Page::Title && g.intro == k_introDuration)
+                {
+                    // 影マスクの余白は4σ。外側の1σを除き、3σまでが開始案内の上に収まることを調べる
+                    const float margin = tint == Tint::Dark ? 6 * scale : 0;
+                    assert(lower.y * 540 - margin < 380);
+                }
+                if (sequence.menu == 1)
+                    assert(lower.x < .54f && lower.y < 219.f / 540);
             }
             count(shape, tint);
         });
@@ -64,17 +73,22 @@ void draw_title(const Game &g)
         const float dx = 960 * (shadow.x - face.x), dy = 540 * (shadow.y - face.y);
         if (g.intro >= 2.54f && g.intro <= 2.60f)
         {
-            assert(dx > 15 && dy > 26 && widths.at(Tint::White) > 475 && widths.at(Tint::Dark) < 452);
+            assert(dx > 15 * scale && dy > 26 * scale && widths.at(Tint::White) > 475 * scale &&
+                   widths.at(Tint::Dark) < 452 * scale);
         }
         if (g.intro >= 3.1f)
         {
-            assert(std::abs(dx - 5) < .01f && std::abs(dy - 8) < .01f);
-            assert(std::abs(widths.at(Tint::White) - 432) < .01f && std::abs(widths.at(Tint::Dark) - 480) < .01f);
-            assert(std::abs(960 * (edge.x - face.x) - 2) < .01f && std::abs(540 * (edge.y - face.y) - 2.5f) < .01f);
+            assert(std::abs(face.x - (.5f - .25f * sequence.menu)) < .0001f);
+            assert(std::abs(face.y - (.392f - .19f * sequence.menu)) < .0001f);
+            assert(std::abs(dx - 5 * scale) < .01f && std::abs(dy - 8 * scale) < .01f);
+            assert(std::abs(widths.at(Tint::White) - 432 * scale) < .01f &&
+                   std::abs(widths.at(Tint::Dark) - 480 * scale) < .01f);
+            assert(std::abs(960 * (edge.x - face.x) - 2 * scale) < .01f &&
+                   std::abs(540 * (edge.y - face.y) - 2.5f * scale) < .01f);
         }
     }
     int widgets = 0;
-    bool start = false, skip = false;
+    bool start = false, skip = false, prompt = false;
     auto rectangle = [&](float x, float y, float w, float h)
     {
         assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1 && y + h <= 1);
@@ -88,6 +102,7 @@ void draw_title(const Game &g)
             if (g.imageLogo)
                 assert(text.find("A F T E R") == std::string_view::npos);
             start |= text == "作戦開始";
+            prompt |= text == "PRESS START BUTTON";
             skip |= text.find("スキップ") != std::string_view::npos;
         },
         [&](float x, float y, float w, float h, float) { rectangle(x, y, w, h); },
@@ -97,10 +112,15 @@ void draw_title(const Game &g)
         assert(logo.size() == (g.imageLogo ? 3u : 0u));
     if (g.intro < 1.5f)
         assert(skip && !start);
+    assert(prompt == (g.page == Page::Title && g.intro == k_introDuration));
     if (g.intro == k_introDuration)
     {
-        assert(!skip && start);
-        assert((counts[{Shape::Player, Tint::White}] == 1));
+        assert(!skip);
+        assert((counts[{Shape::Player, Tint::White}] == int(sequence.menu > 0)));
+        if (g.page == Page::Title)
+            assert(!start);
+        if (sequence.menu == 1)
+            assert(start);
     }
 }
 } // namespace
@@ -133,9 +153,19 @@ int main()
             input = {};
             input.ok = true;
             s.update(input, dt);
+            assert(s.g.page == Page::MainMenu && s.g.menuTime == 0);
+            for (int i = 0; i <= hz; ++i)
+            {
+                draw_title(s.g);
+                s.update({}, dt);
+            }
+            assert(s.g.menuTime == k_menuDuration);
+            s.update(input, dt);
             assert(s.g.page == Page::Select);
             input = {};
             input.cancel = true;
+            s.update(input, dt);
+            assert(s.g.page == Page::MainMenu && s.g.menuTime == k_menuDuration);
             s.update(input, dt);
             assert(s.g.page == Page::Title && s.g.intro == k_introDuration);
             s.start_intro();

@@ -26,6 +26,17 @@ int main()
     s.update(av::controls(f), 1.f / 60);
     assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration && s.g.timer > 0);
     f = {};
+    f.keys[static_cast<unsigned>(Key::Escape)] = press;
+    s.update(av::controls(f), 1.f / 60);
+    assert(s.g.page == av::Page::Title);
+    f = {};
+    f.keys[static_cast<unsigned>(Key::Enter)] = press;
+    s.update(av::controls(f), 1.f / 60);
+    f.keys[static_cast<unsigned>(Key::Enter)] = cue::k_inputDown;
+    for (int t = 0; t < 60; ++t)
+        s.update(av::controls(f), 1.f / 60);
+    assert(s.g.page == av::Page::MainMenu && s.g.cursor == 0);
+    f = {};
     auto &pad = f.gamepads[1];
     pad.isConnected = true;
     s.start_intro();
@@ -42,6 +53,15 @@ int main()
         pad.buttons = {};
         s.update(av::controls(f), 1.f / 60);
     };
+    tap(B::A);
+    assert(s.g.page == av::Page::MainMenu);
+    tap(B::B);
+    assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration);
+    s.start_intro();
+    tap(B::Start);
+    assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration);
+    tap(B::Start);
+    assert(s.g.page == av::Page::MainMenu);
     tap(B::Down);
     tap(B::A);
     tap(B::Right);

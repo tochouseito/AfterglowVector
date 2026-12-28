@@ -12,6 +12,7 @@ struct TitleSequence
     float time;
     float idle;
     bool imageLogo{};
+    float menu{};
 
     /// @brief 始点と終点で速度をゼロにする
     static float ease(float t, float start, float end)
@@ -20,7 +21,14 @@ struct TitleSequence
         return u * u * (3.f - 2.f * u);
     }
 
-    /// @brief 画面左上に向けてせり出し、落下後は短い跳ね返りを一度だけ入れる
+    /// @brief 立体ロゴと線画で同じ移動曲線を使う
+    static TitleSequence from(const Game &g)
+    {
+        const float progress = g.page == Page::MainMenu ? ease(g.menuTime, 0, k_menuDuration) : 0.f;
+        return {g.intro, g.timer, g.imageLogo, progress};
+    }
+
+    /// @brief 中央にせり出したロゴを着地させ、開始入力で左上に収める
     template <class Place, class Band>
     void draw_logo(const View &a_view, V a_facing, Place &a_place, Band &a_band) const
     {
@@ -33,9 +41,11 @@ struct TitleSequence
         const float bounce = std::clamp((time - 2.86f) / .23f, 0.f, 1.f);
         const float lift = (1 - fall * fall) + .16f * 4 * bounce * (1 - bounce);
         const float depth = 1.15f / (1 + .12f * lift);
-        const float zoom = reveal * 1.15f / depth;
-        const float x = .068f + (.25f + .014f * lift - .068f) * reveal;
-        const float y = .14f + (.202f - .03f * lift - .14f) * reveal;
+        const float large = 1 - menu;
+        const float size = reveal * (1 + .64f * large);
+        const float zoom = size * 1.15f / depth;
+        const float x = .068f + (.25f + .25f * large + .014f * lift - .068f) * reveal;
+        const float y = .14f + (.202f + .19f * large - .03f * lift - .14f) * reveal;
         // 各層を960×540の基準座標で揃え、カメラ姿勢や奥行きによるずれを防ぐ
         auto layer = [&](Tint tint, float dx, float dy, float w, float h, float z, float thickness)
         {
@@ -44,9 +54,8 @@ struct TitleSequence
                     {w * scale, h * scale, thickness}, a_facing);
         };
         // 影のマスクは周囲に24pxの余白を持つ。手前に浮くほど影を離し、輪郭を小さくする
-        const float shadow = reveal * (1 - .065f * lift);
-        layer(Tint::Dark, (5 + 11 * lift) * reveal, (8 + 19 * lift) * reveal, 480 * shadow, 192 * shadow, 1.24f,
-              .0001f);
+        const float shadow = size * (1 - .065f * lift);
+        layer(Tint::Dark, (5 + 11 * lift) * size, (8 + 19 * lift) * size, 480 * shadow, 192 * shadow, 1.24f, .0001f);
         layer(Tint::Steel, 2 * zoom, 2.5f * zoom, 436 * zoom, 149 * zoom, depth + .001f, .0006f);
         layer(Tint::White, 0, 0, 432 * zoom, 144 * zoom, depth, .0001f);
 
@@ -113,7 +122,7 @@ struct TitleSequence
         };
         const bool approach = t < 1.74f;
         const float reveal = ease(t, .03f, .72f);
-        const float settle = ease(t, 2.68f, 3.98f);
+        const float settle = menu;
         const float panel = ease(t, 2.12f, 3.35f);
         if (approach)
         {
@@ -136,10 +145,13 @@ struct TitleSequence
             else
             {
                 // 雲の上でもロゴが読めるよう、残光が届く位置にだけ濃紺の帯を入れる
-                const float right = .407f * ease(t, 1.89f, k_writeStart);
-                band(Tint::Dark, right - .225f, .186f, .45f, .176f, 96);
-                band(Tint::Cyan, right - .002f, .186f, .004f, .176f, 95);
-                band(Tint::Steel, right - .225f, .097f, .45f, .003f, 94);
+                const float large = 1 - menu;
+                const float w = .45f + .31f * large, h = .176f + .155f * large;
+                const float y = .186f + .202f * large;
+                const float right = (.407f + .473f * large) * ease(t, 1.89f, k_writeStart);
+                band(Tint::Dark, right - w / 2, y, w, h, 96);
+                band(Tint::Cyan, right - .002f, y, .004f, h, 95);
+                band(Tint::Steel, right - w / 2, y - h / 2, w, .003f, 94);
             }
             for (int j = 0; j < 22; ++j)
             {
@@ -167,7 +179,7 @@ struct TitleSequence
                 beam(Tint::White, tailX, y, .62f + side * .008f, .51f, .0015f, z + 6.9f);
             }
         }
-        if (t > 2.68f)
+        if (settle > 0)
         {
             // 旋回の終端で待機時の姿勢に接続する
             float sway = idle * .49f;

@@ -51,7 +51,8 @@ inline Input controls(const cue::GameInputFrame &f)
         i.special |= button(B::Y);
         i.leftRoll |= button(B::L1);
         i.rightRoll |= button(B::R1);
-        i.pause |= button(B::Start);
+        i.start = button(B::Start);
+        i.pause |= i.start;
         break;
     }
     return i;

@@ -62,6 +62,8 @@ struct Pilot
     void start(int a_craft, bool a_practice = false)
     {
         assert(g.page == Page::Title);
+        press(&Input::ok);
+        assert(g.page == Page::MainMenu);
         if (a_practice)
             press(&Input::down);
         press(&Input::ok);
@@ -291,11 +293,34 @@ void game_over()
     assert(!p.registration && g.records.empty());
 }
 
+/// @brief 開始待ち、各項目からの復帰、タイトルへの戻りを確かめる
+void menu_navigation()
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.press(&Input::cancel);
+    assert(g.page == Page::Title);
+    p.press(&Input::start);
+    int cursor = 0;
+    for (Page destination : {Page::Select, Page::Select, Page::Settings, Page::Ranking, Page::Quit})
+    {
+        p.press(&Input::ok);
+        assert(g.page == destination);
+        p.press(&Input::cancel);
+        assert(g.page == Page::MainMenu && g.cursor == cursor && g.menuTime == av::k_menuDuration);
+        p.press(&Input::down);
+        ++cursor;
+    }
+    p.press(&Input::cancel);
+    assert(g.page == Page::Title && g.intro == av::k_introDuration);
+}
+
 /// @brief 画面変更の取り消し、無応答での復元、適用フラグを確認する
 void display_options()
 {
     Pilot p;
     const auto &g = p.g;
+    p.press(&Input::ok);
     p.press(&Input::down);
     p.press(&Input::down);
     p.press(&Input::ok);
@@ -304,7 +329,7 @@ void display_options()
     p.press(&Input::right);
     assert(g.settings.resolution != resolution);
     p.press(&Input::cancel);
-    assert(g.page == Page::Title && g.settings.resolution == resolution);
+    assert(g.page == Page::MainMenu && g.settings.resolution == resolution);
     Input ok{};
     ok.ok = true;
     for (bool accept : {false, true})
@@ -324,11 +349,11 @@ void display_options()
         else
         {
             const int begin = p.frames;
-            p.await_page(Page::Title, 905);
+            p.await_page(Page::MainMenu, 905);
             assert(p.frames - begin >= 898 && p.session.display && !p.session.save);
             assert(g.settings.resolution == resolution);
         }
-        assert(g.page == Page::Title && !g.confirming);
+        assert(g.page == Page::MainMenu && !g.confirming);
     }
 }
 
@@ -337,6 +362,7 @@ void special_and_skip()
 {
     Pilot p;
     const auto &g = p.g;
+    p.press(&Input::ok);
     p.press(&Input::ok);
     p.press(&Input::ok);
     p.press(&Input::ok);
@@ -445,6 +471,7 @@ int main()
     canyon_timing();
     practice_retry();
     game_over();
+    menu_navigation();
     display_options();
     special_and_skip();
     return 0;
