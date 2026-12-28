@@ -208,7 +208,9 @@ void campaign(int a_craft, int a_route, bool a_automatic, bool a_skipMission = f
     assert(g.bossKilled && g.successes == (a_skipMission ? (a_automatic ? 4 : 3) : 5));
     p.await_page(Page::Ending, 245);
     p.await_page(Page::Credits, 485);
-    p.await_page(Page::Ranking, 365);
+    p.await_page(Page::Result, 365);
+    assert(g.previous == Page::Credits);
+    p.press(&Input::ok);
     assert(g.page == Page::Ranking && g.route == a_route);
     p.press(&Input::right);
     assert(g.route == 3 - a_route);
@@ -373,6 +375,60 @@ void special_and_skip()
         p.step();
     assert(!g.special && g.gauge == 0 && std::abs(g.world - world - 1.5f) < .002f);
 }
+/// @brief 誘導の有無以外の条件を固定し、二重加算と任務失敗時の誤発火を検出する
+void guidance_points()
+{
+    for (int stage = 1; stage <= 7; ++stage)
+    {
+        for (bool success : {true, false})
+            for (bool steer : {true, false})
+            {
+                av::Game g{};
+                g.stage = stage;
+                g.mission = success ? 2 : 3;
+                g.length = av::k_length[stage];
+                g.points = 100;
+                av::Guidance guide;
+                for (int i = 0; i < 3; ++i)
+                {
+                    auto p = av::Guidance::ring(g, i);
+                    g.x = steer ? p.x : 0.f;
+                    g.s = p.s + 1;
+                    guide.update(g, {g.x, 0, p.s - 1}, .02f);
+                    guide.update(g, {g.x, 0, p.s - 1}, .02f);
+                }
+                const bool earned = stage > 1 && stage < 7 && success && steer;
+                assert(g.guided == earned && g.points == (earned ? 2100 : 100));
+                assert(g.rings == (stage >= 2 && stage <= 6 && success ? (steer ? 3 : 1) : 0));
+            }
+    }
+}
+
+/// @brief 右岸では無入力で中央を維持し、3機の捕捉時間と練習の全長を測る
+void canyon_timing()
+{
+    Pilot pilot;
+    pilot.start(0, true);
+    const auto &g = pilot.g;
+    // 300 m の前衛だけ先に処理し、右岸進入前から手を離す
+    while (g.s < 1100 && pilot.frames < 1400)
+        pilot.fly();
+    assert(g.hp == 100 && g.kills == 3);
+    while (g.s < 1920 && pilot.frames < 2000)
+        pilot.step();
+    assert(g.hp == 100 && g.mission == 1);
+    int ticks = 0;
+    while (ticks < 120 && std::count_if(g.enemies.begin(), g.enemies.end(), [](auto &e) { return e.locked; }) < 3)
+    {
+        ++ticks;
+        pilot.step();
+    }
+    assert(ticks < 120);
+    while (g.page == Page::Fly && pilot.frames < 8200)
+        pilot.fly();
+    assert(g.page == Page::Clear && std::abs(g.elapsed - 120.f) < .1f);
+    std::printf("Canyon lock %d ticks, duration %.3f s\n", ticks, g.elapsed);
+}
 } // namespace
 
 /// @brief 作戦、分岐、敗北、練習を画面操作から検証する
@@ -385,6 +441,8 @@ int main()
         campaign(craft, 2, craft == 0, craft == 0);
     }
     campaign(2, 1, false, false, true);
+    guidance_points();
+    canyon_timing();
     practice_retry();
     game_over();
     display_options();

@@ -141,7 +141,8 @@ struct Settings
 struct Game
 {
     Page page{Page::Title}, previous{Page::Title};
-    int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, best{};
+    int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, stageBaseline{},
+        best{};
     int combo{}, maxCombo{}, kills{}, spawned{}, mission{}, progress{}, goal{}, successes{}, rings{}, rank{}, grade{},
         totalGrade{};
     // mission は 0 未発令、1 進行中、2 成功、3 失敗。rank は S=0..D=4
@@ -149,8 +150,8 @@ struct Game
         world{}, elapsed{}, timer{};
     float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};
-    bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{}, selectingRoute{};
-    bool confirming{};
+    bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
+    bool confirming{}, changingSize{};
     float resume{};
     int terrainDamage{};
     std::string notice{}, radio{};

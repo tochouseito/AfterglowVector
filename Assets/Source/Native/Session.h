@@ -28,6 +28,7 @@ struct Session
     void stage(int a_number)
     {
         g.stage = a_number;
+        g.stageBaseline = g.points;
         g.length = k_length[a_number];
         g.s = g.x = g.y = g.roll = g.bank = g.world = 0;
         g.hp = std::min(g.armor, g.hp + (g.armor + 3) / 4);
@@ -172,6 +173,7 @@ struct Session
             if (g.settings.resolution != original.resolution || g.settings.vsync != original.vsync)
             {
                 g.timer = 0;
+                g.changingSize = g.settings.resolution != original.resolution;
                 g.confirming = display = true;
             }
             else
@@ -362,8 +364,8 @@ struct Session
             if (g.timer >= 6 || hold >= .5f)
             {
                 routeAtFinish = g.route;
-                g.previous = Page::Result;
-                page(Page::Ranking);
+                g.previous = Page::Credits;
+                page(Page::Result);
             }
             break;
         case Page::Ranking:
@@ -374,6 +376,7 @@ struct Session
                 if (g.previous == Page::Result)
                 {
                     g.route = routeAtFinish;
+                    g.previous = Page::Ranking;
                     page(Page::Result);
                 }
                 else
@@ -382,6 +385,15 @@ struct Session
             break;
         case Page::Failed:
         case Page::Result:
+            if (g.page == Page::Result && !g.practice && g.previous == Page::Credits)
+            {
+                if (i.ok || i.cancel)
+                {
+                    g.previous = Page::Result;
+                    page(Page::Ranking);
+                }
+                break;
+            }
             select(2, h ? h : v);
             if (i.cancel || (i.ok && g.cursor))
                 page(Page::Title);

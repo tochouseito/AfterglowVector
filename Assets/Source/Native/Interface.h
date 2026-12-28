@@ -225,6 +225,12 @@ class Interface final
         {
             if (game.confirming)
             {
+                if (game.changingSize)
+                {
+                    text(170, 202, 620, "画面上部の確認で Enter を押すと解像度を保存します", 46);
+                    text(170, 250, 620, "Esc で取消   /   反映の確認まで最大16秒お待ちください", 40);
+                    return;
+                }
                 text(210, 184, 540, "この画面設定を保存しますか？", 49);
                 const auto left = 15.0f - game.timer;
                 strip(210, 233, 540, 5, left / 15.0f);
@@ -586,7 +592,7 @@ class Interface final
                 text(410, y, 367, a_value, 34);
             };
             stat(0, "使用機体", k_craft[game.craft]);
-            stat(1, "累計スコア", digits(game.points, 8));
+            stat(1, grade ? "区間スコア" : "累計スコア", digits(game.points - (grade ? game.stageBaseline : 0), 8));
             if (single)
             {
                 const float ratio = 100.0f * game.kills / std::max(1, game.spawned);
@@ -616,6 +622,11 @@ class Interface final
             }
             else
             {
+                if (!single && game.previous == Page::Credits)
+                {
+                    hint("Enter   航路別ランキングへ", "A   航路別ランキングへ");
+                    return;
+                }
                 option(0, 183, 398, 277, game.practice ? "大渓谷を再挑戦" : "再出撃");
                 option(1, 500, 398, 277, "タイトルへ");
                 if (!single && game.noticeTime > 0 && !game.notice.empty())
