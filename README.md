@@ -50,11 +50,13 @@ Hub の既定のインストール先以外を使う場合は `-EngineRoot` に 
 
 ```powershell
 pwsh -NoProfile -File Tools/Test.ps1
+pwsh -NoProfile -File Tools/TestStorage.ps1
 pwsh -NoProfile -File Tools/Capture.ps1 -Stage 2 -Frames 400
 ```
 
 基本テストは SDK を必要とせず、実際のゲームと同じヘッダーで飛行、戦闘、画面、セーブ、通しプレイを確認します。
 既定の場所に SDK がある場合は、入力データの変換も検証します。
+保存試験は Build.ps1 実行後、専用の検証領域を使って3プロセスで書込・読込・破損復旧を確認します。
 定点撮影はビルド済みの製品版が必要です。0 はタイトル、1〜7 は各面の固定開始点です。
 `Intermediate` に最終描画の PPM とレポートを出力します。グラフィックスパスの GPU 時間には CPU の処理や表示待ちを含みません。
 

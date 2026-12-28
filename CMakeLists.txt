@@ -23,3 +23,12 @@ endif()
 
 include("${CUE_ENGINE_ROOT}/cmake/CueGameSdk.cmake")
 cue_add_standalone_game_project("${CUE_GAME_PROJECT}")
+
+# 製品へのリンクは行わず、明示した時だけ検証用プログラムを作る
+if(WIN32 AND TARGET Cue.GameRuntime AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Tests/StorageChecks.cpp")
+    add_executable(AfterglowStorageChecks EXCLUDE_FROM_ALL Tests/StorageChecks.cpp)
+    target_link_libraries(AfterglowStorageChecks PRIVATE Cue.GameRuntime Cue.Foundation.Windows Cue.Platform.Windows)
+    target_compile_options(AfterglowStorageChecks PRIVATE /utf-8 /W4)
+    set_target_properties(AfterglowStorageChecks PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Checks")
+endif()
