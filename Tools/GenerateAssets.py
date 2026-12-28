@@ -1,0 +1,502 @@
+"""残光航路の公開用モデルと、手元の GLB を使う任意のローカル版を生成する。"""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import struct
+import subprocess
+import uuid
+
+
+PROJECT = Path(__file__).resolve().parents[1]
+PUBLIC = PROJECT / "Assets" / "Content"
+LOCAL = PROJECT / "Intermediate" / "LocalArt" / "Content"
+ADDITIONAL = dict(PlayerB=1, PlayerC=1, Bomber=3, Boss=1, Heli=3, Drone=6, Ace=3, Ship=2)
+POOLS = {
+    "Box": dict(Steel=84, Orange=38, Cyan=28, Dark=60, White=36, Glass=14, Sea=3, Gold=12, Red=6),
+    "Ball": dict(Orange=28, Cyan=18, White=28, Ice=12, Steel=4, Gold=1, Sky=5),
+    "Line": dict(Orange=64, Cyan=96, White=48, Gold=64, Red=24),
+    "Floor": dict(Sand=10), "WallA": dict(Sand=10), "WallB": dict(Sand=10),
+    "Pillar": dict(Sand=12), "Overhang": dict(Sand=6),
+    "Player": dict(White=1), "Fighter": dict(White=20),
+    **{shape: dict(White=count) for shape, count in ADDITIONAL.items()},
+}
+
+# ベースカラーは線形 RGB。4番目は同じ色を加える自己発光量
+COLORS = {
+    "Steel": (.157, .248, .334, .05), "Dark": (.027, .039, .063, .03),
+    "White": (.86, .925, 1, .12), "Glass": (.032, .14, .255, .24),
+    "Ice": (.52, .715, .88, .32), "Sky": (.16, .47, .85, .60),
+    "Sea": (.012, .155, .26, .28), "Orange": (1, .18, .018, .75),
+    "Cyan": (.024, .76, 1, .90), "Gold": (1, .56, .041, .75),
+    "Red": (.95, .038, .027, .8), "Sand": (.54, .224, .098, .05),
+    "Clay": (.28, .067, .035, .045), "Ochre": (.71, .354, .143, .05),
+    "Shale": (.35, .12, .075, .05), "Hull": (.5, .636, .72, .035),
+    "Navy": (.046, .086, .136, .035), "Canopy": (.006, .072, .121, .2),
+    "Accent": (.94, .205, .022, .13), "Jet": (.07, .75, 1, 2.1),
+}
+
+
+def asset_id(name):
+    # 再生成時もオブジェクト、モデル、材質の参照 ID を固定
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "afterglow-vector/" + name))
+
+
+def put(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = data.encode("utf-8") if isinstance(data, str) else data
+    if not path.is_file() or path.read_bytes() != payload:
+        tmp = path.with_suffix(path.suffix + ".building")
+        tmp.write_bytes(payload)
+        tmp.replace(path)
+
+
+def material(root, name, value, texture=None, metal_map=None, factors=None):
+    r, g, b, glow = value
+    metal = .28 if name in ("Steel", "Navy", "Hull", "Canopy") else .02
+    rough = .27 if name in ("Glass", "Canopy", "Sea") else .67
+    if factors:
+        metal, rough = factors
+    text = (f"version=5\nassetId={asset_id('mat/' + name)}\ntype=Material\n"
+            f"baseColor={r},{g},{b},1\nmetallic={metal}\nroughness={rough}\n"
+            "alphaMode=opaque\nalphaCutoff=0.5\n"
+            f"emissiveR={r*glow:.5f}\nemissiveG={g*glow:.5f}\nemissiveB={b*glow:.5f}\n"
+            "normalScale=1\nocclusionStrength=1\nanisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n")
+    if texture:
+        text += f"baseColorTexture={texture}\n"
+    if metal_map:
+        text += f"metallicRoughnessTexture={metal_map}\n"
+    put(root / "Materials" / (name + ".cuemat"), text)
+
+
+def unit(v):
+    length = math.hypot(*v)
+    return tuple(x/length for x in v) if length > 1e-10 else (0, 1, 0)
+
+
+def normal(a, b, c):
+    x, y, z = (j-i for i, j in zip(a, b))
+    u, v, w = (j-i for i, j in zip(a, c))
+    return unit((y*w-z*v, z*u-x*w, x*v-y*u))
+
+
+def text_field(s):
+    b = s.encode("utf-8")
+    return struct.pack("<I", len(b)) + b
+
+
+class Model:
+    def __init__(self):
+        self.points, self.normals, self.uv = [], [], []
+        self.faces = {}
+
+    def face(self, mat, *points):
+        first = len(self.points)
+        n = normal(*points[:3])
+        for x, y, z in points:
+            self.points.append((x, y, z))
+            self.normals.append(n)
+            self.uv.append((x, z))
+        indices = self.faces.setdefault(mat, [])
+        for i in range(1, len(points)-1):
+            indices.extend((first, first+i, first+i+1))
+
+    def bounds(self):
+        limits = [(min(seq), max(seq)) for seq in zip(*self.points)]
+        center = tuple((a+b)/2 for a, b in limits)
+        size = tuple(b-a for a, b in limits)
+        if min(size) <= 0:
+            raise ValueError("厚みがないメッシュ")
+        return center, size
+
+    def write(self, root, name):
+        # CueEngine CUEMODL2。各スロットの三角形を連続させ、属性は SoA で出力
+        center, size = self.bounds()
+        pos = [tuple((p-c)/w for p, c, w in zip(v, center, size)) for v in self.points]
+        normals = [unit(tuple(n*w for n, w in zip(v, size))) for v in self.normals]
+        slots, parts, indices = bytearray(), bytearray(), []
+        for i, (mat, faces) in enumerate(self.faces.items()):
+            slots += text_field(asset_id("slot/" + mat)) + text_field(mat) + asset_id("mat/" + mat).encode()
+            parts += struct.pack("<III", len(indices), len(faces), i)
+            indices.extend(faces)
+        if min(indices) < 0 or max(indices) >= len(pos) or len(indices)%3:
+            raise ValueError("インデックス範囲外")
+        meta = slots + text_field(name) + struct.pack("<III", 0, len(pos), len(self.faces)) + parts
+        width = 2 if len(pos) <= 65535 else 4
+        data = bytearray(b"CUEMODL2" + asset_id("mesh/" + name).encode() + bytes(36))
+        data += struct.pack("<8I", len(pos), len(indices), 3, width, len(meta), 1, len(self.faces), 0)
+        data += meta
+        for values, fmt in ((pos, "<3f"), (normals, "<3f"), (self.uv, "<2f")):
+            for v in values:
+                data += struct.pack(fmt, *v)
+        data += struct.pack("<" + str(len(indices)) + ("H" if width == 2 else "I"), *indices)
+        put(root / "Models" / (name + ".cuemodel"), data)
+
+
+def join_rings(m, a, b, mat):
+    for i in range(len(a)):
+        m.face(mat, a[i-1], a[i], b[i], b[i-1])
+
+
+def box(mat):
+    m = Model()
+    a, b = [[(x, y, z) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (-1, 1)]
+    join_rings(m, a, b, mat)
+    m.face(mat, *reversed(a))
+    m.face(mat, *b)
+    return m
+
+
+def ball(mat):
+    m = Model()
+    last = None
+    for k in range(1, 8):
+        z = math.cos(math.pi*k/8)
+        r = math.sin(math.pi*k/8)
+        ring = [(r*math.cos(i*math.pi/6), r*math.sin(i*math.pi/6), z) for i in range(12)]
+        for i in range(12):
+            if last is None:
+                m.face(mat, (0, 0, 1), ring[i-1], ring[i])
+            if k == 7:
+                m.face(mat, (0, 0, -1), ring[i], ring[i-1])
+        if last:
+            join_rings(m, ring, last, mat)
+        last = ring
+    return m
+
+
+def fighter(enemy):
+    # 断面をつないだ簡易胴体、角を落とした主翼、垂直尾翼と双発ノズル
+    m = Model()
+    shell, trim = ("Steel", "Accent") if enemy else ("Hull", "Cyan")
+
+    def tube(color, sections, count=8):
+        last = None
+        for x, y, z, rx, ry in sections:
+            ring = [(x+rx*math.cos(i*math.tau/count), y+ry*math.sin(i*math.tau/count), z)
+                    for i in range(count)]
+            if last:
+                join_rings(m, last, ring, color)
+            else:
+                m.face(color, *reversed(ring))
+            last = ring
+        m.face(color, *last)
+
+    def plate(color, corners, h):
+        top = [(x, y+h, z) for x, y, z in corners]
+        if normal(*corners[:3])[1] < 0:
+            top.reverse()
+            corners.reverse()
+        m.face(color, *top)
+        m.face(color, *reversed(corners))
+        join_rings(m, corners, top, color)
+
+    tube(shell, [(0, 0, z, w, r) for z, w, r in
+                 [(-6, .045, .045), (-3, .60, .56), (-.8, 1, .84), (1.7, 1.4, .75), (4.8, 1, .5)]])
+    tube("Canopy", [(0, .44, -3.7, .05, .05), (0, .71, -2.4, .47, .45),
+                    (0, .76, -1.1, .48, .35), (0, .65, .6, .22, .12)])
+    for sign in (-1, 1):
+        tip = 4 * sign
+        lead = 1.1 if enemy else 1.9
+        plate(shell, [(.6*sign, 0, -2.3), (tip, .15, lead), (tip, .15, 3.1), (.7*sign, 0, 3.6)], .14)
+        plate(trim, [(3.48*sign, .18, lead-.48), (tip, .17, lead), (tip, .17, 3.1),
+                     (3.48*sign, .18, 3.14)], .16)
+        plate("Navy", [(.8*sign, 0, 3.2), (2.72*sign, .14, 5.3), (2.6*sign, .14, 6), (.9*sign, 0, 5.3)], .12)
+        plate(trim, [(sign, .16, 3.6), (2.72*sign, .31, 5.3), (2.62*sign, .31, 5.55),
+                     (sign, .16, 4.2)], .04)
+        tube("Navy", [(sign*.89, -.08, z, r, r) for z, r in [(-1.6, .37), (1, .62), (5.4, .43)]])
+        tube("Orange" if enemy else "Jet", [(sign*.89, -.08, z, r, r)
+                                             for z, r in [(5.4, .345), (5.55, .31)]])
+        for c, y0, y1 in ((shell, .4, 1.9), (trim, 1.9, 2.23)):
+            tube(c, [(sign*(.94+.3*y), y, 1.8+1.2*y, .08, .10) for y in (y0, y1)])
+            for off in (-.05, .05):
+                quad = [(sign*(.94+.3*y) + off, y, z)
+                        for y, z in [(y0, 1.8+1.2*y0), (y1, 1.8+1.2*y1), (y1, 5+.2*y1), (y0, 5+.2*y0)]]
+                m.face(c, *(quad if off > 0 else reversed(quad)))
+    return m
+
+
+def additional_model(shape):
+    # 未導入の機種にも固有のシルエットを与える
+    if shape in ("PlayerB", "PlayerC", "Ace", "Bomber", "Drone"):
+        colors = {"PlayerB": ("White", "Glass"), "PlayerC": ("Steel", "Gold"),
+                  "Ace": ("Red", "Dark"), "Bomber": ("Navy", "Accent"), "Drone": ("Dark", "Accent")}
+        body, trim = colors[shape]
+        m = fighter(shape not in ("PlayerB", "PlayerC"))
+        mapping = {"Hull": body, "Steel": body, "Accent": trim, "Cyan": trim}
+        m.faces = {mapping.get(k, k): v for k, v in m.faces.items()}
+        if shape in ("PlayerB", "Bomber", "Drone"):
+            m.points = [(x * (1.3 if abs(x) > 3 else 1), y, z) for x, y, z in m.points]
+        return m
+
+    m = Model()
+
+    def part(base, center, size):
+        offset = len(m.points)
+        for p, n in zip(base.points, base.normals):
+            m.points.append(tuple(c + x*s for c, x, s in zip(center, p, size)))
+            m.normals.append(unit(tuple(x/s for x, s in zip(n, size))))
+        m.uv.extend(base.uv)
+        for key, faces in base.faces.items():
+            m.faces.setdefault(key, []).extend(offset + i for i in faces)
+
+    if shape == "Heli":
+        part(ball("Steel"), (0, 0, 0), (.56, .54, .98))
+        part(ball("Glass"), (0, .12, -.52), (.48, .4, .56))
+        part(box("Navy"), (0, 0, 1.3), (.13, .14, .92))
+        part(box("Orange"), (0, .16, 2.04), (.08, .32, .1))
+        part(box("Dark"), (0, .52, 0), (.09, .23, .09))
+        for x, z in ((2.25, .09), (.09, 2.25)):
+            part(box("Dark"), (0, .75, 0), (x, .035, z))
+    elif shape == "Ship":
+        part(ball("Navy"), (0, 0, 0), (1, .35, 3.3))
+        part(box("Steel"), (0, .25, .12), (.78, .12, 2.2))
+        part(box("Dark"), (0, .64, .35), (.52, .44, .84))
+        part(box("Glass"), (0, .89, .32), (.61, .12, .9))
+        part(box("Steel"), (0, 1.15, .48), (.15, .58, .16))
+        part(box("Orange"), (0, 1.64, .48), (.47, .07, .08))
+    else:
+        part(ball("Orange"), (0, 0, 0), (.46, .46, .42))
+        for i in range(24):
+            a = i*math.tau/24
+            part(box("Steel" if i % 3 else "Gold"), (math.cos(a), math.sin(a), 0), (.15, .15, .25))
+        for sign in (-1, 1):
+            part(box("Dark"), (.53*sign, 0, 0), (.51, .13, .17))
+            part(box("Red"), (.94*sign, 0, .18), (.15, .23, .16))
+    return m
+
+
+def canyon(name):
+    m = Model()
+    layers = ("Clay", "Sand", "Shale", "Sand", "Ochre", "Sand", "Clay", "Ochre")
+    if name == "Floor":
+        for k in range(8):
+            m.face(layers[k], (-1, 0, k), (-1, 0, k+1), (1, 0, k+1), (1, 0, k))
+        m.face("Clay", (-1, -1, 0), (1, -1, 0), (1, -1, 8), (-1, -1, 8))
+        return m
+    previous = None
+    for k in range(9):
+        y = k / 8
+        ring = []
+        for i in range(12):
+            phi = i * math.pi / 6
+            r = 1 + .09*math.sin(k*4.5) + .08*math.cos(7*i+2*y)
+            if name.startswith("Wall"):
+                q = 2*(name == "WallB")
+                x = -.9 if i >= 9 else .64 + .22*math.sin(q + math.pi*i/4) + .19*math.cos(.8*k+i)
+                z = 1-i/4 if i <= 8 else (-1 if i == 9 else 1 if i == 11 else 0)
+                ring.append((x, y, z))
+            else:
+                ring.append((r*math.cos(phi), y, -r*math.sin(phi)))
+        if previous:
+            join_rings(m, previous, ring, layers[k-1])
+        else:
+            m.face("Shale", *reversed(ring))
+        previous = ring
+    m.face("Ochre", *previous)
+    return m
+
+
+PRIVATE_MODELS = {
+    "Player": "PlayerFighter/PlayerFighter_Prototype.glb",
+    "Fighter": "CanyonFighter/CanyonFighter.glb",
+    "Floor": "CanyonTerrain/CanyonFloor_64m.glb",
+    "WallA": "CanyonTerrain/CanyonWall_A_64m.glb",
+    "WallB": "CanyonTerrain/CanyonWall_B_64m.glb",
+    "Overhang": "CanyonTerrain/CanyonOverhang.glb",
+    "Pillar": "CanyonTerrain/CanyonPillar.glb",
+}
+
+
+def jpeg_to_png(raw):
+    # CueEngine のテクスチャ入力は PNG と DDS。追加パッケージ不要の Windows 標準機能で変換
+    command = """
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName System.Drawing
+    $stream = [IO.MemoryStream]::new()
+    [Console]::OpenStandardInput().CopyTo($stream)
+    $stream.Position = 0
+    $image = [Drawing.Image]::FromStream($stream)
+    try {
+        $out = [IO.MemoryStream]::new()
+        $image.Save($out, [Drawing.Imaging.ImageFormat]::Png)
+        $out.WriteTo([Console]::OpenStandardOutput())
+    } finally {
+        $image.Dispose()
+        $stream.Dispose()
+    }
+    """
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                            input=raw, stdout=subprocess.PIPE, check=True)
+    if not result.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("PNG 変換に失敗")
+    return result.stdout
+
+
+def import_glb(root, art, shape):
+    # 今回の Blender 書き出し分のみ。1メッシュ、変換適用済み、画像バッファ内蔵
+    path = art / (PRIVATE_MODELS[shape] if shape in PRIVATE_MODELS else shape + ".glb")
+    data = path.read_bytes()
+    magic, version, length, size, typ = struct.unpack_from("<4sIII4s", data)
+    if (magic, version, length, typ) != (b"glTF", 2, len(data), b"JSON"):
+        raise ValueError(f"GLB 2.0 形式を確認してください {path}")
+    doc = json.loads(data[20:20+size])
+    if (len(doc["nodes"]) != 1 or doc["nodes"][0].get("mesh") != 0 or
+            set(doc["nodes"][0]).intersection(("matrix", "translation", "rotation", "scale"))):
+        raise ValueError(f"オブジェクト変換を適用してください {path}")
+    n, typ = struct.unpack_from("<I4s", data, 20+size)
+    buf = memoryview(data)[28+size:]
+    if typ != b"BIN\x00" or len(buf) != n:
+        raise ValueError(f"バッファが不正です {path}")
+
+    def view(index):
+        desc = doc["bufferViews"][index]
+        offset = desc.get("byteOffset", 0)
+        if desc["buffer"] or offset < 0 or offset + desc["byteLength"] > n:
+            raise ValueError(f"ビューが範囲外です {path}")
+        return buf[offset:offset+desc["byteLength"]]
+
+    def read(index, kind):
+        a = doc["accessors"][index]
+        i = a["bufferView"]
+        formats = {("SCALAR", 5123): "<H", ("SCALAR", 5125): "<I",
+                   ("VEC2", 5126): "<2f", ("VEC3", 5126): "<3f"}
+        fmt = struct.Struct(formats[(a["type"], a["componentType"])])
+        stride = doc["bufferViews"][i].get("byteStride", fmt.size)
+        if a["type"] != kind or "sparse" in a or stride < fmt.size:
+            raise ValueError(f"非対応の頂点形式です {path}")
+        src = view(i)
+        start = a.get("byteOffset", 0)
+        for j in range(a["count"]):
+            yield fmt.unpack_from(src, start + j*stride)
+
+    def texture(entry, space):
+        img = doc["images"][doc["textures"][entry["index"]]["source"]]
+        raw = view(img["bufferView"])
+        label = space + "_" + hashlib.sha256(raw).hexdigest()[:20]
+        tid = asset_id("local/tex/" + label)
+        dst = root / "Textures" / (label + ".png")
+        if img["mimeType"] == "image/jpeg":
+            raw = jpeg_to_png(raw)
+        elif img["mimeType"] != "image/png":
+            raise ValueError(f"非対応の画像形式です {path}")
+        put(dst, raw)
+        put(dst.with_suffix(".png.cuemeta"), f"version=1\nassetId={tid}\ntype=Texture\ncolorSpace={space}\n")
+        return tid
+
+    # 両機の GLB は機首 +Z。Y 軸で 180 度回転させ、CueEngine の前方 -Z に合わせる
+    sign = -1 if shape in ("Player", "Fighter") else 1
+    model = Model()
+    for p in doc["meshes"][0]["primitives"]:
+        if p.get("mode", 4) != 4:
+            raise ValueError(f"三角形以外は使えません {path}")
+        attr = p["attributes"]
+        base = len(model.points)
+        for key, target in (("POSITION", model.points), ("NORMAL", model.normals)):
+            target.extend((sign*x, y, sign*z) for x, y, z in read(attr[key], "VEC3"))
+        model.uv.extend(read(attr["TEXCOORD_0"], "VEC2"))
+        if len(model.normals) != len(model.points) or len(model.uv) != len(model.points):
+            raise ValueError(f"頂点属性が一致しません {path}")
+        pbr = doc["materials"][p["material"]]["pbrMetallicRoughness"]
+        color = texture(pbr["baseColorTexture"], "sRGB")
+        metal = pbr.get("metallicRoughnessTexture")
+        m = "Local" + shape + str(p["material"])
+        material(root, m, (*pbr.get("baseColorFactor", [1, 1, 1])[:3], 0), color,
+                 texture(metal, "Linear") if metal else None,
+                 (pbr.get("metallicFactor", 1), pbr.get("roughnessFactor", 1)))
+        model.faces.setdefault(m, []).extend(base+i for i, in read(p["indices"], "SCALAR"))
+    return model
+
+
+def skybox(root):
+    # +X,-X,+Y,-Y,+Z,-Z。方向の高度で補間し、キューブの継ぎ目を連続させる
+    side = 128
+    dds = bytearray(148)
+    struct.pack_into("<4s7I", dds, 0, b"DDS ", 124, 0x100f, side, side, side*4, 0, 1)
+    struct.pack_into("<II4s", dds, 76, 32, 4, b"DX10")
+    struct.pack_into("<II", dds, 108, 0x1008, 0xfe00)
+    struct.pack_into("<5I", dds, 128, 29, 3, 4, 1, 0)  # R8G8B8A8_UNORM_SRGB
+    gradient = [(-1, (20, 45, 85)), (-.27, (51, 91, 145)), (-.07, (127, 152, 181)),
+                (0, (255, 173, 116)), (.07, (252, 194, 150)), (.20, (124, 164, 212)),
+                (.5, (34, 89, 164)), (1.01, (8, 26, 74))]
+    for face in range(6):
+        for j in range(side):
+            v = (2*j+1)/side - 1
+            for i in range(side):
+                u = (2*i+1)/side - 1
+                h = (-v, -v, 1, -1, -v, -v)[face] / math.hypot(u, v, 1)
+                for (a, start), (b, end) in zip(gradient, gradient[1:]):
+                    if h <= b:
+                        t = (h-a)/(b-a)
+                        dds.extend(round(c + (d-c)*t) for c, d in zip(start, end))
+                        dds.append(255)
+                        break
+    put(root / "Textures" / "Afterglow.dds", dds)
+    put(root / "Textures" / "Afterglow.dds.cuemeta",
+        f"version=1\nassetId={asset_id('sky')}\ntype=Texture\ncolorSpace=sRGB\n")
+
+
+def scene(root):
+    text = ["formatVersion=18", "sceneId=ed8f7b04-741d-4e46-af92-74b791a82d2b", "name=Main",
+            "skybox.textureAssetId=" + asset_id("sky"), "skybox.rotationRadians=0", "skybox.intensity=1",
+            "ambientLight.color=0.84,0.9,1", "ambientLight.intensity=0.55"]
+
+    def obj(name, position="0,0,0", rotation="0,0,0,1"):
+        text.extend(["", f"[object {asset_id('object/' + name)}]", "name=" + name, "active=true",
+                     "transform.position=" + position, "transform.rotation=" + rotation, "transform.scale=1,1,1"])
+
+    obj("Director")
+    key = "script.af97fe9f-b931-4a79-9636-e273ac11ae84."
+    text.extend([key + "typeId=av.Flight", key + "schemaVersion=1", key + "enabled=true"])
+    obj("Camera", "0,4,18")
+    text.extend(["camera.projection=perspective", "camera.fovYRadians=1.012291", "camera.near=0.08", "camera.far=3500"])
+    obj("Sun", "0,60,0", "-0.46193977,0.33141357,0.19134172,0.80010315")
+    text.extend(["directionalLight.color=1,0.905,0.79", "directionalLight.intensity=1.75"])
+    for shape, tints in POOLS.items():
+        for tint, count in tints.items():
+            name = shape + "_" + tint
+            for i in range(count):
+                obj(name + "_" + str(i), "0,0,4000")
+                text.append("mesh.assetId=" + asset_id("mesh/" + name))
+    put(root / "Scenes" / "Main.cuescene", "\n".join(text) + "\n")
+
+
+def generate(root, art=None):
+    for name, value in COLORS.items():
+        material(root, name, value)
+    for shape, tints in POOLS.items():
+        for tint in tints:
+            name = shape + "_" + tint
+            if shape == "Line":
+                mat = "Lit" + tint
+                material(root, mat, (*COLORS[tint][:3], 1.35))
+                mesh = box(mat)
+            elif shape in ("Ball", "Box"):
+                mesh = ball(tint) if shape == "Ball" else box(tint)
+            elif shape in ADDITIONAL:
+                local = PROJECT / "Intermediate" / "Tripo" / "Prepared"
+                if art and (local / (shape + ".glb")).is_file():
+                    mesh = import_glb(root, local, shape)
+                else:
+                    mesh = additional_model(shape)
+            elif art:
+                mesh = import_glb(root, art, shape)
+            elif shape in ("Player", "Fighter"):
+                mesh = fighter(shape == "Fighter")
+            else:
+                mesh = canyon(shape)
+            mesh.write(root, name)
+    skybox(root)
+    scene(root)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--art", type=Path, help="手元の ProjectAfterburn/Art を新規のローカル用出力に適用する")
+    args = parser.parse_args()
+    out = (args.output or (LOCAL if args.art else PUBLIC)).resolve()
+    if args.art and out.is_relative_to(PROJECT) and out != LOCAL:
+        parser.error("非公開の素材は公開用ディレクトリとは別の場所へ出力してください")
+    generate(out, args.art)

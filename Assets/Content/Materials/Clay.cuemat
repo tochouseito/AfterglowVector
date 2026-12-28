@@ -1,0 +1,17 @@
+version=5
+assetId=fe134f42-0cc9-5f38-88ef-ec129e97f41a
+type=Material
+baseColor=0.28,0.067,0.035,1
+metallic=0.02
+roughness=0.67
+alphaMode=opaque
+alphaCutoff=0.5
+emissiveR=0.01260
+emissiveG=0.00301
+emissiveB=0.00158
+normalScale=1
+occlusionStrength=1
+anisotropy=0
+clearCoat=0
+coatRoughness=0.1
+sheen=0

@@ -1,0 +1,6134 @@
+formatVersion=18
+sceneId=ed8f7b04-741d-4e46-af92-74b791a82d2b
+name=Main
+skybox.textureAssetId=27a68323-5aef-5f13-8751-e742c24c067a
+skybox.rotationRadians=0
+skybox.intensity=1
+ambientLight.color=0.84,0.9,1
+ambientLight.intensity=0.55
+
+[object 4b82f14f-d350-5ca8-b20d-d510d18d9b24]
+name=Director
+active=true
+transform.position=0,0,0
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+script.af97fe9f-b931-4a79-9636-e273ac11ae84.typeId=av.Flight
+script.af97fe9f-b931-4a79-9636-e273ac11ae84.schemaVersion=1
+script.af97fe9f-b931-4a79-9636-e273ac11ae84.enabled=true
+
+[object 8a1b2fef-e424-54e9-8baa-6636ae9f67dd]
+name=Camera
+active=true
+transform.position=0,4,18
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+camera.projection=perspective
+camera.fovYRadians=1.012291
+camera.near=0.08
+camera.far=3500
+
+[object 2b0f5aba-6ca6-5a05-9076-24317b08e488]
+name=Sun
+active=true
+transform.position=0,60,0
+transform.rotation=-0.46193977,0.33141357,0.19134172,0.80010315
+transform.scale=1,1,1
+directionalLight.color=1,0.905,0.79
+directionalLight.intensity=1.75
+
+[object 69c16bcd-1cf5-54cd-bd5d-fd1ada121c66]
+name=Box_Steel_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 9c73fdc9-9749-5b1e-94a7-7ae66d1d8017]
+name=Box_Steel_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object f59c2290-a777-5612-9584-397e176f61bb]
+name=Box_Steel_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object a14578e6-24e3-5730-aecc-094d2c8105f6]
+name=Box_Steel_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object ab3606b3-ffb9-52a5-81c4-beaf849cff48]
+name=Box_Steel_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 68b720ae-b30e-53c0-8e6c-83b69f6e7f76]
+name=Box_Steel_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object dba15971-5a9d-5f05-92c3-73dea9f201c8]
+name=Box_Steel_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 7cc68333-fdbb-5f0e-a05b-3ae7755d3f18]
+name=Box_Steel_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 51117201-2fa0-58a9-946e-9704c8b0741c]
+name=Box_Steel_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 5bfd68b7-aef1-5f69-9646-fc04d92ab37f]
+name=Box_Steel_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 3239f030-a520-5d81-a816-79231bcea987]
+name=Box_Steel_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 5d043920-604d-5f57-9492-c2a407de537f]
+name=Box_Steel_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 80411d48-8de8-515a-88b1-7f0e40b6835d]
+name=Box_Steel_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object d84c17a9-f146-5d5c-a97a-54ceb37299bf]
+name=Box_Steel_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 1d533e88-4867-5b41-8ee0-552c9478f6e1]
+name=Box_Steel_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object d7c3076d-c1f0-52f2-a3d5-19dfd591d7a7]
+name=Box_Steel_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object a1319c12-c6c3-586b-91df-29881c03aa32]
+name=Box_Steel_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 8e7527fd-d0c4-51de-912a-f1d449fc0008]
+name=Box_Steel_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object db174baf-ecda-5c05-b142-6347c9d96fdd]
+name=Box_Steel_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 7044cb46-3968-5748-bc2e-47c2b33f0b57]
+name=Box_Steel_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object feaa28b4-b330-5bb2-9168-c16951a15546]
+name=Box_Steel_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 9012418f-0457-5e05-a796-6c4ce6399a28]
+name=Box_Steel_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 122d4133-5abc-5327-bd8e-e17ddba25b5e]
+name=Box_Steel_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 086b9fec-301a-51b6-83f3-8d95cdd7a193]
+name=Box_Steel_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 98393be2-5f5b-52f4-b752-cfc5cd17d4ea]
+name=Box_Steel_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object c4a51ccd-fa6f-510b-9071-558fe42d5326]
+name=Box_Steel_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object bf3fc4fb-d031-5a5d-9814-55ed8acd92df]
+name=Box_Steel_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 8fbccbf7-b791-5c30-9f4b-eb12eff75b65]
+name=Box_Steel_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 81512803-be93-59b4-8f65-6205c5a7e3d4]
+name=Box_Steel_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 938df36e-2f53-5e18-9ea4-08e6d4f9ffa8]
+name=Box_Steel_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 513f3e6a-2f64-53e3-be05-15d3ad86a7ec]
+name=Box_Steel_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 4f5807a8-b57a-5c0a-b9cc-8dcb4e4c842f]
+name=Box_Steel_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 243e159d-c4ca-5abb-9c84-16fcacd0761d]
+name=Box_Steel_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 5ed95c3a-0de7-562e-8b3e-1a7302d122bf]
+name=Box_Steel_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 8e1dbabe-b188-5649-9ac4-d0ef845c24d1]
+name=Box_Steel_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object e4e3c225-934e-563d-9285-44e42a5e1ffb]
+name=Box_Steel_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 54f7d476-b383-55d5-b462-7a2d459e0917]
+name=Box_Steel_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 386b4ae6-7748-56cd-bd82-32ec1f0926eb]
+name=Box_Steel_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 65eddd77-9e7a-5ea9-93ad-d66419270f23]
+name=Box_Steel_38
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 6be81fb1-af62-5efb-94b0-3022ef3236c4]
+name=Box_Steel_39
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 5f116629-84ef-5248-b154-d2996c35a02d]
+name=Box_Steel_40
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object da368931-31a1-5435-8019-5bd2812b4266]
+name=Box_Steel_41
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 56bda6a8-4278-5034-b96d-a10e2d230fbe]
+name=Box_Steel_42
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 864d9f51-462a-5872-95f0-13567eae0f61]
+name=Box_Steel_43
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 87318e48-b4fe-5c68-8f8b-848bd0757073]
+name=Box_Steel_44
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 675cf70f-269d-5ad0-8a9a-49c75eb14cef]
+name=Box_Steel_45
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 49b503c4-20a7-59c4-b2be-3b9740c4f5e5]
+name=Box_Steel_46
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 797319ac-f8d8-5fbd-85ee-42a6faa25733]
+name=Box_Steel_47
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 573eddf2-e136-5107-a860-072538cb7911]
+name=Box_Steel_48
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 19bdcbeb-e0ee-5abe-840c-7c63adb0a91e]
+name=Box_Steel_49
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 738f3e32-8563-5eaa-a200-6aa12b771459]
+name=Box_Steel_50
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object b7610e85-291e-53a4-bc01-cd123c2df31d]
+name=Box_Steel_51
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object ed2e8625-b80d-5f00-9eb0-7d7627c9c06d]
+name=Box_Steel_52
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object ae9803e4-0a84-5ba0-ba39-e0198da7f124]
+name=Box_Steel_53
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 8b73c0b2-654f-5b00-80f4-a9028380a927]
+name=Box_Steel_54
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 00fea10c-301e-5e3a-8296-373a27a868a2]
+name=Box_Steel_55
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 34e25ca2-2e4e-548e-8473-6e0eb2ce1e99]
+name=Box_Steel_56
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object a4f3567e-e3bb-5436-97b5-2c2724b39eac]
+name=Box_Steel_57
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 83b761f3-6014-5bdb-bcd9-8fb1eb6a23c2]
+name=Box_Steel_58
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 2f37dd7d-792c-5989-93a0-078bf1b18cf7]
+name=Box_Steel_59
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object e56c1974-e497-584f-bcd8-078de89ec56d]
+name=Box_Steel_60
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 25dcc7a9-466e-50ae-a1eb-1e0c91ab385d]
+name=Box_Steel_61
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 4a768536-f602-58f8-a238-4a7b42cd8126]
+name=Box_Steel_62
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object b29fe56c-c613-593b-8f4d-a8ecc40d584c]
+name=Box_Steel_63
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object fd881fe8-b2f8-5a48-8cdf-13552f0cc773]
+name=Box_Steel_64
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object d3c2e9d7-b306-5347-ab7b-431fd013d9fe]
+name=Box_Steel_65
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 73815d91-47da-51d1-84cf-7afc71ea9172]
+name=Box_Steel_66
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 786f33b0-de03-5085-aff0-b4a5f28fe7c0]
+name=Box_Steel_67
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 6ee95b70-a325-594f-b326-2a51cf22b952]
+name=Box_Steel_68
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object ace26f7b-465c-5fa5-9f46-94bcc172cc43]
+name=Box_Steel_69
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object f9afc851-3220-50f2-99cc-e1cbe3d2429b]
+name=Box_Steel_70
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 15066606-e016-5083-a8d0-418c899791eb]
+name=Box_Steel_71
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 447fb6a3-8d2f-5626-81a8-cd68305aad0f]
+name=Box_Steel_72
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 7480db18-1e5b-5473-bbc4-554aa60556f5]
+name=Box_Steel_73
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 87ba70e4-38af-57b2-ba24-6e44f07a1cfb]
+name=Box_Steel_74
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 2a515d52-d1d6-5001-aabb-d99ae405401b]
+name=Box_Steel_75
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 62d289e1-cf89-5d0b-94d7-918f64df13f0]
+name=Box_Steel_76
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 5dbc89ec-1666-52d7-989e-e1bd8c2b8fbe]
+name=Box_Steel_77
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 2e76847d-0e49-5d29-b6eb-bb23ed9a8094]
+name=Box_Steel_78
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 7623218c-5144-59ba-9c0c-fddae258bdeb]
+name=Box_Steel_79
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 43b031ee-3be9-5214-aada-ae52ab072cf4]
+name=Box_Steel_80
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object af9d3798-7df6-5e37-8e87-c17b74f3f753]
+name=Box_Steel_81
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 87e1df8b-7145-545f-8c6b-44d4f951e2d6]
+name=Box_Steel_82
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 10a10f10-6f00-5053-9e4f-dee8d02c7d3b]
+name=Box_Steel_83
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=1d27a12f-cba2-5ffd-a06d-ca01da74ceb4
+
+[object 69d4e884-d09d-5220-9970-f75a83d1ffc0]
+name=Box_Orange_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 4d0a56c4-56f8-59e8-81d3-4253ef411188]
+name=Box_Orange_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object a87c2394-29a3-5cd6-99f1-8772791457de]
+name=Box_Orange_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object d88640f8-34f8-5d14-bd55-91494726c61b]
+name=Box_Orange_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 8d968061-a94b-5782-aad2-e1eb1ed7c765]
+name=Box_Orange_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 00988275-74b6-58fd-8e21-e6cfe396a3e2]
+name=Box_Orange_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 22279c63-d41e-5e14-836b-020f15316208]
+name=Box_Orange_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 61c66d30-0c23-53e4-8a2f-1f5f2a395ff5]
+name=Box_Orange_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object fd177afa-a439-569f-903c-2dbeac730261]
+name=Box_Orange_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 3b4190e1-cc5a-5509-b845-446e2654b68b]
+name=Box_Orange_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 389bce9d-b128-5a08-a4bb-78fa5cf05dd1]
+name=Box_Orange_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 3bc227fc-dfb5-5360-89ce-085bc7087963]
+name=Box_Orange_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 372e772b-6ba3-5a49-949a-dc1e1f42d1b8]
+name=Box_Orange_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object dd5fdd23-60a1-5d5e-81fb-30b16f04b59d]
+name=Box_Orange_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object ddcdc23a-f268-5a52-be5b-40e72b0e8cd1]
+name=Box_Orange_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 50394a53-a0ba-561a-85ce-5e98eb1508a7]
+name=Box_Orange_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 9b595c9e-7c78-5ba8-9916-cc13b37cfef0]
+name=Box_Orange_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object a8ddb606-fc14-59e0-bbc8-22bc59780e4f]
+name=Box_Orange_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object fdccf930-b9ef-5c7c-b1e7-d966594f189d]
+name=Box_Orange_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object b35f623f-2cd6-5e3e-84b5-2a2cd8fc3bf4]
+name=Box_Orange_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object cefc8522-52d9-5177-bf06-b0ab575ff68d]
+name=Box_Orange_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 63834a00-5126-561c-a710-d1211af8efbf]
+name=Box_Orange_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 34f635f0-306d-5c6c-b8c6-43c9b165405d]
+name=Box_Orange_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 8c0dff3b-065f-5a9a-9a19-82a7d9d6acf3]
+name=Box_Orange_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 00ace9d8-b30f-5c7d-8cc1-316f69832067]
+name=Box_Orange_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 24537128-64fd-5e6e-af79-4ad40eeb9513]
+name=Box_Orange_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object d9eb10ae-cb23-579e-8896-49067fa4e125]
+name=Box_Orange_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object c33a29e7-8544-57a8-832e-ff8b140af1a1]
+name=Box_Orange_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object fac7b1a1-5df9-5399-8016-098682fc8e0b]
+name=Box_Orange_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 6af537fe-2a03-5ab5-a078-16a5021041ce]
+name=Box_Orange_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object b889aabd-39bd-537a-94aa-082bd8a62d01]
+name=Box_Orange_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 8f679f10-62e5-5f32-b116-417a84e21247]
+name=Box_Orange_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 172d7e12-d3ff-5264-be6a-17a27d440f17]
+name=Box_Orange_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object c746c597-cde8-5ed1-a78c-593855f88cc6]
+name=Box_Orange_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 3680b378-3379-5f77-b0e5-f2e9f23fc33a]
+name=Box_Orange_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 1b7265b2-0a29-5ac1-9ee0-4171e2f71af9]
+name=Box_Orange_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 5d80b6f4-ab61-53c3-abee-af9ed20a616f]
+name=Box_Orange_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object d3ee5a15-9a10-5af1-bfe6-d0e9c7fcb9c9]
+name=Box_Orange_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=eb702d98-8c11-586b-ad4e-1a33434d23ae
+
+[object 925b45e9-eb1a-5638-99c9-3c5f5d95ed35]
+name=Box_Cyan_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 6462be60-aecf-562e-b48e-f7224e4c8eeb]
+name=Box_Cyan_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 155e1290-390b-505c-95b2-8da60dcc4456]
+name=Box_Cyan_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 85c982d0-27fd-5d14-8ad0-908c7f51ce72]
+name=Box_Cyan_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 31c6a17d-a171-55b3-bda2-37301d69d791]
+name=Box_Cyan_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object cdde5077-e4f6-5fe7-81d8-34e64d9d74f7]
+name=Box_Cyan_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object b3614e7a-0c7b-54cd-aeef-1bbdc615e09b]
+name=Box_Cyan_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object f65053cc-ed93-59a1-8101-2870be4fc45e]
+name=Box_Cyan_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 5ec47cba-92f4-571e-84db-2b66b926cd96]
+name=Box_Cyan_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 9d2e084b-2d31-510e-a06c-ff94f15d0630]
+name=Box_Cyan_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 03a436ff-e8cb-52fb-a6a1-90728110446e]
+name=Box_Cyan_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 09caa0c1-ceb1-55a9-845f-fb38b7500948]
+name=Box_Cyan_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object ca700e69-0009-5bf9-9258-450d433c9b95]
+name=Box_Cyan_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object f55891fa-1d42-5ebf-bf51-9c36cd92ed0f]
+name=Box_Cyan_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 004883d6-e3cb-55fd-9deb-71b43236cd23]
+name=Box_Cyan_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 0a62ddcf-a0a6-5112-b9b8-6f9e8eed97a9]
+name=Box_Cyan_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object ed228adc-429c-5b99-ae5d-5b15da9b60c9]
+name=Box_Cyan_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 91243f65-16cf-52b9-ba22-b50fb34927bd]
+name=Box_Cyan_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 04be8947-9bf2-52a6-85eb-05c48a53b755]
+name=Box_Cyan_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object e2e44ebb-4082-54c6-a961-00a7e7b03dc8]
+name=Box_Cyan_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object cebeead7-7177-5bbe-90e2-a1c422843de4]
+name=Box_Cyan_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 9e70f54c-9545-525c-ba4b-0adc1343401c]
+name=Box_Cyan_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 03f30a57-8190-5511-92cb-69c6aff000d4]
+name=Box_Cyan_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 5eb37361-d0d1-515f-b0a0-7f2c47fdc0d4]
+name=Box_Cyan_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object aa110b93-ece8-5594-b839-dbdf450e47e1]
+name=Box_Cyan_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object 21e7b769-5f40-5917-a446-1c66bc01cda7]
+name=Box_Cyan_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object b784e832-5543-53e7-8481-a81d8b83c03b]
+name=Box_Cyan_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object b5b32c65-a366-587a-8550-e10c07a359a0]
+name=Box_Cyan_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=86d683ad-2918-548d-8e63-0213fc309ae9
+
+[object a3b91643-e263-55b0-ab7a-ad5fead1ce56]
+name=Box_Dark_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object c80fb665-de6e-5ec2-b2bf-ad68e250759c]
+name=Box_Dark_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object be5f23dd-9052-5b62-97a3-2ae19f461849]
+name=Box_Dark_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object aedee124-57e2-5ff1-ae0d-f10740727e69]
+name=Box_Dark_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object dc0a4b20-27b9-5369-81da-76f7b5c21ff2]
+name=Box_Dark_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 0edfdc5b-255d-5693-b1b5-b1f198b7538e]
+name=Box_Dark_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object a1f79439-4a9f-5cbb-a4d7-df7472e95e26]
+name=Box_Dark_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 4606a638-f729-5ce1-bdd2-34a14017d5a1]
+name=Box_Dark_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 389296d7-ac90-5eb9-b258-4e53131a86d2]
+name=Box_Dark_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 0b37a5e3-ed0c-511c-a087-8d0f25ef393c]
+name=Box_Dark_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object c9cf3a35-ed77-5c4b-9370-fd17877415f8]
+name=Box_Dark_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object b0d7598f-a6a0-5d50-9911-385eae49ccc2]
+name=Box_Dark_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object a73c6f3c-9591-5b7d-9b46-4a00262c3f22]
+name=Box_Dark_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 794fca9f-f27d-57d6-b377-79a73475c3ac]
+name=Box_Dark_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 086d58d9-186d-5a3a-ba9b-c483dd196b81]
+name=Box_Dark_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 659c9416-0f0d-5a9a-917b-6dd345c0858e]
+name=Box_Dark_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object d3108d89-f82f-58d1-b0de-4ced0e4fb2bb]
+name=Box_Dark_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 7301d29f-4c04-58e3-90f4-70b3a43c3890]
+name=Box_Dark_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 6a6eea2d-a818-5f02-8884-78d8746220ac]
+name=Box_Dark_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 9f1c57de-52ce-53b4-9d61-9cd804db427e]
+name=Box_Dark_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object cace3a8d-ebb6-5b0b-adc8-1bd708aaa560]
+name=Box_Dark_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 5715814b-b837-5127-863f-d2e8996600e6]
+name=Box_Dark_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 3669c213-343d-5193-8f12-15817b1345bc]
+name=Box_Dark_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object c711ea6e-4f05-5f13-aafc-4f38b03b8e1f]
+name=Box_Dark_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object a8ceaafe-a582-54aa-bf38-7721986177fa]
+name=Box_Dark_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object f45f86d6-96cd-5ea1-9e21-df3452978b71]
+name=Box_Dark_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 4d204c4f-ae68-5642-9d1c-ab4e744e6a5d]
+name=Box_Dark_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 4d3f2659-f271-53fe-be1b-1803c8111050]
+name=Box_Dark_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 0051c0bf-421e-51b8-be69-5c7b2b523719]
+name=Box_Dark_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object ddb63108-42a2-59d3-8e01-9522d90826f5]
+name=Box_Dark_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object a6dc7191-70cd-521e-8e2f-e37ba4fef75c]
+name=Box_Dark_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 962a1162-cdfb-5f12-9a94-7e5e77e7d204]
+name=Box_Dark_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object b8ed4bac-e2a4-5753-aa17-fcaa3bad03fa]
+name=Box_Dark_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object d5043c00-86c0-5fd0-83d2-0d32e8ec7735]
+name=Box_Dark_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object cbd69130-36db-5c02-80fd-cc0e1b63e5e8]
+name=Box_Dark_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 769f4b56-c9ca-5081-8764-fb8f7975dbf1]
+name=Box_Dark_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object ce3868a3-599a-56b1-988b-60016da41048]
+name=Box_Dark_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object b31e8792-638f-554f-aea2-5a6070ef44b7]
+name=Box_Dark_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object d62664ff-6727-5ba7-bdc4-a12c0122824b]
+name=Box_Dark_38
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 5256461a-4640-539f-aa94-558fff145478]
+name=Box_Dark_39
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 0d71cb78-b44d-5a81-954a-2c266c3b6051]
+name=Box_Dark_40
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object d0b3169e-8294-53aa-b532-c540f8691de2]
+name=Box_Dark_41
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object d64b721d-2507-518f-9d85-5fc2f5d967ab]
+name=Box_Dark_42
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object e8a9766b-d12b-573c-b32f-4210d780e0ef]
+name=Box_Dark_43
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 5c053956-d6d7-5530-b65b-6454d94cefde]
+name=Box_Dark_44
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 4fa36171-7c1d-5388-91e9-a66d01b74f1f]
+name=Box_Dark_45
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 9f31b3b5-57d1-5767-a6f0-fe9274c620fa]
+name=Box_Dark_46
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 0f9ced70-6bb3-5695-9be9-21fe0a0bf4de]
+name=Box_Dark_47
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object ee45eeab-bfd6-5e11-8244-41d948bb6744]
+name=Box_Dark_48
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 1ee0d818-80f6-5c97-9c91-441659a7f6f3]
+name=Box_Dark_49
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object fdc62e47-46c6-5702-8d90-c7be37a7f68d]
+name=Box_Dark_50
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object a703127b-65d1-5280-bc06-7c12e885609a]
+name=Box_Dark_51
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object d3bbe801-350d-543f-8a5e-239c5844fc2d]
+name=Box_Dark_52
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 252fb319-39eb-567b-832c-b63b1bffb841]
+name=Box_Dark_53
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 40877527-c329-517a-92b7-ca609ed0fb18]
+name=Box_Dark_54
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 9a4c6997-1ed0-50a8-b468-9cab0ca5803f]
+name=Box_Dark_55
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 69fa4f0c-f80a-5ce8-9b42-aad7516044b6]
+name=Box_Dark_56
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 0ff57024-9414-5899-8d4d-531b9851c721]
+name=Box_Dark_57
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 54fd353a-b1c5-5d35-aa65-627fcf1185ea]
+name=Box_Dark_58
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object 3c126496-ec8e-507b-a62f-f37ad483fd9e]
+name=Box_Dark_59
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cea05f57-b89e-53cc-ac33-962e62261538
+
+[object e82e73bc-3d63-51b0-9abd-5782a06d8514]
+name=Box_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object d50a497b-306a-574e-ba29-7ed63801f5f4]
+name=Box_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object aea3ad18-575e-5ae1-83cc-573027633d67]
+name=Box_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object e847fe6c-1842-56a3-a546-c7aaea053be8]
+name=Box_White_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 2f8e527b-1393-5d44-983b-a4cdc4aa4ea9]
+name=Box_White_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 0d3e6775-3b84-5d45-a212-95c6cbb28d72]
+name=Box_White_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 87c54e11-1018-5548-a096-6e6ee7f68024]
+name=Box_White_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 8a93886d-2bc3-5a1a-98b0-1f6c81badbce]
+name=Box_White_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 6b8841a1-9023-597f-872a-d898abb3033a]
+name=Box_White_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 63248c50-6feb-5175-87d3-f5a421c5adac]
+name=Box_White_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object a0c1fc72-a911-5a0e-a939-de4e27bb0080]
+name=Box_White_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object bcc838e5-f321-527e-b2f0-55ac02f66f43]
+name=Box_White_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 0acdfffc-e2da-593f-8364-c4dfcfd11960]
+name=Box_White_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 7a19c510-3910-5aca-9662-0f6c92a9b9de]
+name=Box_White_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object c7360925-406e-596a-a42b-6b364dc064d0]
+name=Box_White_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 03ea3525-3ee4-56a0-acf2-23bfc18e06af]
+name=Box_White_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 6678d72a-c39f-5e07-ad96-0434f7d9efcf]
+name=Box_White_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 73c62f6d-4234-5231-91b1-e996dad8adc5]
+name=Box_White_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 4b8ef9db-9c53-5875-9c34-da7e1922a162]
+name=Box_White_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object dd8c7f6d-1680-52c4-872b-c2c9e485251b]
+name=Box_White_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 5e599cdd-d19a-55e1-a1a8-2980c1881e19]
+name=Box_White_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 89ec098f-b543-5288-b7fb-0164f8f4fe50]
+name=Box_White_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 6d4c06e2-f426-529b-b7de-899282a07d8e]
+name=Box_White_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 3ff7cf99-c6a4-5313-8da3-a25b9b8249d6]
+name=Box_White_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object b086b9c7-2eaf-5842-ac20-a525be645b71]
+name=Box_White_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 1deb5ced-242b-562b-83c9-08586366a851]
+name=Box_White_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object db825b7c-ccae-5599-968c-3a4967efcbda]
+name=Box_White_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 92286507-6be1-555d-9593-e2879e0e4083]
+name=Box_White_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 52c9161f-b996-5d4a-afa0-7d7169d1822a]
+name=Box_White_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object cfaa29bc-666f-58f7-a754-3ab89f28c1ee]
+name=Box_White_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object a311f314-b2c2-5729-b753-a337f4cd0fb3]
+name=Box_White_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object e0657d34-89a3-55be-a362-0f0f202cb2f5]
+name=Box_White_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 17e12410-f8f2-59a3-8d9b-8b054d5b4792]
+name=Box_White_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 1fc7af77-b716-5b6b-96d8-62c7dd9d0794]
+name=Box_White_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 62b17350-17c8-5dd7-8d61-dc8d317d59fb]
+name=Box_White_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object a565257c-0173-5f32-a017-b58f02043764]
+name=Box_White_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=2e6ca73e-f492-5818-a545-9f576aee59f0
+
+[object 787745f8-3130-5508-845a-d00c9869c88b]
+name=Box_Glass_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 03311fc7-2d20-5468-883e-582e9aa9d4ce]
+name=Box_Glass_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 61967001-3cf4-524c-be60-c15f6adf1c49]
+name=Box_Glass_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object cd6b62f8-03b5-51f9-9821-3e39dd5ebfd2]
+name=Box_Glass_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 7ae078bb-b346-5af1-a932-124423d33525]
+name=Box_Glass_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object c9478c99-950c-512c-b62e-3d62f4c7e2a3]
+name=Box_Glass_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object c75790ed-7a91-5c6f-b60f-928fe5897a68]
+name=Box_Glass_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 4823622a-997d-5bf2-ad70-ccad1b243dd8]
+name=Box_Glass_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 0cae7042-bc12-5358-a15c-7e787792aec8]
+name=Box_Glass_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 88fc5c88-a0d5-5473-bfca-8b31077221cb]
+name=Box_Glass_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 79972c61-f654-5371-bc1e-2a965e3bd114]
+name=Box_Glass_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object feb792df-d79c-5324-875e-f5c9af1d3495]
+name=Box_Glass_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 267d1c1e-403a-57a1-9c01-3943ba969fc4]
+name=Box_Glass_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 9d427335-e559-5245-b16c-e0d3d2810580]
+name=Box_Glass_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8980e2c1-290e-5ea5-aabf-cfa389f3ae17
+
+[object 562c6e45-2269-5cd9-b7a8-e5cfd3ee99c4]
+name=Box_Sea_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f6539a00-b33f-55de-965d-bbc6f58e5d51
+
+[object e672a5d9-b212-5281-aec7-45f64abc7eb5]
+name=Box_Sea_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f6539a00-b33f-55de-965d-bbc6f58e5d51
+
+[object dd9bb0f0-492a-5023-b01e-ff0533333f23]
+name=Box_Sea_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f6539a00-b33f-55de-965d-bbc6f58e5d51
+
+[object 71ebd3b5-bd57-589e-9e45-b3ac4d14a778]
+name=Box_Gold_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 0d996b4a-3352-5b39-8dd6-4ef943570bce]
+name=Box_Gold_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 61ff7d74-19bd-52c5-ae62-551479927f54]
+name=Box_Gold_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 2f194ff3-d06e-54d4-8751-5257256af321]
+name=Box_Gold_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 8a711774-c1c9-5d0f-89df-8c1dfe4ad608]
+name=Box_Gold_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 7ccd23c0-8573-52f0-95fe-e1aa4f978e65]
+name=Box_Gold_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 75aacd2d-b722-5cb2-8ebc-cf6c8194f570]
+name=Box_Gold_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 8a4cb41d-18e4-5266-ae82-d99bdfbcb882]
+name=Box_Gold_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object e3e91a47-34e6-5f15-aba2-5660156f614a]
+name=Box_Gold_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object b66ef859-f57d-573b-85f9-07857bd5b027]
+name=Box_Gold_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object dc4b1792-1c16-5850-b831-60715e7919b2]
+name=Box_Gold_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object 84784f23-4382-510b-9418-b8acd815bd42]
+name=Box_Gold_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=5931f7d5-9b45-57cb-bda0-e0a0a74e0341
+
+[object f14817f0-3d8e-5f6e-bb56-5dfc09ec956c]
+name=Box_Red_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a3dd5c54-8a5e-5b87-acda-9351d17b8177
+
+[object 20ec5536-44d6-533a-89f8-ae0bc18bf45c]
+name=Box_Red_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a3dd5c54-8a5e-5b87-acda-9351d17b8177
+
+[object 3d91c86e-80ec-564a-99ab-ce882ca7dd5f]
+name=Box_Red_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a3dd5c54-8a5e-5b87-acda-9351d17b8177
+
+[object 45958b47-2366-5f7d-af73-2c764adc5e6b]
+name=Box_Red_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a3dd5c54-8a5e-5b87-acda-9351d17b8177
+
+[object 3a3ed2e5-5bcb-5d6f-8eb8-3770931cd3f6]
+name=Box_Red_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a3dd5c54-8a5e-5b87-acda-9351d17b8177
+
+[object d4938ff6-80ab-5ad8-ba27-b63eae72baca]
+name=Box_Red_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a3dd5c54-8a5e-5b87-acda-9351d17b8177
+
+[object 7f22f084-8a85-59d0-8418-35bdffe44dfa]
+name=Ball_Orange_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object d1cb3450-9770-5dc1-9541-a2ef26cbb381]
+name=Ball_Orange_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object d9be3313-9be1-54f1-8d55-7edd776f7fc6]
+name=Ball_Orange_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 00e65487-99a6-5f0d-8e5e-ebf8b35752e0]
+name=Ball_Orange_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object cd17b997-98e2-5731-b150-b8ad2fe78c54]
+name=Ball_Orange_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object ef48117c-5e05-5090-85fe-cd2440400615]
+name=Ball_Orange_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 97f7fc3e-1193-5b47-be23-dcbe34ec38b5]
+name=Ball_Orange_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 2ad814d8-b9a4-5600-9228-32591a8c7a5d]
+name=Ball_Orange_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 7894834e-8625-5cb4-b116-bbe48d9cd89b]
+name=Ball_Orange_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object d0b4b031-1df4-5202-91df-97d569b4d2b4]
+name=Ball_Orange_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 12215b87-80c0-5d95-a3a0-35f1b2fdc189]
+name=Ball_Orange_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object dfb45a89-47eb-5662-9368-47fe8774c7f4]
+name=Ball_Orange_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 8a33d8f7-c489-5e02-b5d2-2407d8832f67]
+name=Ball_Orange_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 6796c3a4-0614-5d01-896e-1d5631e147e4]
+name=Ball_Orange_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object eea7ee20-ac17-5fd4-97c1-b7e97390361f]
+name=Ball_Orange_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object e4a20604-42f8-5aa2-9432-d8964fd658ab]
+name=Ball_Orange_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 58ec4e3e-3486-5684-b635-ef0075b632ab]
+name=Ball_Orange_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 4d82d931-1881-5245-976e-4f4e593cfc0b]
+name=Ball_Orange_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 89bf8097-5863-5f84-9cf2-9bd61a307254]
+name=Ball_Orange_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 333e9da7-0991-503a-9403-2278a251c97c]
+name=Ball_Orange_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object dcfa1b4e-d83c-53dd-a342-bd5009eaa144]
+name=Ball_Orange_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object f3f04392-9d95-53c3-a0db-fcfb6df47a54]
+name=Ball_Orange_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 39b93fd7-8ab6-5b9c-bb87-1cf3dcc96369]
+name=Ball_Orange_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 0fcf43ed-0fe9-5c58-b713-14ab05c19c76]
+name=Ball_Orange_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object a767ed77-67a1-5c4c-af66-ec7c4d6acd30]
+name=Ball_Orange_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 19a9d65c-d50d-51bb-87bd-e4ecfc6772bb]
+name=Ball_Orange_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 26393b3a-c0c0-5179-a8b8-1434f3d55e74]
+name=Ball_Orange_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 493accbc-0d76-543f-b3c6-51b498bdbf03]
+name=Ball_Orange_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=c13fcb94-5933-5c9d-bd1f-9d728065b16e
+
+[object 3771baa9-e62e-5809-bc86-7013deb308e7]
+name=Ball_Cyan_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object a9c2dceb-27c4-56da-a7f0-5701bcb17189]
+name=Ball_Cyan_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object e991147e-af77-557d-bc0a-4dc098bb7a37]
+name=Ball_Cyan_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object f8473785-6174-5766-96f2-fe232c67b45a]
+name=Ball_Cyan_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 2f853c1f-88a1-56f4-a6bf-50f686ecd077]
+name=Ball_Cyan_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 883f3496-5a65-57cf-9679-080e5519b5a9]
+name=Ball_Cyan_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object b44153d0-a4d0-5118-a720-4333fb7d8c23]
+name=Ball_Cyan_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object a523a59d-bf8e-5f5f-b7c5-c8870c1c10b8]
+name=Ball_Cyan_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 47000eb9-e5d0-5f23-85b1-4d6e9ef4ab8a]
+name=Ball_Cyan_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 9e8eb88d-1271-5477-ba1e-91c333d55dd4]
+name=Ball_Cyan_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object b8dd561f-9573-56bb-8c78-2b4d7237bfe6]
+name=Ball_Cyan_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object d9e91386-8a09-5bb7-9a31-c4d309ff470b]
+name=Ball_Cyan_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object f160d738-68e7-5a67-8814-1bf16e640dbe]
+name=Ball_Cyan_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object a3c203d3-5ac2-5456-9339-60b91971c8b8]
+name=Ball_Cyan_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 9e85bb57-2d2d-5d2d-9b32-8a5d4b6d5e01]
+name=Ball_Cyan_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object a65c6b8f-c905-5824-a818-a84c6bb9dbb7]
+name=Ball_Cyan_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 2f0fb687-ceca-5c84-b5b9-6c7b0f0c3fdc]
+name=Ball_Cyan_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 5b91f7a5-f164-52ee-bb01-838c67648036]
+name=Ball_Cyan_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e17af593-677c-5c14-92e7-aa8588890b8e
+
+[object 3f80d649-db52-5753-8cca-aa91b27555fe]
+name=Ball_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 67a155ed-4f50-5d24-8ae6-094a30c1e80d]
+name=Ball_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 7625e1d9-6940-5d4a-9417-a0afc227e716]
+name=Ball_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 420622c3-3a34-594f-ab3a-64c387743768]
+name=Ball_White_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object f42f6470-4c6d-5a9a-8315-3bb9266d5384]
+name=Ball_White_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object b845c46b-ba84-5b45-86fc-bb298a7970bb]
+name=Ball_White_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 180aceb1-5ea5-50b7-bb46-8a6494b32531]
+name=Ball_White_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 4961e304-f2fe-57c4-8023-cecf582e028b]
+name=Ball_White_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object fe32817d-b39f-54be-897b-8753302ee967]
+name=Ball_White_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object a7d92a61-13cb-58ee-84b4-7eb2531a2358]
+name=Ball_White_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object ef337c8a-2cd4-542f-9985-7c5b6723e3dd]
+name=Ball_White_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object d3c74d66-cf22-514f-8b57-de77fc1cc8cc]
+name=Ball_White_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object e357d5b8-4151-5b5f-8be1-9b380bdd80f5]
+name=Ball_White_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 80449d8d-dc6c-5dd5-86bc-46ff4f57dffc]
+name=Ball_White_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object e281d7c8-39fd-53f0-893a-ebe54b1ebc65]
+name=Ball_White_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 2f5d25c5-49c7-5055-a660-71bf3a3ce867]
+name=Ball_White_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 655fb8c5-8d46-5335-8d2c-80dbeceac662]
+name=Ball_White_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 515c9082-b862-5151-9395-73250510dd86]
+name=Ball_White_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 8e5d3584-58ca-5b15-accf-2895170240f9]
+name=Ball_White_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 28234e81-8b25-58d1-8b8e-ad75304ea2b0]
+name=Ball_White_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object b24ea60c-725d-52ef-a9fa-0b53a5744f88]
+name=Ball_White_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 23e17ac6-500e-5936-8abb-f2e6f2f350ac]
+name=Ball_White_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 20d5d5dc-839c-55d9-b376-1e06116d60f1]
+name=Ball_White_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object e2a3f9b0-0961-5543-8747-a50daba20c5b]
+name=Ball_White_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 1ab68a8d-d132-5054-8638-1de69119db22]
+name=Ball_White_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 6dee6ff0-1fae-5477-a783-eb58a6cfae3f]
+name=Ball_White_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object bcf2655a-8b58-50cb-ba7c-4e121fec5c0c]
+name=Ball_White_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object fb008613-a8a6-5bad-abe6-06b95151b0b4]
+name=Ball_White_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=f8ba1674-a512-529b-9d29-36f070205778
+
+[object 20905875-2bce-578f-b6f6-09cbbe484d5c]
+name=Ball_Ice_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 9569d704-283d-5049-9a82-044ec4240709]
+name=Ball_Ice_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 5de68f56-51a1-5a89-bfaa-31c4bacfc171]
+name=Ball_Ice_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 673a936e-1235-579a-ac96-0bd9c8bfab0e]
+name=Ball_Ice_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 3393a640-6d81-5d5b-b84a-c5de6e90def8]
+name=Ball_Ice_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 8d7ce024-f829-5b69-85dd-59f8fea61533]
+name=Ball_Ice_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object e7e180a2-5ff0-517a-84ad-70d21a98b4f2]
+name=Ball_Ice_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 1c924c20-2927-5bad-90b4-fb204bf7ebad]
+name=Ball_Ice_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object f10e2bdc-7344-5526-971e-a83c9916959b]
+name=Ball_Ice_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 00ba4806-bf81-5df3-8241-c4f1bc9ea7ae]
+name=Ball_Ice_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object eff15f9e-3ca2-5cd0-a2eb-a8162b5c5ff7]
+name=Ball_Ice_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object 9f3f7a1a-947d-5d84-9f1e-86ed2d1e3485]
+name=Ball_Ice_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=e2ea38b1-be3a-53ed-a09f-84df569166e1
+
+[object e9d77cde-da10-55fb-bbb2-e086f31fba3c]
+name=Ball_Steel_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=7d230342-7257-57e9-a414-72f9ae05d855
+
+[object aa56c363-3ab4-545b-ba4d-5d91feaf3078]
+name=Ball_Steel_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=7d230342-7257-57e9-a414-72f9ae05d855
+
+[object 2e96331b-982c-5833-9789-b1fb01b63247]
+name=Ball_Steel_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=7d230342-7257-57e9-a414-72f9ae05d855
+
+[object 9094432e-cd2b-53c4-9e84-23b4799516d5]
+name=Ball_Steel_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=7d230342-7257-57e9-a414-72f9ae05d855
+
+[object eb18ff71-b513-5b4c-908d-a4cfcead87d5]
+name=Ball_Gold_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=b0573aa1-c3d5-5243-b2a9-a565066a3ca8
+
+[object 70ae22e5-2553-5584-93bc-401a8f08235e]
+name=Ball_Sky_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=84f5732e-1f08-58aa-81a0-080c247abeb1
+
+[object dcb057fa-d386-5b47-9e7d-b7b8afea815f]
+name=Ball_Sky_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=84f5732e-1f08-58aa-81a0-080c247abeb1
+
+[object c1fbbfa0-0c3e-5cdb-a198-5bb6e93bb2dc]
+name=Ball_Sky_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=84f5732e-1f08-58aa-81a0-080c247abeb1
+
+[object 964b1d7f-94c9-5f4c-b204-246c74ada8d9]
+name=Ball_Sky_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=84f5732e-1f08-58aa-81a0-080c247abeb1
+
+[object 1690c7fe-4fb6-55ed-8d46-cb23fbfb927d]
+name=Ball_Sky_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=84f5732e-1f08-58aa-81a0-080c247abeb1
+
+[object 3167734f-565c-53b9-9c37-86efa72b23b3]
+name=Line_Orange_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object d4b59927-ff73-51ba-bdec-a4cf5b2ad8f7]
+name=Line_Orange_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 7310d717-ff4e-5a2c-9acf-d07490837751]
+name=Line_Orange_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 7be07e06-3cb7-5dc0-923a-f22763a16c12]
+name=Line_Orange_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 440eaa12-269f-545b-b748-a38a32d9c528]
+name=Line_Orange_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 587ef90d-6cc5-5902-8542-b5cff44875e2]
+name=Line_Orange_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 69a1f004-ed50-50ab-97f3-992dc481f454]
+name=Line_Orange_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 51b5c0a2-6897-5ca5-a043-a8c6baee57df]
+name=Line_Orange_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 307cf981-6eb0-5822-80a3-b1f9e1b48438]
+name=Line_Orange_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 456e53d5-cafc-563a-a7d4-5893e6a1046c]
+name=Line_Orange_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object bd3ff0c1-7a86-54f0-b68c-6998ae575663]
+name=Line_Orange_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 83cfa1ad-78e2-545d-88e4-7b2a2ce46984]
+name=Line_Orange_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 76167a80-ac5c-546e-8ee6-13a7ff0247c1]
+name=Line_Orange_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 957f1b0a-113d-5dc1-98e2-909b6682ecc7]
+name=Line_Orange_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 68037d78-b363-506e-82f4-28cedfafe4c2]
+name=Line_Orange_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object d95158c8-a719-50a6-98fb-ea3ff4f5c828]
+name=Line_Orange_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 235ed545-b7dc-5912-9453-99a093913159]
+name=Line_Orange_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object a5bca9bd-3a8b-546c-b831-1aa04441afc6]
+name=Line_Orange_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object a91d103b-d6de-5813-9379-07fcdee91fd0]
+name=Line_Orange_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object e23b9497-ac94-5ad4-adb5-3028a10540d3]
+name=Line_Orange_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object a4c6f44a-be8a-5a4a-a246-5b5641584d58]
+name=Line_Orange_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 2f6f3331-0581-55b2-9197-7aed48b6131d]
+name=Line_Orange_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 49f867f3-c02b-5858-9398-edf4d3c61b02]
+name=Line_Orange_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object f1f89143-3bda-53e8-bc58-6bd6dddcd5aa]
+name=Line_Orange_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object e8717cea-dc8c-58d2-9ac8-01225860f4df]
+name=Line_Orange_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object e1f6f511-1ccf-5d0c-abdb-388c23b75a1d]
+name=Line_Orange_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 283efa2e-a5b7-56a9-baf2-9a57dd2b73cb]
+name=Line_Orange_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 5551fc42-6fea-5139-9777-e0202ba6934d]
+name=Line_Orange_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object b0abaeb4-3b2c-5fb8-a01c-0310530cdbfd]
+name=Line_Orange_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object faf3a8c0-01f5-579b-8c46-89d5a03d7a1a]
+name=Line_Orange_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 335decc7-efa7-5ab4-9c26-712bc4619cee]
+name=Line_Orange_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 88154fd9-0341-52b5-baf1-1b0ecbe3114a]
+name=Line_Orange_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 53602d30-a28d-55ba-a6a7-d10d4bd907a5]
+name=Line_Orange_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 274cc8ff-67e5-5b32-b050-ac9867d8cf7a]
+name=Line_Orange_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object efb5b2b6-cfff-5cb4-8e41-8a37df6151ee]
+name=Line_Orange_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object a51bc74a-d68d-5b27-929c-358079b43de9]
+name=Line_Orange_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object bb752b03-930b-588c-899f-9f83d53fdf03]
+name=Line_Orange_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 2d68b2d4-935b-52c0-9af0-44bbb8358a2a]
+name=Line_Orange_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object deb3ba9e-1032-5f69-b681-2a9da36eff82]
+name=Line_Orange_38
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object eb4cd5ad-ee97-5c36-9813-16e57660d739]
+name=Line_Orange_39
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object ae40689d-bd50-5eec-b4ac-fd06d355f3ae]
+name=Line_Orange_40
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 97f36ae3-4505-563c-8a47-22b67062f056]
+name=Line_Orange_41
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object e96c5cbc-49d5-5e6a-b68c-9785dedb0aad]
+name=Line_Orange_42
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 63b273fa-793e-50aa-bdd5-c947f3301095]
+name=Line_Orange_43
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 9139f4ef-b03d-571d-97ca-5c1de491ce76]
+name=Line_Orange_44
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object ef1df583-2192-5b08-a777-dc4d7e351b7c]
+name=Line_Orange_45
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 96544b49-9ce5-5dc2-8393-7d483097124a]
+name=Line_Orange_46
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 60f4b398-0ab5-5c47-a990-46d2fc70e924]
+name=Line_Orange_47
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object dafbb0aa-dd80-5656-948b-2237dffff18a]
+name=Line_Orange_48
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object fcf0a9c3-7a99-5fa2-8e11-58c6aab1731c]
+name=Line_Orange_49
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 9b985c75-9ecd-555c-b45d-411a04d2dba9]
+name=Line_Orange_50
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 86e4ecde-a89f-5b74-b4c7-fde79a7d9cfc]
+name=Line_Orange_51
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 1bb0383a-189d-562a-a0d5-7d9750d8da07]
+name=Line_Orange_52
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 619b9a90-9941-5ea6-b452-2bb7697408bd]
+name=Line_Orange_53
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 1e01053e-e7ec-53d1-8181-055933827d4e]
+name=Line_Orange_54
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object c6c361b7-b9cc-5b56-b5d0-1060c4564de2]
+name=Line_Orange_55
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 3fde8a35-c08c-5144-b9fd-e37556bd685a]
+name=Line_Orange_56
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 85bff40c-0803-549b-b9dc-9a1f5071daf2]
+name=Line_Orange_57
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object d79aaba7-5f5a-53da-8272-0a532d83ad55]
+name=Line_Orange_58
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object bb7f1117-115e-5fc1-892a-1f85dc3955e6]
+name=Line_Orange_59
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 4242b3c6-cea6-5aff-b20e-21125274e041]
+name=Line_Orange_60
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 61ec8b4b-c819-5a6e-b707-d4936ba826d2]
+name=Line_Orange_61
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 15e4cdfc-b686-5baf-a665-83fc97c0dcb3]
+name=Line_Orange_62
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object aa582953-e14c-5e11-ac9c-acfb01fcfc71]
+name=Line_Orange_63
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=4bbb2976-f2f9-5e6c-bc70-c12555af222d
+
+[object 64be8ed8-27a5-575a-b17a-864144efb640]
+name=Line_Cyan_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object fd331b23-64c1-5af8-9326-2c2e376c99b9]
+name=Line_Cyan_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object d10c2641-e77c-5814-8cb2-a89fb8c89f88]
+name=Line_Cyan_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 574955e2-0967-50ad-881f-d31b00d3da58]
+name=Line_Cyan_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 87ca11af-b0a7-5170-853c-14d1f4e56763]
+name=Line_Cyan_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 71896513-4df7-53cf-afe5-7efbb6f21fbd]
+name=Line_Cyan_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object e6b982b0-078e-5d25-97b4-d649b08ea021]
+name=Line_Cyan_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object a1991e3c-8d4a-5533-b890-2a551f402c14]
+name=Line_Cyan_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 9ce77447-9a23-590c-b7c6-009f83cd2989]
+name=Line_Cyan_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 85268e67-18d6-5382-9e3f-92315991a986]
+name=Line_Cyan_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object f5f72917-64c2-5bd6-bfc1-f57296bc0a80]
+name=Line_Cyan_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object f0c7d1aa-5585-50f5-8565-effdd474a1f9]
+name=Line_Cyan_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 4fe0c7b6-52ba-54e2-be03-cba05f61dfa8]
+name=Line_Cyan_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 60043257-7b8a-55e3-bc97-55cc6783807e]
+name=Line_Cyan_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 038622f9-656a-5772-947a-01c78d54c9b7]
+name=Line_Cyan_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 1dcd5244-c90a-58ff-848f-36011b21bd0f]
+name=Line_Cyan_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object bf45720b-c79e-5573-b1f1-5ceeb6ee1352]
+name=Line_Cyan_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object a474cc81-12bb-59e9-bd1a-57e2822e0356]
+name=Line_Cyan_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 4e2ae13a-7a72-550e-b350-5cbf35013616]
+name=Line_Cyan_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 63ae050b-f9ff-5cfe-a6c6-9fcc9ee93941]
+name=Line_Cyan_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 75c3c0fb-8459-53f9-b8ba-3663f746827b]
+name=Line_Cyan_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 73f38d86-21c6-5d65-a253-f022064349f8]
+name=Line_Cyan_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 50638f81-520e-51be-a8ef-d958fc8ae74c]
+name=Line_Cyan_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 493c450b-6b45-518e-ad80-a1d8c7787204]
+name=Line_Cyan_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 5bea79c0-ef7f-501f-9e1a-938fc0cfaf7e]
+name=Line_Cyan_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 5e7f8225-0770-54d3-8f8d-6be54ef80a2b]
+name=Line_Cyan_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 0f03eb71-48c6-5ddc-8bee-c5dc30a03341]
+name=Line_Cyan_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 5ec449e7-0b55-5ce4-a4b4-4ca51178d2c8]
+name=Line_Cyan_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 79e208b4-b99c-51cc-bb1b-ec9a7e059bd2]
+name=Line_Cyan_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object dbaf9f0a-afbb-5317-a916-64510f8e965e]
+name=Line_Cyan_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object bfeaaf2e-55d3-5b40-8694-738d70360e00]
+name=Line_Cyan_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 21c55f73-22e5-54c3-80d0-b436d29ad3bb]
+name=Line_Cyan_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object b08df51f-a1c5-5fa2-a121-700c0a682601]
+name=Line_Cyan_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object d31a4614-ee23-5961-b786-1553bdcae369]
+name=Line_Cyan_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 473a887a-5fbd-571a-b099-59d49ca2d952]
+name=Line_Cyan_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 232cae39-47bb-5e92-950e-074ac9171344]
+name=Line_Cyan_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 5dbeeed4-cfca-52d1-8bd8-c0756e6febdc]
+name=Line_Cyan_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 68454107-0737-524a-91a9-5b67aacc3b48]
+name=Line_Cyan_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 95134022-3fca-58c2-b597-8c054be3bd26]
+name=Line_Cyan_38
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 847facfe-474b-51de-ad7c-1a5ef31eb3e2]
+name=Line_Cyan_39
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 0164fee9-f5b4-54b9-bf32-8f833fe13e2c]
+name=Line_Cyan_40
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 29b3f159-ce83-555a-995a-95743a228faf]
+name=Line_Cyan_41
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 83652c49-0d70-50d5-a1ee-03c97d5ce07b]
+name=Line_Cyan_42
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 410b146d-2fc6-502f-b2ea-053b8633b3bd]
+name=Line_Cyan_43
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object b5edaf49-7b72-5bcd-895d-f281ff7307ac]
+name=Line_Cyan_44
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 950c84ff-f59f-5d6a-9212-93a3e5e048b2]
+name=Line_Cyan_45
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object d36d869a-640e-528b-9d0f-4839812ede05]
+name=Line_Cyan_46
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object a6a7df95-6b9c-5e2f-9260-64b0818d4253]
+name=Line_Cyan_47
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 8416fd08-ac7e-5345-8b9e-e07ed813a965]
+name=Line_Cyan_48
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 0d2725ea-54ee-50ab-a7db-6f7bb26c72f4]
+name=Line_Cyan_49
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 834015d5-8daf-5029-afa9-8146ff6e94ca]
+name=Line_Cyan_50
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object cf41048d-c145-592a-93dc-aed7656cbb94]
+name=Line_Cyan_51
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 31b50a63-df4c-5712-9765-db821c116e24]
+name=Line_Cyan_52
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 8f01665c-c8e0-5cee-9022-102e79102b42]
+name=Line_Cyan_53
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 09d510eb-b5c5-5eb5-ad94-2af2059f25ba]
+name=Line_Cyan_54
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object f7ccf41f-74a2-508d-a930-b57d84cf7e6a]
+name=Line_Cyan_55
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 0b328417-9ce0-5a7b-863a-e508c80b7fd9]
+name=Line_Cyan_56
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 9cf27ca3-ca24-5325-8edd-1059f1269f30]
+name=Line_Cyan_57
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object f55ed083-c505-5f62-a8d0-1a69975a85c6]
+name=Line_Cyan_58
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 388c8c9c-96b8-554d-a287-e5bfe5172148]
+name=Line_Cyan_59
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object d7dc3215-3031-5896-aa67-6338ccc25c0f]
+name=Line_Cyan_60
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 2c436100-7c42-5aa7-8d8d-319188b070fd]
+name=Line_Cyan_61
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 1eda7b8e-d6b7-5c2d-944b-9d14a8ee0f0f]
+name=Line_Cyan_62
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 38f99cc6-1289-5053-932b-d7a4c321a51a]
+name=Line_Cyan_63
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 2850a7e7-833d-5bd5-87db-6f04ca8467cc]
+name=Line_Cyan_64
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 2d799e51-ef5b-5f0d-8131-485b232ad761]
+name=Line_Cyan_65
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 18791d51-35bb-508f-bfa4-9a74f378ac0c]
+name=Line_Cyan_66
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object f8fabfae-25aa-552f-8022-2153a78dbfbf]
+name=Line_Cyan_67
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 13998b6a-03c8-5798-b352-355551fb2918]
+name=Line_Cyan_68
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 0bbc9757-30e1-53bc-8e25-294a8e363cf9]
+name=Line_Cyan_69
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 8782001b-75ce-5c92-bf5a-dbfdf3c5fe68]
+name=Line_Cyan_70
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object c30c5017-19cf-568b-87d5-5b578d532aa4]
+name=Line_Cyan_71
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 078129b0-b681-5b7e-8c01-24ce5a40fbb6]
+name=Line_Cyan_72
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object ab2fa43b-3940-5301-ac63-ea4c1adc1649]
+name=Line_Cyan_73
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object c50d886c-76a7-59a5-8514-3b7a95937e4c]
+name=Line_Cyan_74
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 8cc6adf5-5c55-5679-b094-45f9ea10795f]
+name=Line_Cyan_75
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 43264f06-2480-5a89-a436-b48de9bc6d7f]
+name=Line_Cyan_76
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object b1383770-9cb5-50d6-a837-e345d2a1045e]
+name=Line_Cyan_77
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 28ddb53b-32c2-5246-a4e3-31c196aef742]
+name=Line_Cyan_78
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object eeb97787-65f0-5c1a-a2d0-cc8dcbebf510]
+name=Line_Cyan_79
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 5e2aaf0f-65d0-5ec6-9033-6271dce1e9fb]
+name=Line_Cyan_80
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 6703fc01-3d05-586f-85f1-54f8c31d9327]
+name=Line_Cyan_81
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object d6703eeb-71f1-5ba2-9940-23100681fb27]
+name=Line_Cyan_82
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 4cb0b972-82d0-581a-aad4-fa81f97477fd]
+name=Line_Cyan_83
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 26afce3f-88fc-5e62-b1b5-285b8ad4a35c]
+name=Line_Cyan_84
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 38ceb92f-955e-5b47-9a80-03b757425623]
+name=Line_Cyan_85
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 4becad5a-ad5f-560c-b222-8246f2da1c46]
+name=Line_Cyan_86
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object d6150941-1346-54ee-a5f7-e7b423b359df]
+name=Line_Cyan_87
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object f4e960cf-12cd-5337-b017-420003231df1]
+name=Line_Cyan_88
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 382935d9-5eb5-57ef-8cc3-e71b6a1aa27f]
+name=Line_Cyan_89
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 558ca11c-4b01-5698-928b-1ae218381e87]
+name=Line_Cyan_90
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 3bd7eb3b-ca25-52d9-8558-473987265528]
+name=Line_Cyan_91
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 444d511d-d76a-5a11-8ba7-8915d1f755dd]
+name=Line_Cyan_92
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 1bc0ff7a-ef86-53a8-9c79-e92bdc68878c]
+name=Line_Cyan_93
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 1cd8fed7-9c54-5f21-a795-33d18e3fdc22]
+name=Line_Cyan_94
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 94d76beb-a385-5aed-b88f-21e7aad48b56]
+name=Line_Cyan_95
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8cc3f45d-f6f1-5ee9-bf05-1ed1315918c6
+
+[object 4c5ef561-bd79-5bd6-8d4d-59c7462395b3]
+name=Line_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 99279f6c-a273-5770-b515-86b93f79e524]
+name=Line_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 0949bb75-a20b-54d3-bc5e-ff910aa2b032]
+name=Line_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 2f893c12-a977-56ca-b68b-5ec22e00ebec]
+name=Line_White_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 1e4c62e6-1e53-5005-8fc4-738ea5fb8e8f]
+name=Line_White_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 19f87edf-7f72-5afc-af8a-3e0e9daa9dcc]
+name=Line_White_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object ebe67124-6a92-5d36-a66e-57461bac2f65]
+name=Line_White_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object a849d93f-f75f-5d07-a2ca-3b3d06a0c41b]
+name=Line_White_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 5206f439-2c0c-5300-b7e7-6936591a830e]
+name=Line_White_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object ff2bf03b-ebbf-5eb3-9107-37caedb8e2ce]
+name=Line_White_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object fb09c451-b020-53f3-830f-52de93cca32d]
+name=Line_White_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object a55c442d-2b49-5e88-a5f4-904ab65ef943]
+name=Line_White_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 1a0ae3d8-3aa3-55d7-ab70-66e2e690aa95]
+name=Line_White_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object d9f95414-2630-5e70-93b2-711e41012dc7]
+name=Line_White_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 99058f8d-4592-5222-8755-506f86e7b978]
+name=Line_White_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object dd38c0e1-80cf-5866-84e5-071ec755f2c3]
+name=Line_White_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object dc7a5dca-d679-547b-b964-cb72b9e946f1]
+name=Line_White_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 5e2566ce-c9f4-5be1-80f4-ad9db8028062]
+name=Line_White_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object a7262ed5-91ef-5ecb-a357-be93567b1c7c]
+name=Line_White_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 3abc971c-8069-55c9-a1d8-feddee9bdb16]
+name=Line_White_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 9b952e53-2ac8-56d0-9f66-fb47adee03de]
+name=Line_White_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 83f5ea56-8f7c-5c39-aee2-7abdf0a21b13]
+name=Line_White_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 6386a1db-a93c-594d-9d19-ed9bd94717b6]
+name=Line_White_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 1343b038-ba51-5a74-b72b-340ddf706a1c]
+name=Line_White_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 1f2b423c-be3d-579a-ae1b-24364ce8e68c]
+name=Line_White_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 4cbcd86e-16b9-5116-a1e6-c23544ef4b92]
+name=Line_White_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object aa0f6864-c919-5a5e-ae31-595955185a27]
+name=Line_White_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 421197a8-58c9-581b-9ebb-c4887e454872]
+name=Line_White_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object ad3045a8-cae6-59f4-9877-d14c80c6ed20]
+name=Line_White_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 51e31266-14c3-5bfe-9922-3d4754646364]
+name=Line_White_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 189d3bc7-b1e6-5be6-8790-d74cea8db561]
+name=Line_White_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 60c967ad-4d32-527d-aeef-5c18d5cc61e9]
+name=Line_White_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 216f01d7-68eb-51c3-b77b-62bd4fbe0870]
+name=Line_White_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 4ff683c7-6653-5df6-a948-c5238fce7b29]
+name=Line_White_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 91fac39c-f550-566d-859a-886c156ca97b]
+name=Line_White_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 991c8a26-f3e8-5924-82ce-a357c618e44d]
+name=Line_White_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 4c7aff8c-7018-5535-92f5-74eb34b653fd]
+name=Line_White_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object a6a0c964-d072-5082-9093-e06b282d3b2b]
+name=Line_White_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object e7c66909-9cef-53a8-96ed-511f6e3de1f6]
+name=Line_White_38
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object d9832035-700a-5102-98ce-3343eae0486e]
+name=Line_White_39
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object a1501521-d453-57d9-96de-53312faf3b01]
+name=Line_White_40
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 4d0b411d-1244-5689-86e5-2b782ebe424c]
+name=Line_White_41
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object ba3e5049-6b49-572d-8881-8ed4d69ea108]
+name=Line_White_42
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 93a18b8f-512e-5f0c-8be8-776a061639d0]
+name=Line_White_43
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object 232e0600-4edd-5309-a784-b3c4cfa4f26d]
+name=Line_White_44
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object fdd7f375-d914-516f-817b-77d918cd2014]
+name=Line_White_45
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object a7188ebb-b44c-5150-8703-8080e3948cf0]
+name=Line_White_46
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object f8be1cb0-54ab-5c72-921f-ea4699dbff0b]
+name=Line_White_47
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=99acb6c1-3f21-5f83-967e-938d4512b4b4
+
+[object e698bf3d-f699-5bf1-ace5-1c134b05df17]
+name=Line_Gold_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object fe156884-9778-59a4-a14d-bcf7575a8bfa]
+name=Line_Gold_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object e0571e22-db3c-5723-a463-50ab0ea57839]
+name=Line_Gold_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 323c2261-3ff0-514c-a417-7f23e3a6efaf]
+name=Line_Gold_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object ba44d94c-30c7-5b47-b8c7-d39c8655c6c1]
+name=Line_Gold_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 5162fa1b-1053-51a3-b5f8-69f51f8ae281]
+name=Line_Gold_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 5935f1fb-5c14-53dc-887e-61de7363aefd]
+name=Line_Gold_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 22e53e76-c793-535e-b378-345c1f501dfa]
+name=Line_Gold_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 7f5d4f02-4791-55c3-874c-8e7c42e1221c]
+name=Line_Gold_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 133eacf4-221d-5efd-a48e-554aa9ef2c4d]
+name=Line_Gold_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 6facf926-cf06-50e2-8d2d-fe5605d58e37]
+name=Line_Gold_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 6886b781-9c1f-5f47-b50a-2f7bf28be2e1]
+name=Line_Gold_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object b2ddc3dc-9832-56c3-8ff4-a578d22ddbab]
+name=Line_Gold_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object bed91f1b-3a54-56d7-bc35-519a0e4e39de]
+name=Line_Gold_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 06de2599-ffe1-57ad-88ee-3e33abc07ca6]
+name=Line_Gold_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 484d165a-0bef-53d2-bc19-590aed93d07b]
+name=Line_Gold_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 28ecc531-ec99-5786-819f-3b4fd18efc92]
+name=Line_Gold_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 432e8c26-1944-5be7-99a7-a527bb299942]
+name=Line_Gold_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object e4d2446f-b166-55ca-950d-f78e92582b1c]
+name=Line_Gold_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 0ffb3ed3-4058-5238-9d21-5239314b685b]
+name=Line_Gold_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 83dc7db6-f50e-58c6-91e1-456771ab31da]
+name=Line_Gold_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object c0786054-b116-57ae-bb40-ce7841e6ead7]
+name=Line_Gold_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 99483a3a-11bc-5a0b-b31f-a073ba0a1477]
+name=Line_Gold_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 824f3657-0d52-5f5e-98ca-ef0365240710]
+name=Line_Gold_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 0efb3f97-141b-5bff-a762-0bcc4ce1256f]
+name=Line_Gold_24
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 23401f1b-44f3-5dd8-9aa9-b87ce95a6d89]
+name=Line_Gold_25
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 81fd1751-34f5-5768-ad74-882b299c6c51]
+name=Line_Gold_26
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 7c70442f-4420-5d55-ad30-a7763cefee02]
+name=Line_Gold_27
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 046325e6-87b3-5a54-a384-f85e7f037e00]
+name=Line_Gold_28
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object ee9b6d26-cb69-5346-962f-6cbade1dc079]
+name=Line_Gold_29
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 2b1e8b89-4064-5fbb-ad4b-f4acb5e00eda]
+name=Line_Gold_30
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 492549dd-9d85-5f8c-a2da-f903c272bd0c]
+name=Line_Gold_31
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 40460aeb-b214-508e-a258-ee63bdd6e28a]
+name=Line_Gold_32
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 0aadfed3-7459-5dcd-a8d4-be1912b5fbc5]
+name=Line_Gold_33
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 2365bf0c-b2df-57d8-b5a8-9f674f85fe1f]
+name=Line_Gold_34
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 71e31d56-79b3-58da-b6a9-58fcffdbd0f7]
+name=Line_Gold_35
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object b5c8410d-0f42-5174-88c7-79f6d10cb2ef]
+name=Line_Gold_36
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object af3d6bd8-3627-503d-8c4f-7619942a14c7]
+name=Line_Gold_37
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 6f3dec88-a5f9-52f2-a61c-0f938c12d810]
+name=Line_Gold_38
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object c1b962ad-e742-5464-bcb3-7c3da165e2f2]
+name=Line_Gold_39
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 8a911ce4-8c66-5071-89b8-1ef86893c32a]
+name=Line_Gold_40
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 69499261-300f-57ff-80f2-6d112754feea]
+name=Line_Gold_41
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 5cf3a32a-3d8b-56bf-92d8-d576c0e8dd5e]
+name=Line_Gold_42
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 0a7972b7-87d0-5dfa-9347-1649ccdf9a42]
+name=Line_Gold_43
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 4f57bc32-3272-5580-88f1-c583cc71c87e]
+name=Line_Gold_44
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object d812cc6c-ca84-5769-acb5-872a2cee3e21]
+name=Line_Gold_45
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 050a9696-b38d-553e-b43c-237998e7dca0]
+name=Line_Gold_46
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 2e00f63d-117d-5a8b-bdf8-0bf060b5f534]
+name=Line_Gold_47
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 64e55966-37e7-5ee0-b792-91e37b8428ec]
+name=Line_Gold_48
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 3620f613-c72f-5c56-92b6-798ec409a680]
+name=Line_Gold_49
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object caad4143-4826-5563-aa11-0356879c4d0e]
+name=Line_Gold_50
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 9179fb32-1534-54a2-923d-72f070dc4615]
+name=Line_Gold_51
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object d32da25d-37d0-5b16-b1a6-f25cb37f80bb]
+name=Line_Gold_52
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 9586d1e3-2c26-574f-97d0-e43e56039753]
+name=Line_Gold_53
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 2e036a85-6c8b-5de3-9744-ed3b2f8607e5]
+name=Line_Gold_54
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object d857ff4c-89f4-5652-9e8b-b8bc05359344]
+name=Line_Gold_55
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 649a86c1-46b1-5aae-90dd-dfa678fa8949]
+name=Line_Gold_56
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 9daa9faa-5c4a-5458-8a6c-92e2d1f11ac5]
+name=Line_Gold_57
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 664079b1-5c45-54d2-8c73-0cda1bd7765d]
+name=Line_Gold_58
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object b656d168-22d7-5fc7-8aae-af0e92466ac6]
+name=Line_Gold_59
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object d0e28587-f3c1-5965-bd6f-fe39da96213d]
+name=Line_Gold_60
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 29fcc101-f7cd-53ad-a3da-33b92f25a54c]
+name=Line_Gold_61
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object cd87a8fc-e99a-55f7-8e6d-2821bb60c69a]
+name=Line_Gold_62
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object 510bd5a4-a661-53e3-95f5-3e18823d382e]
+name=Line_Gold_63
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=8ef7bd8d-c286-56e6-a95d-e2e91be96e5b
+
+[object d28f7108-0fd0-5ad3-a72c-29acf6c2a757]
+name=Line_Red_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 69fee825-9bd8-55f6-a4f3-d13862b35050]
+name=Line_Red_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object fd889201-f52b-5a0c-a94b-ca84816e1e36]
+name=Line_Red_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object d9045c6e-28d2-55c0-ac11-8ba6d51eff1a]
+name=Line_Red_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object feddf8e6-b0da-5c27-8696-dc901772edec]
+name=Line_Red_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 4ed553c2-6691-54b3-a36b-fb2012e10655]
+name=Line_Red_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 8bc9c612-07cf-5e34-85f2-a5208c9fe551]
+name=Line_Red_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object cff6c4ee-fac2-54a6-bae5-b2ba937c78a5]
+name=Line_Red_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 49e245b2-d78c-5cd4-9aa1-5778002ee6f2]
+name=Line_Red_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 0573b4ea-aef9-5548-8bc0-c16175fe9d1f]
+name=Line_Red_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 003f8770-ab3c-5cf5-8070-e8f3b772f3aa]
+name=Line_Red_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 027b4943-e6fb-5f28-a6d7-cc4769d8c2ef]
+name=Line_Red_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object bcb7dccf-7ddc-5804-acd1-01fae7217bbd]
+name=Line_Red_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 0bd1a274-779b-5347-bdfd-232491f17838]
+name=Line_Red_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object f0e585da-c393-591a-8e16-578520c1de5f]
+name=Line_Red_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 4d6593e0-2c88-54ad-b1f8-e0f472bc9c99]
+name=Line_Red_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 1e614be7-619c-56c3-b9fc-afca3ce2c680]
+name=Line_Red_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 23d3ae63-1702-5f82-8f01-c8516d1a634f]
+name=Line_Red_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 6c0a62e7-d236-5392-85b6-543334865f43]
+name=Line_Red_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object aade9a3f-13a3-545c-9ea0-542a65617684]
+name=Line_Red_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object b697ae33-c678-5106-b9a3-263b84c76ba3]
+name=Line_Red_20
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object cb2302c2-647f-568f-8739-59aa7d3f5d55]
+name=Line_Red_21
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object 7a91e63c-53a3-5ee5-909a-b88b60b7508c]
+name=Line_Red_22
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object e8a87de3-774e-571d-8438-e0bfd00cc1fd]
+name=Line_Red_23
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=45bb51fb-1f3a-53a8-ba72-bb6a6451541c
+
+[object e868c1cb-bed6-5e6e-a8bd-a91d6de47a01]
+name=Floor_Sand_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object 1ae8485c-0bf0-551c-bad5-f9017f4f0d3d]
+name=Floor_Sand_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object 77dc0280-bd16-5135-9410-16d274990ac5]
+name=Floor_Sand_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object b930f5cf-4610-5d6f-ade3-903990ef3c76]
+name=Floor_Sand_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object e89884c4-4dbc-5a34-841b-2b879eb86e6a]
+name=Floor_Sand_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object 0db7ccef-a995-5323-bbbe-edaf2b799fe8]
+name=Floor_Sand_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object 90761a87-6655-5d65-bc5a-481e452a3d09]
+name=Floor_Sand_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object e364bacb-6352-59f4-b758-c5f404867dc3]
+name=Floor_Sand_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object f2024070-1f71-5923-ae71-5a7ef280299a]
+name=Floor_Sand_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object d3f39c42-d95f-511d-b9cb-102f22061811]
+name=Floor_Sand_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=761c716f-a33c-56e8-ae7e-e3e8526c0a95
+
+[object faa017d0-f4fd-5e7d-a675-17667a4d6b6f]
+name=WallA_Sand_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object b3487d33-e464-56d1-a588-89028794b1cb]
+name=WallA_Sand_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object 63dfa0a2-6e8a-59be-864f-957cd2d48c99]
+name=WallA_Sand_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object eed51cab-1159-5bec-be8b-6355a02a3898]
+name=WallA_Sand_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object 6e0a7644-d533-51da-b497-2b2e92a377e5]
+name=WallA_Sand_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object f3eb3318-9d29-56d8-aa07-f3b86e9a83eb]
+name=WallA_Sand_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object 9f882717-5033-5317-8ca4-4dc318ddecf2]
+name=WallA_Sand_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object 94e8063e-287b-54cb-a7da-dd8e7d588345]
+name=WallA_Sand_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object e15be5aa-9cae-5868-aa94-1059767b35be]
+name=WallA_Sand_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object 72698319-ef54-59ca-a581-88ac0b2e9474]
+name=WallA_Sand_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0d2c2997-3387-5450-bed3-01b0e4cca709
+
+[object 5973d61e-b29b-519c-8366-83e70e754ff1]
+name=WallB_Sand_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 1f1e5693-669a-5f51-98b2-bbb71c4f3286]
+name=WallB_Sand_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 69054d6b-49b7-5318-8fc9-eb3cb9d40003]
+name=WallB_Sand_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 3c532f0d-1ade-5117-93ad-628b9e86eda5]
+name=WallB_Sand_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object ebe76c13-5b35-5e7f-a1c3-1253d4c51447]
+name=WallB_Sand_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object f44fb66f-a4f9-5a36-b894-58d94c7a5510]
+name=WallB_Sand_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 5ee2f570-3464-518b-83c4-ff21ac3ca9e9]
+name=WallB_Sand_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 6da94cd7-fbda-5c2c-b322-3b7b3f058354]
+name=WallB_Sand_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object e5ad3f88-e8f0-5c7a-afc8-3f5c21bb0334]
+name=WallB_Sand_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 9735673b-0867-5479-8350-9ef3631f53c2]
+name=WallB_Sand_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=bac7f740-4710-5400-8489-4b3914857817
+
+[object 16b714bf-b8dd-520d-bc42-9561f4988788]
+name=Pillar_Sand_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 64f84356-fc93-55a6-871e-c2a7f7b0f86f]
+name=Pillar_Sand_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 82c9b54c-21a1-5366-9d9d-3aa15560d7f5]
+name=Pillar_Sand_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 1c45d957-161b-5796-ba75-65f674d3be9f]
+name=Pillar_Sand_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 73d078a6-2a37-5f0a-9438-4c331de289f2]
+name=Pillar_Sand_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object a4f00f18-4252-557b-91b4-eb58ec329e76]
+name=Pillar_Sand_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 9430073a-2341-549c-8e04-5cd804558774]
+name=Pillar_Sand_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 2a5ad386-e9f7-5ed8-bfe4-845e0f771a5d]
+name=Pillar_Sand_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 522a780d-70c7-5880-a09b-c8140be2aa60]
+name=Pillar_Sand_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object f2fe5bed-d438-50b4-a556-d7b8bdecae57]
+name=Pillar_Sand_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object c3c4e6b2-01f6-54cd-9148-00ec06c7243c]
+name=Pillar_Sand_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 35fc0cfd-ffd1-5598-8b31-aee402dd4169]
+name=Pillar_Sand_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=9966a58a-b034-5cfa-9feb-4a66380b819e
+
+[object 91ac771f-f9af-579c-b988-5f9d6ccfa52d]
+name=Overhang_Sand_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=755c5780-03fe-59f4-ad38-8f2cfeaae63c
+
+[object 9edf2fdd-9f4b-5d25-8011-aeea7ccd9b2f]
+name=Overhang_Sand_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=755c5780-03fe-59f4-ad38-8f2cfeaae63c
+
+[object 41cec4a0-dce7-58c0-9b09-91f57368ef33]
+name=Overhang_Sand_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=755c5780-03fe-59f4-ad38-8f2cfeaae63c
+
+[object 3159f025-2e58-5a51-a522-dc404988fbcc]
+name=Overhang_Sand_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=755c5780-03fe-59f4-ad38-8f2cfeaae63c
+
+[object a71c75af-9bb9-521d-8382-8d298b297c26]
+name=Overhang_Sand_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=755c5780-03fe-59f4-ad38-8f2cfeaae63c
+
+[object 815b95d1-74c4-5c12-b12a-2e8b7026a75c]
+name=Overhang_Sand_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=755c5780-03fe-59f4-ad38-8f2cfeaae63c
+
+[object 471153df-5833-53c1-a014-a43c2ba72494]
+name=Player_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=0e0874dc-817a-571f-9c1b-0f938bac401d
+
+[object 05ec7558-e39a-5358-b271-43fa24cf8df8]
+name=Fighter_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object d69433e2-54d3-5464-b37d-10c4968e2de8]
+name=Fighter_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 770f7a23-794f-574a-9138-1d6134259ff9]
+name=Fighter_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 31ed4615-4b53-5202-9997-fa68f80ceb1d]
+name=Fighter_White_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object c84a0218-0769-5aeb-9821-eba7fd46625e]
+name=Fighter_White_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object a2161e7a-4387-528d-b8f6-243eacf43ba4]
+name=Fighter_White_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object de3aafe9-e551-5798-87b1-370c3cb0c80d]
+name=Fighter_White_6
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 47c8211f-00c8-53f5-ae44-0a0687df3009]
+name=Fighter_White_7
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object e0cdd58a-5e52-528c-b7ea-a44fc64cc427]
+name=Fighter_White_8
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 9f2475df-0eac-5e49-8937-2f2c744b2efd]
+name=Fighter_White_9
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object afac578c-d492-5f85-add2-fe2650c8bb9c]
+name=Fighter_White_10
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 1e3a1d6b-ff92-59fa-a577-af195c0d3b63]
+name=Fighter_White_11
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 5d8a9b5d-f4e4-55fa-b21f-cd8cf1478d21]
+name=Fighter_White_12
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 4dfdbb58-d4c2-531c-8dd8-c322fab2316f]
+name=Fighter_White_13
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 89cd71de-0794-52c6-9462-daa25c9bdadb]
+name=Fighter_White_14
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object a54fb48c-21db-5c3b-af5d-3727166d5d34]
+name=Fighter_White_15
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object f91f9e25-4248-55bb-9696-bc2d6634fd18]
+name=Fighter_White_16
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object a98e118e-6c3e-58c6-9665-4f34319963d8]
+name=Fighter_White_17
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 44958818-ef0f-5dab-a0f3-4418dd48be3d]
+name=Fighter_White_18
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object 79b76cdd-5bd3-511d-9e47-2b0b15ea517e]
+name=Fighter_White_19
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=6fb8723c-2034-55ef-a423-33d89adc410f
+
+[object f4ceb6cb-68aa-585f-93bd-c1e12372d18d]
+name=PlayerB_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=878032b4-e5d9-59d9-a5b7-c601c3c67b74
+
+[object 185ee671-ce4b-5971-a477-288103a37ed7]
+name=PlayerC_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=b60ce31f-8f4c-51cd-9edf-6a46ee9db76e
+
+[object 2918fdc4-3ba7-5ca8-8832-a4606e9eedd8]
+name=Bomber_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cf0201ae-016f-5e6c-bf7b-e06f3a511bf0
+
+[object df4e092b-6d29-5d98-a97b-a11c56cce465]
+name=Bomber_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cf0201ae-016f-5e6c-bf7b-e06f3a511bf0
+
+[object af0d7c4a-8348-5b55-863b-89b5865c5e64]
+name=Bomber_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=cf0201ae-016f-5e6c-bf7b-e06f3a511bf0
+
+[object 80b62c9d-239d-5c2a-ac75-1504ea059bfd]
+name=Boss_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a24dbadf-5815-5159-b009-d59112c887b3
+
+[object 933d8395-a999-5467-bd42-ce45daa81063]
+name=Heli_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=3e8c3a7f-ecbd-5b48-a3e5-10705ec850f0
+
+[object 13868d16-9a27-5520-9414-e5b70f94ec48]
+name=Heli_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=3e8c3a7f-ecbd-5b48-a3e5-10705ec850f0
+
+[object 555e7a3f-c18b-57c6-a065-bc0c8def65b5]
+name=Heli_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=3e8c3a7f-ecbd-5b48-a3e5-10705ec850f0
+
+[object 2ff6d271-028e-52dd-b192-93949a44a18e]
+name=Drone_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a987f9f0-fb64-508d-8368-a57de0cd8943
+
+[object b4160327-60cc-55f3-9fd6-77b2e783d3be]
+name=Drone_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a987f9f0-fb64-508d-8368-a57de0cd8943
+
+[object 562fbda8-a17e-5fe8-84f5-b318a3aa6149]
+name=Drone_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a987f9f0-fb64-508d-8368-a57de0cd8943
+
+[object ec82b3f5-1179-5fab-9d69-bfc66f7c39d1]
+name=Drone_White_3
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a987f9f0-fb64-508d-8368-a57de0cd8943
+
+[object d9a32d78-ecd7-59a4-96a8-87fede9f11a4]
+name=Drone_White_4
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a987f9f0-fb64-508d-8368-a57de0cd8943
+
+[object 036e1f11-d79b-5ff4-8f0e-071d48ecf7c2]
+name=Drone_White_5
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=a987f9f0-fb64-508d-8368-a57de0cd8943
+
+[object 81022850-9a8c-5198-95c4-bee86a32f8bd]
+name=Ace_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=87f6ce67-bb2c-51b3-aff6-1c88aa002c86
+
+[object 8991a5e7-5acb-5f52-8a19-88d2b7cdae3f]
+name=Ace_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=87f6ce67-bb2c-51b3-aff6-1c88aa002c86
+
+[object 10457704-e0c9-5e70-8a1a-633a8af07abc]
+name=Ace_White_2
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=87f6ce67-bb2c-51b3-aff6-1c88aa002c86
+
+[object 18f2f3f8-bf3b-55dd-bdbf-f1bfbe6eb3de]
+name=Ship_White_0
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=15867a50-291f-5398-b655-5acaadc338f7
+
+[object 74fb1748-f5b0-5c77-af55-f7862c459311]
+name=Ship_White_1
+active=true
+transform.position=0,0,4000
+transform.rotation=0,0,0,1
+transform.scale=1,1,1
+mesh.assetId=15867a50-291f-5398-b655-5acaadc338f7
