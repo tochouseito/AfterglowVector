@@ -2,6 +2,7 @@
 
 #include "Course.h"
 #include "GameTypes.h"
+#include "TitleSequence.h"
 
 #include <algorithm>
 #include <cmath>
@@ -97,7 +98,7 @@ class Interface final
         }
 
         /// @brief 字形を16マス内の直線で組み、プレイ時と同じシアンの翼端を持つロゴにする
-        void insignia() const
+        void insignia(float progress = 1, float sweep = -1) const
         {
             struct Stroke
             {
@@ -165,20 +166,41 @@ class Interface final
                                          {78, 10, 78, 16},
                                          {78, 16, 71, 16},
                                          {71, 16, 71, 10}};
+            const float count = static_cast<float>(sizeof(k_logo) / sizeof(Stroke));
+            float written = progress * count;
             for (const auto &segment : k_logo)
             {
-                const auto color = segment.x < 20 ? Tint::White : Tint::Cyan;
-                stroke(65 + segment.x * 3.85f, 68 + segment.y * 3.85f, 65 + segment.endX * 3.85f,
-                       68 + segment.endY * 3.85f, 3.5f, color);
+                if (written <= 0)
+                    break;
+                const float u = std::min(1.f, written);
+                float x = segment.x + (segment.endX - segment.x) * u;
+                float y = segment.y + (segment.endY - segment.y) * u;
+                const bool shine = sweep >= 0 && std::abs(segment.x - sweep) < 1.4f;
+                const auto color = segment.x < 20 || u < 1.f || shine ? Tint::White : Tint::Cyan;
+                stroke(65 + segment.x * 3.85f, 68 + segment.y * 3.85f, 65 + x * 3.85f,
+                       68 + y * 3.85f, shine ? 4.25f : 3.5f, color);
+                if (u < 1.f)
+                    stroke(63 + x * 3.85f, 68 + y * 3.85f, 67 + x * 3.85f, 68 + y * 3.85f, 6, Tint::Gold);
+                written -= 1;
             }
         }
 
         /// @brief 画面右半分を機体の展示に空ける
         void title() const
         {
-            insignia();
-            strip(64, 148, 306, 3);
-            text(64, 154, 306, "A F T E R G L O W    V E C T O R", 34);
+            const float t = game.intro;
+            const float shine = std::fmod(game.timer + 4.8f, 6.f);
+            const float sweep = shine < 1.f ? shine * 88 : -1.f;
+            insignia(TitleSequence::ease(t, TitleSequence::k_writeStart, 3.20f), sweep);
+            const float underline = TitleSequence::ease(t, 2.24f, 3.33f);
+            if (underline > .01f)
+                strip(64, 148, 306 * underline, 3);
+            if (t < 3.91f && (t < 1.62f || t > 1.97f))
+                text(750, 478, 162, game.pad ? "A    スキップ" : "Enter   スキップ", 32);
+            if (t < 3.32f)
+                return;
+            const float sub = TitleSequence::ease(t, 3.32f, 3.85f);
+            text(64 - 38 * (1 - sub), 154, 306, "A F T E R G L O W    V E C T O R", 34);
             constexpr const char *k_menu[] = {"作戦開始", "大渓谷練習", "設定", "ランキング", "終了    Alt+F4"};
             constexpr const char *k_tip[] = {"救援航空隊の先導機となり、５つの戦場を飛び抜けろ。",
                                              "大渓谷を単独飛行。練習のスコアは記録されません。",
@@ -186,7 +208,21 @@ class Interface final
                                              "市街救援と雲上突破、それぞれの最高記録を表示します。",
                                              "Alt+F4 またはウィンドウ右上の × で終了します。"};
             for (int i = 0; i < 5; ++i)
-                option(i, 64, 219 + i * 45.0f, 256, k_menu[i]);
+            {
+                const float start = 3.83f + i * .095f;
+                if (t < start)
+                    break;
+                float offset = 38 * (1 - TitleSequence::ease(t, start, start + .23f));
+                option(i, 64 - offset, 219 + i * 45.0f, 256, k_menu[i]);
+            }
+            if (t < k_introDuration)
+                return;
+
+            // 既存の選択枠の外側に光の両端を伸縮させる
+            float y = 219 + game.cursor * 45.f;
+            float spread = 16 + 10 * std::sin(3.2f * game.timer);
+            stroke(62, y - 4, 62 + spread, y - 4, 1.8f, Tint::Cyan);
+            stroke(322 - spread, y + 38, 322, y + 38, 1.8f, Tint::Cyan);
             const bool notice = game.noticeTime > 0 && !game.notice.empty();
             text(48, 478, 601, notice ? game.notice : k_tip[std::clamp(game.cursor, 0, 4)], 32);
             text(664, 478, 248, game.pad ? "十字キー 選択   A 決定" : "↑ ↓  選択   Enter  決定", 32);

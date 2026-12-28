@@ -17,8 +17,16 @@ struct Session
     float hold{}, sum{};
     int routeAtFinish{};
 
+    /// @brief 初回起動専用の演出を開始する。セーブデータには含めない
+    void start_intro()
+    {
+        page(Page::Title);
+        g.intro = 0;
+    }
+
     void page(Page a_page, int a_cursor = 0)
     {
+        g.intro = k_introDuration;
         g.page = a_page;
         g.cursor = a_cursor;
         g.timer = hold = 0;
@@ -213,6 +221,14 @@ struct Session
     {
         save = insert = display = false;
         g.pad = i.pad;
+        if (g.page == Page::Title && g.intro < k_introDuration)
+        {
+            // スキップしたフレームの決定操作をメニューに渡さない
+            g.intro = i.ok ? k_introDuration : std::min(k_introDuration, g.intro + dt);
+            if (k_introDuration - g.intro < .0001f)
+                g.intro = k_introDuration;
+            return;
+        }
         g.timer += dt;
         if (g.page != Page::Pause)
             g.noticeTime = std::max(0.f, g.noticeTime - dt);

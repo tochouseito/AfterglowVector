@@ -19,6 +19,7 @@ class Director : public cue::Behaviour
     bool m_started{};
     bool m_replay{};
     int m_frame{};
+    int m_titleTick{-1};
     float m_confirmTime{};
 
     // 実機の定点検証専用。ゲーム内の保存、入力、ランキングを一切変更しない
@@ -26,7 +27,22 @@ class Director : public cue::Behaviour
     {
         char name[8]{};
         size_t count{};
-        if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY") || count != 2)
+        if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
+            return false;
+        // T0000〜T9999 はタイトル演出を1/60秒単位で確認するための定点撮影
+        if (count == 6 && name[0] == 'T')
+        {
+            int tick = 0;
+            for (int i = 1; i <= 4; ++i)
+            {
+                if (name[i] < '0' || name[i] > '9')
+                    return false;
+                tick = tick * 10 + name[i] - '0';
+            }
+            m_titleTick = tick;
+            return true;
+        }
+        if (count != 2)
             return false;
         int stage = name[0] - '0';
         if (stage < 1 || stage > 7)
@@ -102,13 +118,21 @@ class Director : public cue::Behaviour
         {
             m_replay = replay();
             if (!m_replay)
+            {
                 restore();
+                m_session.start_intro();
+            }
             m_started = true;
         }
         auto &s = m_session;
         auto &g = s.g;
         float dt = std::clamp(delta_time_seconds(), 0.f, .1f);
-        if (m_replay)
+        if (m_titleTick >= 0)
+        {
+            g.intro = std::min(k_introDuration, m_titleTick / 60.f);
+            g.timer = std::max(0.f, m_titleTick / 60.f - k_introDuration);
+        }
+        else if (m_replay)
         {
             Input demo{};
             demo.gun = m_frame >= 470;

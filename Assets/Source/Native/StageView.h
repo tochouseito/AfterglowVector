@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Session.h"
+#include "TitleSequence.h"
 #include <Script/Behaviour.h>
 
 namespace av
@@ -189,25 +190,18 @@ class StageView
         cue::script::require(camera.set_main_camera());
         if (front)
         {
+            if (title)
+            {
+                TitleSequence{g.intro, g.timer}.draw(m_view,
+                    [&](Shape type, Tint tint, V position, V size, V rotation)
+                    { place(root, type, tint, position, size, rotation); });
+                return;
+            }
             pane(root, .5f, .5f, 1.2f, 1.2f, Tint::Dark, 120);
-
-            if (title || select)
+            if (select)
             {
                 float t = g.timer;
-                if (title)
-                {
-                    for (int j = 0; j < 9; ++j)
-                    {
-                        auto p = m_view.point(.64f + .056f * j, .5f, 60);
-                        place(root, Shape::Box, Tint::Glass, p, {5.15f, 85, .1f}, {0, 0, -27});
-                    }
-                    place(root, Shape::Ball, Tint::Gold, m_view.point(.722f, .443f, 46), {17.5f, 17.5f, .32f});
-                    for (int j = 0; j < 6; ++j)
-                        pane(root, .718f, .479f + .031f * j, .252f, .005f + j * .003f, Tint::Glass, 43.f);
-                    pane(root, .722f, .766f, .42f, .003f, Tint::Cyan, 37);
-                }
-                place(root, craft(title ? 0 : g.craft), Tint::White,
-                      m_view.point(title ? .68f : .5f, title ? .475f : .317f, title ? 18.7f : 29.f), {7.97f, 2.8f, 12},
+                place(root, craft(g.craft), Tint::White, m_view.point(.5f, .317f, 29.f), {7.97f, 2.8f, 12},
                       {-17.f, 52 + std::sin(t * .49f) * 16, 13 + std::cos(t * .5f) * 8});
             }
             return;
