@@ -61,3 +61,17 @@ pwsh -NoProfile -File Tools/Capture.ps1 -Stage 2 -Frames 400
 `Intermediate` に最終描画の PPM とレポートを出力します。グラフィックスパスの GPU 時間には CPU の処理や表示待ちを含みません。
 
 [素材の出所とローカル版](Docs/Assets.md) ・ [実装と検証範囲](Docs/Validation.md) ・ [マイルストーン](https://github.com/tochouseito/AfterglowVector/milestones)
+
+## ブランチ運用
+
+既定の `release` に検証済みの版を置き、開発作業は `develop` から Issue ごとに分けます。
+たとえば Issue #12 なら、作業ツリーが空であることを確認してから次のように開始します。
+
+```powershell
+git fetch origin
+git switch -c issue/12-branch-workflow origin/develop --no-track
+git push -u origin HEAD
+```
+
+実装ごとのコミットに Issue 番号を記載し、検証結果を残します。統合の順序は作業ブランチ → `develop` → `release` です。マージはリポジトリの管理者が行います。
+[作業手順](AGENTS.md) ・ [Issue 一覧](https://github.com/tochouseito/AfterglowVector/issues)
