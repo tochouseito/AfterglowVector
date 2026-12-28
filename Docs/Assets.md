@@ -8,7 +8,7 @@
 | 渓谷の床、岩壁2種、岩柱、張り出し | 面の高さと岩層を数式で生成 | Assets/Content/Models |
 | 海、建物、トンネル、遠景、エフェクト | 汎用メッシュを各ステージの配置規則で組み立て | Course.h、StageView.h |
 | 空と材質 | Poly Haven の青空を6面に変換。発光色などを生成 | Assets/Content/Textures、Materials |
-| 日本語ロゴ、照準、捕捉枠、警告 | 線分と CueEngine の文字・バーを組み合わせて描画 | Interface.h、StageView.h |
+| 素材未取得時の線画ロゴ、照準、捕捉枠、警告 | 線分と CueEngine の文字・バーを組み合わせて描画 | Interface.h、StageView.h |
 
 公開リポジトリには生成ツールとゲームコードを収録しています。`Assets/Content` はビルド用の生成先です。公開ビルドには CC0 の空を使用します。Tripo原本、変換後の専用モデル、音楽、効果音は含みません。
 公開用のデータは `python -B Tools/GenerateAssets.py` で再生成できます。手作業でモデルを変更した場合は再生成前に差分を確認してください。
@@ -28,6 +28,19 @@ python -B Tests/SkyChecks.py
 ```
 
 `--sky-only` はモデルとシーンを保持し、空と対応するメタデータだけを書き出します。制作素材側を更新する場合は `--output ../AfterglowVectorAssets/Content` と `--output ../AfterglowVectorAssets/Public` にも同じ変換を適用します。
+
+## タイトルロゴ
+
+`AfterglowVectorAssets/Art/HUD/AfterglowVectorLogo.png` は本作用に画像生成した透過PNGです。和文・英文をまとめた2172×724の一枚絵を使用します。制作素材版・仮機体版とも、原画がある環境で生成すると `Textures/TitleLogo.png`、透過部分を除外する材質、表示用のモデルを登録します。仮機体版にもこの画像が入るため、ビルド済みデータは公開リポジトリに追加しません。
+
+既存データのロゴだけを更新する場合は、ゲーム側で次を実行します。原画のファイル名、寸法とRGBA形式は維持してください。
+
+```powershell
+python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/Content
+python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/Public
+```
+
+`Logo_White_0` をカメラ正面に置き、空や照明に左右されにくい自己発光色で表示します。素材リポジトリのない新規ビルドでは従来の線画と英文を使います。
 
 ## 手元の制作素材
 

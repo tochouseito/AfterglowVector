@@ -58,6 +58,10 @@ elseif (-not $LocalArt) {
         if ($LASTEXITCODE -ne 0) { throw "青空の変換に失敗しました ($LASTEXITCODE)。" }
     }
 }
+if (-not $LocalArt -and (Test-Path -LiteralPath (Join-Path $root '../AfterglowVectorAssets/Art/HUD/AfterglowVectorLogo.png'))) {
+    & python -B (Join-Path $PSScriptRoot 'GenerateAssets.py') --logo-only
+    if ($LASTEXITCODE) { throw 'タイトルロゴの登録に失敗しました。' }
+}
 if ($LocalArt) {
     # 同じ ID の異なるモデルを一つのカタログに混ぜず、ビルド先も分離する。
     $source = Join-Path $root 'Intermediate/LocalArt'

@@ -517,6 +517,39 @@ def scene(root):
     put(root / "Scenes" / "Main.cuescene", "\n".join(text) + "\n")
 
 
+def title_logo(root, art=None):
+    # 原画をそのまま格納する。素材を持たない単体ビルドは線画のロゴに戻せる。
+    png = (art or PROJECT.parent / "AfterglowVectorAssets" / "Art") / "HUD/AfterglowVectorLogo.png"
+    if not png.is_file():
+        return
+    data = png.read_bytes()
+    if (not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 33
+            or data[25] != 6 or struct.unpack_from(">II", data, 16) != (2172, 724)):
+        raise ValueError(f"ロゴの RGBA 原画を確認してください。Git LFS の取得が必要です: {png}")
+    scene_path = root / "Scenes/Main.cuescene"
+    text = scene_path.read_text(encoding="utf-8")
+    name = "Logo_White"
+    texture = asset_id("texture/TitleLogo")
+    put(root / "Textures/TitleLogo.png", data)
+    put(root / "Textures/TitleLogo.png.cuemeta",
+        f"version=1\nassetId={texture}\ntype=Texture\ncolorSpace=sRGB\n")
+    # 色は自己発光、切り抜きはベースカラーのアルファを使う。
+    put(root / "Materials/TitleLogo.cuemat",
+        f"version=5\nassetId={asset_id('mat/TitleLogo')}\ntype=Material\n"
+        "baseColor=0,0,0,1\nmetallic=0\nroughness=1\nalphaMode=masked\nalphaCutoff=0.48\n"
+        "emissiveR=1\nemissiveG=1\nemissiveB=1\nnormalScale=1\nocclusionStrength=1\n"
+        "anisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n"
+        f"baseColorTexture={texture}\nemissiveTexture={texture}\n")
+    model = box("TitleLogo")
+    model.uv = [((x+1)*.5, (1-y)*.5) for x, y, _ in model.points]
+    model.write(root, name)
+    if f"\nname={name}_0\n" not in text:
+        text += (f"\n[object {asset_id('object/' + name + '_0')}]\nname={name}_0\nactive=true\n"
+                 "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
+                 f"mesh.assetId={asset_id('mesh/' + name)}\n")
+        put(scene_path, text)
+
+
 def generate(root, art=None):
     # 素材リポジトリでは、他のPCでも同じ追加機体を取り込む。
     prepared = art / "Prepared" if art else None
@@ -547,18 +580,23 @@ def generate(root, art=None):
             mesh.write(root, name)
     skybox(root, art)
     scene(root)
+    title_logo(root, art)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sky-only", action="store_true", help="既存のモデルを変更せず空を変換する")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--logo-only", action="store_true", help="既存のシーンにタイトル画像を登録する")
+    modes.add_argument("--sky-only", action="store_true", help="既存のモデルを変更せず空を変換する")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--art", type=Path, help="素材リポジトリの Art を新規のローカル用出力に適用する")
     args = parser.parse_args()
     out = (args.output or (LOCAL if args.art else PUBLIC)).resolve()
     if args.art and out.is_relative_to(PROJECT) and out != LOCAL:
         parser.error("非公開の素材は公開用ディレクトリとは別の場所へ出力してください")
-    if args.sky_only:
+    if args.logo_only:
+        title_logo(out, args.art)
+    elif args.sky_only:
         skybox(out, args.art)
     else:
         generate(out, args.art)
