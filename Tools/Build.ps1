@@ -50,6 +50,14 @@ if (-not $LocalArt -and -not (Test-Path -LiteralPath (Join-Path $root 'Assets/Co
     & python -B (Join-Path $PSScriptRoot 'GenerateAssets.py')
     if ($LASTEXITCODE -ne 0) { throw "公開用データの生成に失敗しました ($LASTEXITCODE)。" }
 }
+elseif (-not $LocalArt) {
+    # 旧版の128px空からの移行では、手元のモデルやシーンには触れない。
+    $sky = Join-Path $root 'Assets/Content/Textures/Afterglow.dds'
+    if (-not (Test-Path -LiteralPath $sky -PathType Leaf) -or (Get-Item $sky).Length -eq (148 + 6 * 128 * 128 * 4)) {
+        & python -B (Join-Path $PSScriptRoot 'GenerateAssets.py') --sky-only
+        if ($LASTEXITCODE -ne 0) { throw "青空の変換に失敗しました ($LASTEXITCODE)。" }
+    }
+}
 if ($LocalArt) {
     # 同じ ID の異なるモデルを一つのカタログに混ぜず、ビルド先も分離する。
     $source = Join-Path $root 'Intermediate/LocalArt'
@@ -72,6 +80,11 @@ if ($LocalArt) {
         if (-not (Test-Path -LiteralPath (Join-Path $source "Content/$asset") -PathType Leaf)) {
             throw "ローカル素材 $asset がありません。隣に AfterglowVectorAssets を配置するか -ArtRoot を指定してください。"
         }
+    }
+
+    $sky = Join-Path $source 'Content/Textures/Afterglow.dds'
+    if (-not (Test-Path -LiteralPath $sky -PathType Leaf) -or (Get-Item $sky).Length -ne (148 + 6 * 2048 * 2048 * 4)) {
+        throw "素材側の青空がありません。対応するブランチで git lfs pull を実行するか、-ArtRoot で再生成してください。"
     }
 
     # .cueproj はシャドープロジェクトのみ書き換える。SDK は Source と Content の実体を必要とする。

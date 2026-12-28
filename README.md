@@ -14,6 +14,7 @@ CueEngine の CueRuntime から C++ の飛行、戦闘、画面遷移を動か�
 起動時に一度だけ、ツバメと航跡による4.5秒のタイトル演出が入ります。Enter またはゲームパッドの A でスキップできます。メニューでの決定は離してもう一度押してください。
 
 Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShell 7.2 以上、Python 3.10 以上を使用します。
+公開版で空を初めて生成する際は [FFmpeg](https://ffmpeg.org/download.html) を PATH に追加してください。制作素材リポジトリに原本がない場合は Poly Haven の CC0 素材を curl.exe で取得します。[素材と変換手順](Docs/Assets.md)を参照してください。
 CueEngine Hub に `0.1.0-preview.61` をインストールし、ゲームのルートで次を実行してください。初回は仮モデルやシーンを自動生成します。ゲーム単体でビルドでき、非公開素材へのアクセスは不要です。
 
 ```powershell

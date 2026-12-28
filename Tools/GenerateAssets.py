@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import uuid
@@ -440,29 +441,52 @@ def import_glb(root, art, shape):
     return model
 
 
-def skybox(root):
-    # +X,-X,+Y,-Y,+Z,-Z。方向の高度で補間し、キューブの継ぎ目を連続させる
-    side = 128
+def sky_source(art):
+    """同じ原本を制作素材版と単体ビルドで使用する。公開版に制作素材は不要。"""
+    name = "kloppenheim_05_puresky_8k.hdr"
+    digest = "d80ffef8da49a4c8db52fabbf8a1adda0dbf24564020a0c41b73319f73b25087"
+    cache = PROJECT / "Intermediate" / "Sky" / name
+    source = (art or PROJECT.parent / "AfterglowVectorAssets" / "Art") / "Sky" / name
+    if not source.is_file():
+        source = cache
+    if source.is_file():
+        if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"空の原本が異なります。素材側で git lfs pull を確認してください: {source}")
+        return source
+    url = f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/{name}"
+    print(f"Poly Haven から CC0 の空を取得します: {url}", flush=True)
+    data = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "2", "--max-time", "180", url])
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("Poly Haven の配布データが変更されています。原本を確認してください")
+    put(cache, data)
+    return cache
+
+
+def skybox(root, art):
+    # FFmpeg で HDR を sRGB に変換し、DirectX の面順 +X, -X, +Y, -Y, +Z, -Z で縦に出力する。
+    # 前方は -Z。飛行方向に雲が広がる角度を選び、タイトルの見上げ角はカメラで調整する。
+    side = 2048
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("空の変換には v360 と zscale 対応の FFmpeg が必要です。Docs/Assets.md を参照")
+    filters = (
+        "tonemap=clip:param=0.88:desat=0,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrp16le,"
+        "curves=r=0/0 0.38/0.085 0.65/0.52 0.85/0.89 1/0.99:"
+        "g=0/0 0.50/0.45 0.8/0.87 1/0.995:b=0/0 0.60/0.735 0.86/0.944 1/0.999,"
+        f"v360=input=e:output=c1x6:w={side}:h={6 * side}:yaw=-116:pitch=-6:"
+        "out_forder=rludfb:interp=lanczos,format=rgba"
+    )
+    faces = subprocess.check_output([
+        "ffmpeg", "-nostdin", "-v", "error", "-i", str(sky_source(art)),
+        "-vf", filters, "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+    ])
+    if len(faces) != 6 * side * side * 4:
+        raise ValueError("空テクスチャの出力サイズが不正です")
     dds = bytearray(148)
     struct.pack_into("<4s7I", dds, 0, b"DDS ", 124, 0x100f, side, side, side*4, 0, 1)
     struct.pack_into("<II4s", dds, 76, 32, 4, b"DX10")
     struct.pack_into("<II", dds, 108, 0x1008, 0xfe00)
     struct.pack_into("<5I", dds, 128, 29, 3, 4, 1, 0)  # R8G8B8A8_UNORM_SRGB
-    gradient = [(-1, (20, 45, 85)), (-.27, (51, 91, 145)), (-.07, (127, 152, 181)),
-                (0, (255, 173, 116)), (.07, (252, 194, 150)), (.20, (124, 164, 212)),
-                (.5, (34, 89, 164)), (1.01, (8, 26, 74))]
-    for face in range(6):
-        for j in range(side):
-            v = (2*j+1)/side - 1
-            for i in range(side):
-                u = (2*i+1)/side - 1
-                h = (-v, -v, 1, -1, -v, -v)[face] / math.hypot(u, v, 1)
-                for (a, start), (b, end) in zip(gradient, gradient[1:]):
-                    if h <= b:
-                        t = (h-a)/(b-a)
-                        dds.extend(round(c + (d-c)*t) for c, d in zip(start, end))
-                        dds.append(255)
-                        break
+    dds.extend(faces)
     put(root / "Textures" / "Afterglow.dds", dds)
     put(root / "Textures" / "Afterglow.dds.cuemeta",
         f"version=1\nassetId={asset_id('sky')}\ntype=Texture\ncolorSpace=sRGB\n")
@@ -521,16 +545,20 @@ def generate(root, art=None):
             else:
                 mesh = canyon(shape)
             mesh.write(root, name)
-    skybox(root)
+    skybox(root, art)
     scene(root)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sky-only", action="store_true", help="既存のモデルを変更せず空を変換する")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--art", type=Path, help="素材リポジトリの Art を新規のローカル用出力に適用する")
     args = parser.parse_args()
     out = (args.output or (LOCAL if args.art else PUBLIC)).resolve()
     if args.art and out.is_relative_to(PROJECT) and out != LOCAL:
         parser.error("非公開の素材は公開用ディレクトリとは別の場所へ出力してください")
-    generate(out, args.art)
+    if args.sky_only:
+        skybox(out, args.art)
+    else:
+        generate(out, args.art)

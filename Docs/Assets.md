@@ -7,12 +7,27 @@
 | 自機・敵・最終兵器の仮モデル | 頂点、面、配色を数式で定義。機首を −Z、上を +Y に統一 | Assets/Content/Models |
 | 渓谷の床、岩壁2種、岩柱、張り出し | 面の高さと岩層を数式で生成 | Assets/Content/Models |
 | 海、建物、トンネル、遠景、エフェクト | 汎用メッシュを各ステージの配置規則で組み立て | Course.h、StageView.h |
-| 空と材質 | 6面の空のグラデーションと発光色などを生成 | Assets/Content/Textures、Materials |
+| 空と材質 | Poly Haven の青空を6面に変換。発光色などを生成 | Assets/Content/Textures、Materials |
 | 日本語ロゴ、照準、捕捉枠、警告 | 線分と CueEngine の文字・バーを組み合わせて描画 | Interface.h、StageView.h |
 
-公開リポジトリには生成ツールとゲームコードを収録しています。`Assets/Content` はビルド用の生成先です。公開版は外部素材サイトからの画像、Tripo原本、変換後の専用モデル、音楽、効果音を含みません。
+公開リポジトリには生成ツールとゲームコードを収録しています。`Assets/Content` はビルド用の生成先です。公開ビルドには CC0 の空を使用します。Tripo原本、変換後の専用モデル、音楽、効果音は含みません。
 公開用のデータは `python -B Tools/GenerateAssets.py` で再生成できます。手作業でモデルを変更した場合は再生成前に差分を確認してください。
 アプリの文字描画やランタイムには SDK の依存ライブラリを使用します。アプリを配布する場合は SDK の利用条件と同梱される各ライセンスを確認してください。
+
+## 青空の出典と再生成
+
+[Poly Haven の Kloppenheim 05 (Pure Sky)](https://polyhaven.com/a/kloppenheim_05_puresky) を使用。撮影は Greg Zaal、空の編集は Jarod Guest。[CC0 1.0](https://polyhaven.com/license) で改変・再配布可能です。原本は `Art/Sky/kloppenheim_05_puresky_8k.hdr`、変換先は `Textures/Afterglow.dds` です。旧版と同じアセットIDを使用します。
+
+- 制作素材版では変換済みDDSを同期します。原本の再変換には HDR、tonemap、zscale、curves、v360 に対応する [FFmpeg](https://ffmpeg.org/download.html) が必要です。
+- 公開版の生成では、隣の素材リポジトリの原本、`Intermediate/Sky` のキャッシュ、Poly Haven 公式配布元の順で探します。ダウンロードには curl.exe を使用し、SHA-256 が一致した原本だけを変換します。
+- 8192×4096 の全天球を sRGB に変換し、明るさと色を調整して DirectX の面順で格納します。1面2048×2048、RGBA8、6面で96 MiBです。タイトルは見上げて撮影し、飛行中は通常のカメラを使います。夜間の工業地帯は月と星の背景を維持します。
+
+```powershell
+python -B Tools/GenerateAssets.py --sky-only
+python -B Tests/SkyChecks.py
+```
+
+`--sky-only` はモデルとシーンを保持し、空と対応するメタデータだけを書き出します。制作素材側を更新する場合は `--output ../AfterglowVectorAssets/Content` と `--output ../AfterglowVectorAssets/Public` にも同じ変換を適用します。
 
 ## 手元の制作素材
 
