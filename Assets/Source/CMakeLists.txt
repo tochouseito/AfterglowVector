@@ -1,0 +1,2 @@
+# 対応表に載る Script と自動生成する接続入口を Build する
+cue_add_game_scripts(CueGame_AfterglowVector)

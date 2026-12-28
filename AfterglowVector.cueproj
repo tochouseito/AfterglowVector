@@ -1,0 +1,10 @@
+formatVersion=2
+projectId=e0e9e449-0b9b-4903-ac76-66b677e3b948
+name=残光航路
+applicationName=AfterglowVector
+sourceRoot=Assets/Source
+contentRoot=Assets/Content
+startupScene=Scenes/Main.cuescene
+gameTarget=CueGame_AfterglowVector
+engineVersion=0.1.0-preview.61
+scriptMode=cue-runtime

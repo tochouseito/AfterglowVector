@@ -1,0 +1,100 @@
+#requires -Version 7.2
+<#
+.SYNOPSIS
+    Hub から導入した CueEngine SDK で Windows x64 Release 版を生成する。
+.EXAMPLE
+    pwsh -NoProfile -File Tools/Build.ps1
+.EXAMPLE
+    pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../ProjectAfterburn/Art
+.EXAMPLE
+    pwsh -NoProfile -File Tools/Build.ps1 -LocalArt
+#>
+[CmdletBinding()]
+param(
+    [switch] $LocalArt,
+    [string] $ArtRoot,
+    [string] $EngineRoot
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+if (-not $IsWindows) { throw 'Windows x64 上で実行してください。' }
+if ($ArtRoot -and -not $LocalArt) { throw '-ArtRoot は -LocalArt と併用してください。' }
+
+$root = Split-Path -Parent $PSScriptRoot
+$project = 'AfterglowVector.cueproj'
+$manifest = [IO.File]::ReadAllText((Join-Path $root $project))
+if ($manifest -notmatch '(?m)^engineVersion=([0-9A-Za-z.-]+)\r?$') {
+    throw "$project に engineVersion がありません。"
+}
+$version = $Matches[1]
+if (-not $EngineRoot) {
+    $relativeSdk = "CueEngine/Engines/engine-$version-windows-x64"
+    $EngineRoot = Join-Path $env:LOCALAPPDATA $relativeSdk
+    if (-not (Test-Path -LiteralPath $EngineRoot -PathType Container)) {
+        $EngineRoot = Join-Path $HOME "AppData/Local/$relativeSdk"
+    }
+}
+$stamp = Join-Path $EngineRoot 'engine.cueengine'
+if (-not (Test-Path -LiteralPath $stamp -PathType Leaf) -or
+    "version=$version" -notin (Get-Content -LiteralPath $stamp) -or
+    -not (Test-Path -LiteralPath (Join-Path $EngineRoot 'cmake/CueGameSdk.cmake') -PathType Leaf)) {
+    throw "CueEngine $version が見つかりません。Hub で導入後、必要なら -EngineRoot で SDK フォルダーを指定してください。"
+}
+$sdk = (Resolve-Path -LiteralPath $EngineRoot).ProviderPath.Replace('\', '/')
+$cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+
+$source = $root
+$binary = Join-Path $root 'Intermediate/Win'
+if ($LocalArt) {
+    # 同じ ID の異なるモデルを一つのカタログに混ぜず、ビルド先も分離する。
+    $source = Join-Path $root 'Intermediate/LocalArt'
+    $binary = Join-Path $root 'Intermediate/LocalWin'
+    if ($ArtRoot) {
+        $art = (Resolve-Path -LiteralPath $ArtRoot).ProviderPath
+        & python (Join-Path $PSScriptRoot 'GenerateAssets.py') --art $art
+        if ($LASTEXITCODE -ne 0) { throw "GLB の変換が失敗しました ($LASTEXITCODE)。" }
+    }
+    foreach ($asset in 'Scenes/Main.cuescene', 'Materials/LocalPlayer0.cuemat', 'Materials/LocalFighter0.cuemat') {
+        if (-not (Test-Path -LiteralPath (Join-Path $source "Content/$asset") -PathType Leaf)) {
+            throw "ローカル素材 $asset が未生成です。-LocalArt -ArtRoot <Art フォルダー> で実行してください。"
+        }
+    }
+
+    # .cueproj はシャドープロジェクトのみ書き換える。SDK は Source と Content の実体を必要とする。
+    if ($manifest -notmatch '(?m)^contentRoot=Assets/Content\r?$') {
+        throw "$project の contentRoot を確認してください。"
+    }
+    $localManifest = $manifest.Replace('contentRoot=Assets/Content', 'contentRoot=Content')
+    $localProject = Join-Path $source $project
+    if (-not [IO.File]::Exists($localProject) -or [IO.File]::ReadAllText($localProject) -cne $localManifest) {
+        [IO.File]::WriteAllText($localProject, $localManifest)
+    }
+    $inputs = @(Get-Item -LiteralPath (Join-Path $root 'CMakeLists.txt'))
+    $inputs += Get-ChildItem -LiteralPath (Join-Path $root 'Assets/Source') -Recurse -File
+    foreach ($file in $inputs) {
+        $target = Join-Path $source ([IO.Path]::GetRelativePath($root, $file.FullName))
+        if (-not [IO.File]::Exists($target) -or
+            (Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $target).Hash) {
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+        }
+    }
+    Write-Host 'ローカル専用のモデルを含みます。この App は公開しないでください。'
+}
+
+$configureArgs = @(
+    '-S', $source, '-B', $binary, '-G', 'Visual Studio 18 2026', '-A', 'x64',
+    "-DCUE_ENGINE_ROOT=$sdk", '-DCUE_GAME_BUILD_APP=ON',
+    '-DCUE_GAME_PLATFORM=Windows', '-DCUE_GAME_ARCHITECTURE=x64',
+    '-DCMAKE_CONFIGURATION_TYPES=Debug;Development;Release'
+)
+& $cmake @configureArgs
+if ($LASTEXITCODE -ne 0) { throw "CMake の構成に失敗しました ($LASTEXITCODE)。" }
+& $cmake --build $binary --config Release --target Cue.GameAppPackage
+if ($LASTEXITCODE -ne 0) { throw "Release ビルドに失敗しました ($LASTEXITCODE)。" }
+
+$exe = Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "実行ファイルが見つかりません $exe" }
+Write-Output $exe
+

@@ -1,0 +1,12 @@
+# CueEngine が再生成するビルド成果物と中間ファイル
+/Build/
+/Intermediate/
+
+# PC 固有の SDK パスと Visual Studio の設定
+/CMakeUserPresets.json
+/Assets/CMakeUserPresets.json
+/CueScripts.csproj
+/Assets/CueScripts.csproj
+.vs/
+*.user
+*.suo

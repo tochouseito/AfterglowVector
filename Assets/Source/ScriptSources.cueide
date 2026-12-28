@@ -1,0 +1,3 @@
+formatVersion=2
+script.av.Flight=Flight.cs
+registration.av.Flight=FlightDirector
