@@ -1,12 +1,14 @@
 """Tripo の大きな GLB をゲーム用に軽量化する。Blender 5.3 同梱の meshoptimizer を実行時だけ使用。
 
 python -B Tools/PrepareModels.py PlayerB Boss
-入力 Intermediate/Tripo/Raw/<shape>.glb
+python -B Tools/PrepareModels.py --downloads
+入力 Intermediate/Tripo/Raw/<shape>.glb または Downloads/Afterglow_<shape>.glb
 出力 Intermediate/Tripo/Prepared/<shape>.glb
 """
 import argparse
 import ctypes as ct
 import json
+import math
 from pathlib import Path
 import struct
 
@@ -17,8 +19,8 @@ ROOT = PROJECT / "Intermediate" / "Tripo"
 # 三角形数の目標と、機首を -Z に合わせる Y 軸回転（度）
 TARGET = {
     "PlayerB": (42000, 0), "PlayerC": (42000, 180), "Boss": (42000, 0),
-    "Bomber": (18000, 0), "Ace": (16000, 0), "Drone": (9000, 0),
-    "Heli": (19000, 0), "Ship": (18000, 0)
+    "Bomber": (18000, 180), "Ace": (16000, 180), "Drone": (9000, -77),
+    "Heli": (19000, 180), "Ship": (18000, 180)
 }
 
 
@@ -42,9 +44,13 @@ def simplify(lib, data, position, uv, indices, count, n, budget):
     return dest[:used]
 
 
-def prepare(shape, lib):
+def prepare(shape, lib, downloads=False):
     budget, yaw = TARGET[shape]
-    data = bytearray((ROOT / "Raw" / (shape + ".glb")).read_bytes())
+    if downloads:
+        source = Path.home() / "Downloads" / ("Afterglow_" + shape + ".glb")
+    else:
+        source = ROOT / "Raw" / (shape + ".glb")
+    data = bytearray(source.read_bytes())
     magic, version, length, size, typ = struct.unpack_from("<4sIII4s", data)
     if (magic, version, length, typ) != (b"glTF", 2, len(data), b"JSON"):
         raise ValueError("GLB 2.0 形式を確認してください")
@@ -96,9 +102,11 @@ def prepare(shape, lib):
         doc["accessors"].append(desc)
         return len(doc["accessors"])-1
 
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+
     def vector(offset, vertex):
         x, y, z = struct.unpack_from("<3f", data, offset + vertex*12)
-        return {0: (x, y, z), 90: (z, y, -x), 180: (-x, y, -z), -90: (-z, y, x)}[yaw]
+        return (c*x + s*z, y, -s*x + c*z)
 
     points = [vector(pos, v) for v in order]
     bounds = {key: [fn(axis) for axis in zip(*points)] for key, fn in (("min", min), ("max", max))}
@@ -119,11 +127,15 @@ def prepare(shape, lib):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--downloads", action="store_true",
+                        help="Downloads/Afterglow_<shape>.glb を直接読み込む。原本は変更しない")
     parser.add_argument("--library", type=Path,
                         default=Path("C:/Program Files/Blender Foundation/Blender 5.3/blender.shared/meshoptimizer.dll"))
     parser.add_argument("shapes", nargs="*")
     args = parser.parse_args()
+    if any(name not in TARGET for name in args.shapes):
+        parser.error("対応するモデル名は " + ", ".join(TARGET))
     library = ct.CDLL(str(args.library.resolve(strict=True)))
     for item in args.shapes or TARGET:
-        prepare(item, library)
+        prepare(item, library, args.downloads)
 

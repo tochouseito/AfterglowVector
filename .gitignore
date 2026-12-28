@@ -10,3 +10,12 @@
 .vs/
 *.user
 *.suo
+
+# 制作素材の原本とパッケージはローカルでのみ利用
+*.glb
+*.blend
+*.blend1
+*.zip
+*.building
+__pycache__/
+*.pyc
