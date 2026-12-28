@@ -20,6 +20,47 @@ struct TitleSequence
         return u * u * (3.f - 2.f * u);
     }
 
+    /// @brief 画面左上に向けてせり出し、落下後は短い跳ね返りを一度だけ入れる
+    template <class Place, class Band>
+    void draw_logo(const View &a_view, V a_facing, Place &a_place, Band &a_band) const
+    {
+        const float reveal = ease(time, k_writeStart, 2.54f);
+        if (reveal < .003f)
+            return;
+
+        // 落下時は等加速度、接地後の跳ね返りは放物線でつなぐ
+        const float fall = std::clamp((time - 2.54f) / .32f, 0.f, 1.f);
+        const float bounce = std::clamp((time - 2.86f) / .23f, 0.f, 1.f);
+        const float lift = (1 - fall * fall) + .16f * 4 * bounce * (1 - bounce);
+        const float depth = 1.15f / (1 + .12f * lift);
+        const float zoom = reveal * 1.15f / depth;
+        const float x = .068f + (.25f + .014f * lift - .068f) * reveal;
+        const float y = .14f + (.202f - .03f * lift - .14f) * reveal;
+        // 各層を960×540の基準座標で揃え、カメラ姿勢や奥行きによるずれを防ぐ
+        auto layer = [&](Tint tint, float dx, float dy, float w, float h, float z, float thickness)
+        {
+            const float scale = 2 * a_view.tangent * z / 540.f;
+            a_place(Shape::Logo, tint, a_view.point(x + dx / 960.f, y + dy / 540.f, z),
+                    {w * scale, h * scale, thickness}, a_facing);
+        };
+        // 影のマスクは周囲に24pxの余白を持つ。手前に浮くほど影を離し、輪郭を小さくする
+        const float shadow = reveal * (1 - .065f * lift);
+        layer(Tint::Dark, (5 + 11 * lift) * reveal, (8 + 19 * lift) * reveal, 480 * shadow, 192 * shadow, 1.24f,
+              .0001f);
+        layer(Tint::Steel, 2 * zoom, 2.5f * zoom, 436 * zoom, 149 * zoom, depth + .001f, .0006f);
+        layer(Tint::White, 0, 0, 432 * zoom, 144 * zoom, depth, .0001f);
+
+        // 着地後は矢印の先端を光らせ、待機中も同じ位置でまたたかせる
+        const float phase = time < k_introDuration ? time - 3.16f : std::fmod(idle + 4.2f, 6.f) - .3f;
+        const float glint = 1 - ease(std::abs(phase), 0, .22f);
+        if (glint > .01f)
+        {
+            const float tipX = x + .479f * .45f * zoom, tipY = y - .218f * .45f * zoom;
+            a_band(Tint::White, tipX, tipY, .045f * glint, .003f, 1.08f);
+            a_band(Tint::White, tipX, tipY, .0017f, .055f * glint, 1.08f);
+        }
+    }
+
     /// @brief タイトルだけ少し上を向け、機体の通過後もゆっくり空を見渡す
     void orient(View &a_view, float a_fov) const
     {
@@ -90,27 +131,7 @@ struct TitleSequence
         {
             if (imageLogo)
             {
-                // 航跡の到達点から画像を展開し、わずかに行き過ぎた後に静止する
-                const float enter = ease(t, k_writeStart, 2.84f);
-                const float settleLogo = ease(t, 2.84f, 3.17f);
-                const float w = .45f * (1.055f * enter - .055f * settleLogo);
-                if (w > .001f)
-                {
-                    constexpr float depth = 1.15f;
-                    const float width = w * k_aspect * depth * scale;
-                    const float x = .068f + (.262f - .068f) * enter - .012f * settleLogo;
-                    const float y = .14f + .066f * enter - .004f * settleLogo;
-                    place(Shape::Logo, Tint::White, view.point(x, y, depth), {width, width / 3, .0001f}, facing);
-                    // 矢印の先端に一度だけ光を添え、待機中も周期的にまたたかせる
-                    const float phase = t < k_introDuration ? t - 3.12f : std::fmod(idle + 4.2f, 6.f) - .3f;
-                    const float glint = 1 - ease(std::abs(phase), 0, .26f);
-                    const float tipX = x + .479f * w, tipY = y - .218f * w;
-                    if (glint > .01f)
-                    {
-                        band(Tint::White, tipX, tipY, .045f * glint, .003f, 1.08f);
-                        band(Tint::White, tipX, tipY, .0017f, .055f * glint, 1.08f);
-                    }
-                }
+                draw_logo(view, facing, place, band);
             }
             else
             {

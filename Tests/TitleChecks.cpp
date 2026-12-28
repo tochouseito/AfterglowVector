@@ -21,7 +21,7 @@ void draw_title(const Game &g)
         {{Shape::Box, Tint::Gold}, 12},   {{Shape::Ball, Tint::Orange}, 28}, {{Shape::Ball, Tint::Cyan}, 18},
         {{Shape::Ball, Tint::White}, 28}, {{Shape::Ball, Tint::Gold}, 1},    {{Shape::Line, Tint::Cyan}, 96},
         {{Shape::Line, Tint::White}, 48}, {{Shape::Line, Tint::Gold}, 64},   {{Shape::Player, Tint::White}, 1},
-        {{Shape::Logo, Tint::White}, 1}};
+        {{Shape::Logo, Tint::White}, 1},  {{Shape::Logo, Tint::Steel}, 1},   {{Shape::Logo, Tint::Dark}, 1}};
     std::map<Key, int> counts;
     auto count = [&](Shape shape, Tint tint)
     {
@@ -31,6 +31,8 @@ void draw_title(const Game &g)
         assert(++counts[key] <= limits.at(key));
     };
     auto valid = [](V v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.s); };
+    std::map<Tint, Screen> logo;
+    std::map<Tint, float> widths;
     View view;
     TitleSequence{g.intro, g.timer, g.imageLogo}.orient(view, 50);
     assert(view.forward.y > 0);
@@ -42,13 +44,35 @@ void draw_title(const Game &g)
             if (shape == Shape::Logo)
             {
                 assert(g.imageLogo && g.intro > TitleSequence::k_writeStart);
-                assert(std::abs(size.x / size.y - 3.f) < .001f);
+                const float aspect = tint == Tint::White ? 3.f : (tint == Tint::Steel ? 436.f / 149 : 480.f / 192);
+                assert(std::abs(size.x / size.y - aspect) < .001f);
+                logo[tint] = view.project(p);
                 const auto upper = view.project(offset(offset(p, view.right, -size.x / 2), view.up, size.y / 2));
                 const auto lower = view.project(offset(offset(p, view.right, size.x / 2), view.up, -size.y / 2));
-                assert(upper.x > 0 && upper.y > 0 && lower.x < .51f && lower.y < .39f);
+                widths[tint] = (lower.x - upper.x) * 960;
+                assert(upper.x > 0 && upper.y > 0 && lower.x < (tint == Tint::White ? .52f : .54f));
+                assert(lower.y < 219.f / 540);
             }
             count(shape, tint);
         });
+    if (!logo.empty())
+    {
+        assert(logo.size() == 3);
+        const auto face = logo.at(Tint::White), edge = logo.at(Tint::Steel), shadow = logo.at(Tint::Dark);
+        assert(face.depth < edge.depth && edge.depth < shadow.depth);
+        assert(face.x < edge.x && edge.x < shadow.x && face.y < edge.y && edge.y < shadow.y);
+        const float dx = 960 * (shadow.x - face.x), dy = 540 * (shadow.y - face.y);
+        if (g.intro >= 2.54f && g.intro <= 2.60f)
+        {
+            assert(dx > 15 && dy > 26 && widths.at(Tint::White) > 475 && widths.at(Tint::Dark) < 452);
+        }
+        if (g.intro >= 3.1f)
+        {
+            assert(std::abs(dx - 5) < .01f && std::abs(dy - 8) < .01f);
+            assert(std::abs(widths.at(Tint::White) - 432) < .01f && std::abs(widths.at(Tint::Dark) - 480) < .01f);
+            assert(std::abs(960 * (edge.x - face.x) - 2) < .01f && std::abs(540 * (edge.y - face.y) - 2.5f) < .01f);
+        }
+    }
     int widgets = 0;
     bool start = false, skip = false;
     auto rectangle = [&](float x, float y, float w, float h)
@@ -70,7 +94,7 @@ void draw_title(const Game &g)
         [&](float, float, float, float, float, Tint tint) { count(Shape::Line, tint); });
     assert(widgets <= 64);
     if (g.intro >= 2.3f)
-        assert((counts[{Shape::Logo, Tint::White}] == int(g.imageLogo)));
+        assert(logo.size() == (g.imageLogo ? 3u : 0u));
     if (g.intro < 1.5f)
         assert(skip && !start);
     if (g.intro == k_introDuration)
