@@ -18,22 +18,26 @@ class Director : public cue::Behaviour
     bool m_started{};
     bool m_replay{};
     int m_frame{};
+    float m_confirmTime{};
 
     // 実機の定点検証専用。ゲーム内の保存、入力、ランキングを一切変更しない
     bool replay()
     {
         char name[8]{};
         size_t count{};
-        if (getenv_s(&count,name,sizeof(name),"AFTERGLOW_REPLAY") || count!=2) return false;
-        int stage=name[0]-'0';
-        if(stage<1 || stage>7)return false;
-        auto &s=m_session;
-        s.g.practice=true;
+        if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY") || count != 2)
+            return false;
+        int stage = name[0] - '0';
+        if (stage < 1 || stage > 7)
+            return false;
+        auto &s = m_session;
+        s.g.practice = stage == 2;
         s.stage(stage);
         s.page(Page::Fly);
-        const float start[]={0,500,1350,1800,5100,5700,5100,10600};
-        s.g.s=start[stage];
-        s.flight.camera(s.g,s.course,0);
+        const float start[] = {0, 500, 1350, 1800, 5100, 5700, 5100, 9650};
+        s.g.s = start[stage];
+        s.combat.seek(s.g);
+        s.flight.camera(s.g, s.course, 0);
         return true;
     }
 
@@ -108,7 +112,7 @@ class Director : public cue::Behaviour
         constexpr unsigned heights[] = {1080, 720, 1440};
         d.height = heights[s.resolution];
         d.width = d.height * 16 / 9;
-        d.mode = cue::DisplayMode::Borderless;
+        d.mode = s.resolution == 0 ? cue::DisplayMode::Borderless : cue::DisplayMode::Windowed;
         d.aspectWidth = 16;
         d.aspectHeight = 9;
         d.isVSyncEnabled = s.vsync;
@@ -151,29 +155,56 @@ class Director : public cue::Behaviour
     {
         if (!m_started)
         {
-            m_replay=replay();
-            if(!m_replay)restore();
+            m_replay = replay();
+            if (!m_replay)
+                restore();
             m_started = true;
         }
         auto &s = m_session;
         auto &g = s.g;
         float dt = std::clamp(delta_time_seconds(), 0.f, .1f);
-        if(m_replay)
+        if (m_replay)
         {
             Input demo{};
-            demo.gun=m_frame>=470;
-            demo.missile=m_frame>=455 && m_frame%45==5;
-            demo.rightRoll=m_frame%210==157;
-            demo.leftRoll=m_frame%210==52;
+            demo.gun = m_frame >= 470;
+            demo.missile = m_frame >= 455 && m_frame % 45 == 5;
+            demo.rightRoll = m_frame >= 500 && m_frame % 210 == 157;
+            demo.leftRoll = m_frame >= 500 && m_frame % 210 == 52;
             ++m_frame;
-            s.update(demo,1.f/60);
+            s.update(demo, 1.f / 60);
         }
-        else s.update(controls(cue::script::require(input())),dt);
+        else
+        {
+            auto i = controls(cue::script::require(input()));
+            // 製品の解像度確認中は WindowsGame が Enter/Esc を消費する。
+            // 確認期限と描画設定の反映を待ち、実効値の一致した場合だけ保存する。
+            if (g.confirming && g.settings.resolution != s.original.resolution)
+            {
+                i = {};
+                m_confirmTime += dt;
+                if (m_confirmTime >= 16.f)
+                {
+                    auto result = game_object().display_settings();
+                    constexpr unsigned heights[] = {1080, 720, 1440};
+                    i.ok = result.has_value() && result.try_value()->height == heights[g.settings.resolution];
+                    i.cancel = !i.ok;
+                    g.timer = 0;
+                }
+                else
+                {
+                    g.timer = std::min(14.99f, m_confirmTime);
+                    dt = 0;
+                }
+            }
+            else
+                m_confirmTime = 0;
+            s.update(i, dt);
+        }
         if (s.display)
             display();
-        if (s.insert)
+        if (!m_replay && s.insert)
             m_records.insert(g);
-        if (s.save)
+        if (!m_replay && s.save)
         {
             auto bytes = m_records.encode(g);
             if (!game_object().save_slot(m_records.slot(), bytes).has_value())

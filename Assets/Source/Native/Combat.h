@@ -15,6 +15,17 @@ namespace av
 class Combat
 {
   public:
+    /// @brief 定点撮影時に限り、開始位置より前の編隊を読み飛ばす
+    void seek(const Game &g)
+    {
+        while (m_next < std::size(k_encounters))
+        {
+            const auto &e = k_encounters[m_next];
+            if (e.stage > g.stage || (e.stage == g.stage && e.distance >= g.s))
+                break;
+            ++m_next;
+        }
+    }
     /// @brief 新規進入時のみ実行する。機体・得点・残機とゲージは呼び出し側が引き継ぐ
     void reset(Game &a_game)
     {

@@ -194,17 +194,17 @@ class StageView
             if (title || select)
             {
                 float t = g.timer;
-                if(title)
+                if (title)
                 {
-                    for(int j=0;j<9;++j)
+                    for (int j = 0; j < 9; ++j)
                     {
-                        auto p=m_view.point(.64f+.056f*j,.5f,60);
-                        place(root,Shape::Box,Tint::Glass,p,{5.15f,85,.1f},{0,0,-27});
+                        auto p = m_view.point(.64f + .056f * j, .5f, 60);
+                        place(root, Shape::Box, Tint::Glass, p, {5.15f, 85, .1f}, {0, 0, -27});
                     }
-                    place(root,Shape::Ball,Tint::Gold,m_view.point(.722f,.443f,46),{17.5f,17.5f,.32f});
-                    for(int j=0;j<6;++j)
-                        pane(root,.718f,.479f+.031f*j,.252f,.005f+j*.003f,Tint::Glass,43.f);
-                    pane(root,.722f,.766f,.42f,.003f,Tint::Cyan,37);
+                    place(root, Shape::Ball, Tint::Gold, m_view.point(.722f, .443f, 46), {17.5f, 17.5f, .32f});
+                    for (int j = 0; j < 6; ++j)
+                        pane(root, .718f, .479f + .031f * j, .252f, .005f + j * .003f, Tint::Glass, 43.f);
+                    pane(root, .722f, .766f, .42f, .003f, Tint::Cyan, 37);
                 }
                 place(root, craft(title ? 0 : g.craft), Tint::White,
                       m_view.point(title ? .68f : .5f, title ? .475f : .317f, title ? 18.7f : 29.f), {7.97f, 2.8f, 12},
@@ -224,10 +224,31 @@ class StageView
                   g.bank + g.roll};
             if (s.flight.distance > 5)
                 place(root, craft(g.craft), Tint::White, p, {7.97f, 2.8f, 12}, rot);
-            float length = g.speed > 110 ? 4.f : 1.4f;
-            for (float side : {-.6f, .6f})
+            float length = g.speed > 110 ? 3.3f : 1.15f;
+            View body;
+            body.orient(-rot.y * k_rad, rot.x * k_rad, rot.s * k_rad, 58);
+            float spacing = .87f, height = -.47f;
+#ifdef AV_LOCAL_AIRCRAFT
+            if (g.craft == 0)
             {
-                V tail = offset(offset(p, s.flight.view.forward, -5.35f - length * .35f), s.flight.view.right, side);
+                spacing = .51f;
+                height = -.76f;
+            }
+            if (g.craft == 1)
+            {
+                spacing = .73f;
+                height = -.38f;
+            }
+            if (g.craft == 2)
+            {
+                spacing = 1.16f;
+                height = -.29f;
+            }
+#endif
+            for (float side : {-spacing, spacing})
+            {
+                V tail =
+                    offset(offset(offset(p, body.forward, -5.54f - length * .35f), body.right, side), body.up, height);
                 place(root, Shape::Ball, g.special ? Tint::Cyan : Tint::Orange, tail, {.44f, .44f, length}, rot);
             }
         }
