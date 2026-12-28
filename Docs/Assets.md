@@ -26,6 +26,10 @@
 | PlayerB、PlayerC | ミサゴ、イヌワシ |
 | Bomber、Ace、Heli、Drone、Ship、Boss | 爆撃機、高機動機、ヘリ、無人機、艦艇、環塔 |
 
+ツバメは Art 配下の `PlayerFighter/PlayerFighter_Repaired.glb` を優先して読み込みます。修復版がない場合は従来の `PlayerFighter_Prototype.glb` を使います。初期版では機体に隙間があるため、制作素材版には修復版を推奨します。
+修復版の取込時は、UVの継ぎ目で別々の頂点になっていても同じ座標を共有するものとして、各辺に逆方向の辺が1本ずつあるか検査します。検査に失敗した場合は変換を中止します。
+GLBを差し替えたら `-LocalArt -ArtRoot ../ProjectAfterburn/Art` で素材を再生成してください。
+
 `Tools/PrepareModels.py` は追加機体の GLB から三角形を減らします。Blender 5.3 に同梱された meshoptimizer の DLL をローカルで参照します。DLL はリポジトリに含めていません。標準の入力先は `Intermediate/Tripo/Raw/<名前>.glb` です。`--downloads` を指定するとホームディレクトリの `Downloads/Afterglow_<名前>.glb` を直接読み込みます。どちらの場合も出力先は `Intermediate/Tripo/Prepared` です。
 追加8種類はモデルごとに向きを調整し、合計39,797,480三角形から205,862三角形に軽量化しました。
 変換元によって軸、マテリアル、頂点の形式が異なるため、このプロジェクトの生成データ専用です。

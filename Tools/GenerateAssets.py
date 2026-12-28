@@ -1,5 +1,6 @@
 """残光航路の公開用モデルと、手元の GLB を使う任意のローカル版を生成する。"""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import math
@@ -344,9 +345,27 @@ def texture_png(raw, limit):
     return result.stdout
 
 
+def check_player_surface(model):
+    """UV 境界では同じ位置の頂点が複製されるため、座標で有向辺の対応を検査する。"""
+    coordinates = {}
+    ids = [coordinates.setdefault(p, len(coordinates)) for p in model.points]
+    edges = Counter()
+    for indices in model.faces.values():
+        for i in range(0, len(indices), 3):
+            a, b, c = (ids[j] for j in indices[i:i+3])
+            if a == b or b == c or c == a:
+                raise ValueError("修復済みツバメに同じ頂点を含む三角形があります")
+            edges.update(((a, b), (b, c), (c, a)))
+    if not edges or any(n != 1 or edges[b, a] != 1 for (a, b), n in edges.items()):
+        raise ValueError("修復済みツバメの面が閉じていないか、辺の重複または向きの不整合があります")
+
+
 def import_glb(root, art, shape):
     # 今回の Blender 書き出し分のみ。1メッシュ、変換適用済み、画像バッファ内蔵
     path = art / (PRIVATE_MODELS[shape] if shape in PRIVATE_MODELS else shape + ".glb")
+    repaired = shape == "Player" and path.with_name("PlayerFighter_Repaired.glb").is_file()
+    if repaired:
+        path = path.with_name("PlayerFighter_Repaired.glb")
     data = path.read_bytes()
     magic, version, length, size, typ = struct.unpack_from("<4sIII4s", data)
     if (magic, version, length, typ) != (b"glTF", 2, len(data), b"JSON"):
@@ -416,6 +435,8 @@ def import_glb(root, art, shape):
                  texture(metal, "Linear") if metal else None,
                  (pbr.get("metallicFactor", 1), pbr.get("roughnessFactor", 1)))
         model.faces.setdefault(m, []).extend(base+i for i, in read(p["indices"], "SCALAR"))
+    if repaired:
+        check_player_surface(model)
     return model
 
 
