@@ -8,6 +8,7 @@ struct Guidance
 {
     std::vector<V> trail;
     float light{};
+    std::array<bool, 3> crossed{};
     static bool available(const Game &g)
     {
         return g.stage >= 2 && g.stage <= 6 && g.mission == 2 && g.s >= g.length - 1500;
@@ -32,8 +33,9 @@ struct Guidance
         for (int n = 0; n < 3; ++n)
         {
             V r = ring(g, n);
-            if (before.s >= r.s || p.s < r.s)
+            if (crossed[n] || before.s >= r.s || p.s < r.s)
                 continue;
+            crossed[n] = true;
             V at = offset(before, offset(p, before, -1), (r.s - before.s) / (p.s - before.s));
             if (std::hypot(at.x - r.x, at.y) > 3)
                 continue;
