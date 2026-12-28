@@ -71,6 +71,7 @@ if ($LocalArt) {
         [IO.File]::WriteAllText($localProject, $localManifest)
     }
     $inputs = @(Get-Item -LiteralPath (Join-Path $root 'CMakeLists.txt'))
+    $inputs += Get-Item -LiteralPath (Join-Path $root 'AppBuildSettings.cueappsettings')
     $inputs += Get-ChildItem -LiteralPath (Join-Path $root 'Assets/Source') -Recurse -File
     foreach ($file in $inputs) {
         $target = Join-Path $source ([IO.Path]::GetRelativePath($root, $file.FullName))
@@ -91,7 +92,7 @@ $configureArgs = @(
 )
 & $cmake @configureArgs
 if ($LASTEXITCODE -ne 0) { throw "CMake の構成に失敗しました ($LASTEXITCODE)。" }
-& $cmake --build $binary --config Release --target Cue.GameAppPackage
+& $cmake --build $binary --config Release --target Cue.GameAppPackage --parallel 4
 if ($LASTEXITCODE -ne 0) { throw "Release ビルドに失敗しました ($LASTEXITCODE)。" }
 
 $exe = Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
