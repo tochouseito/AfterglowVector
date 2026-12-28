@@ -50,7 +50,8 @@ enum class Shape
     Heli,
     Drone,
     Ace,
-    Ship
+    Ship,
+    Logo
 };
 enum class Tint
 {
@@ -143,6 +144,7 @@ struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
     float intro = k_introDuration;
+    bool imageLogo{};
     Page page{Page::Title}, previous{Page::Title};
     int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, stageBaseline{},
         best{};

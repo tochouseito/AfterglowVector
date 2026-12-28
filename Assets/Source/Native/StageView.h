@@ -15,7 +15,7 @@ class StageView
         std::size_t used{}, visible{};
         bool full{};
     };
-    Pool m_pools[18][15];
+    Pool m_pools[static_cast<size_t>(Shape::Logo) + 1][static_cast<size_t>(Tint::Purple) + 1];
     View m_view;
     float m_fov{};
     using Object = cue::GameObject;
@@ -34,7 +34,8 @@ class StageView
     {
         constexpr const char *names[] = {"Box",      "Ball",   "Floor",   "WallA", "WallB",   "Pillar",
                                          "Overhang", "Player", "Fighter", "Line",  "PlayerB", "PlayerC",
-                                         "Bomber",   "Boss",   "Heli",    "Drone", "Ace",     "Ship"};
+                                         "Bomber",   "Boss",   "Heli",    "Drone", "Ace",     "Ship",
+                                         "Logo"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         auto &pool = m_pools[int(shape)][int(tint)];
@@ -170,7 +171,7 @@ class StageView
             m_fov = 50;
             m_view.eye = {0, 0, 0};
             if (title)
-                TitleSequence{g.intro, g.timer}.orient(m_view, m_fov);
+                TitleSequence{g.intro, g.timer, g.imageLogo}.orient(m_view, m_fov);
             else
                 m_view.orient(0, 0, 0, m_fov);
         }
@@ -195,7 +196,7 @@ class StageView
         {
             if (title)
             {
-                TitleSequence{g.intro, g.timer}.draw(m_view,
+                TitleSequence{g.intro, g.timer, g.imageLogo}.draw(m_view,
                     [&](Shape type, Tint tint, V position, V size, V rotation)
                     { place(root, type, tint, position, size, rotation); });
                 return;

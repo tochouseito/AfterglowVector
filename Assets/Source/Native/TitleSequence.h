@@ -11,6 +11,7 @@ struct TitleSequence
     static constexpr float k_writeStart = 2.19f;
     float time;
     float idle;
+    bool imageLogo{};
 
     /// @brief 始点と終点で速度をゼロにする
     static float ease(float t, float start, float end)
@@ -87,11 +88,38 @@ struct TitleSequence
         }
         else
         {
-            // 雲の上でもロゴが読めるよう、残光が届く位置にだけ濃紺の帯を入れる
-            const float right = .407f * ease(t, 1.89f, k_writeStart);
-            band(Tint::Dark, right - .225f, .186f, .45f, .176f, 96);
-            band(Tint::Cyan, right - .002f, .186f, .004f, .176f, 95);
-            band(Tint::Steel, right - .225f, .097f, .45f, .003f, 94);
+            if (imageLogo)
+            {
+                // 航跡の到達点から画像を展開し、わずかに行き過ぎた後に静止する
+                const float enter = ease(t, k_writeStart, 2.84f);
+                const float settleLogo = ease(t, 2.84f, 3.17f);
+                const float w = .45f * (1.055f * enter - .055f * settleLogo);
+                if (w > .001f)
+                {
+                    constexpr float depth = 1.15f;
+                    const float width = w * k_aspect * depth * scale;
+                    const float x = .068f + (.262f - .068f) * enter - .012f * settleLogo;
+                    const float y = .14f + .066f * enter - .004f * settleLogo;
+                    place(Shape::Logo, Tint::White, view.point(x, y, depth), {width, width / 3, .0001f}, facing);
+                    // 矢印の先端に一度だけ光を添え、待機中も周期的にまたたかせる
+                    const float phase = t < k_introDuration ? t - 3.12f : std::fmod(idle + 4.2f, 6.f) - .3f;
+                    const float glint = 1 - ease(std::abs(phase), 0, .26f);
+                    const float tipX = x + .479f * w, tipY = y - .218f * w;
+                    if (glint > .01f)
+                    {
+                        band(Tint::White, tipX, tipY, .045f * glint, .003f, 1.08f);
+                        band(Tint::White, tipX, tipY, .0017f, .055f * glint, 1.08f);
+                    }
+                }
+            }
+            else
+            {
+                // 雲の上でもロゴが読めるよう、残光が届く位置にだけ濃紺の帯を入れる
+                const float right = .407f * ease(t, 1.89f, k_writeStart);
+                band(Tint::Dark, right - .225f, .186f, .45f, .176f, 96);
+                band(Tint::Cyan, right - .002f, .186f, .004f, .176f, 95);
+                band(Tint::Steel, right - .225f, .097f, .45f, .003f, 94);
+            }
             for (int j = 0; j < 22; ++j)
             {
                 const float a = std::fmod(j * .618f + clock * (.046f + .014f * (j % 3)), 1.f);

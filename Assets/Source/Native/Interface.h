@@ -189,18 +189,24 @@ class Interface final
         void title() const
         {
             const float t = game.intro;
-            const float shine = std::fmod(game.timer + 4.8f, 6.f);
-            const float sweep = shine < 1.f ? shine * 88 : -1.f;
-            insignia(TitleSequence::ease(t, TitleSequence::k_writeStart, 3.20f), sweep);
-            const float underline = TitleSequence::ease(t, 2.24f, 3.33f);
-            if (underline > .01f)
-                strip(64, 148, 306 * underline, 3);
+            if (!game.imageLogo)
+            {
+                const float shine = std::fmod(game.timer + 4.8f, 6.f);
+                const float sweep = shine < 1.f ? shine * 88 : -1.f;
+                insignia(TitleSequence::ease(t, TitleSequence::k_writeStart, 3.20f), sweep);
+                const float underline = TitleSequence::ease(t, 2.24f, 3.33f);
+                if (underline > .01f)
+                    strip(64, 148, 306 * underline, 3);
+            }
             if (t < 3.91f && (t < 1.62f || t > 1.97f))
                 text(750, 478, 162, game.pad ? "A    スキップ" : "Enter   スキップ", 32);
             if (t < 3.32f)
                 return;
-            const float sub = TitleSequence::ease(t, 3.32f, 3.85f);
-            text(64 - 38 * (1 - sub), 154, 306, "A F T E R G L O W    V E C T O R", 34);
+            if (!game.imageLogo)
+            {
+                const float sub = TitleSequence::ease(t, 3.32f, 3.85f);
+                text(64 - 38 * (1 - sub), 154, 306, "A F T E R G L O W    V E C T O R", 34);
+            }
             constexpr const char *k_menu[] = {"作戦開始", "大渓谷練習", "設定", "ランキング", "終了    Alt+F4"};
             constexpr const char *k_tip[] = {"救援航空隊の先導機となり、５つの戦場を飛び抜けろ。",
                                              "大渓谷を単独飛行。練習のスコアは記録されません。",
