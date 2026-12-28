@@ -517,6 +517,50 @@ def scene(root):
     put(root / "Scenes" / "Main.cuescene", "\n".join(text) + "\n")
 
 
+def shadow_mask(png):
+    # 960×540 基準の432×144のロゴを倍密度で投影。四辺に4σの余白を確保する。
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("影の生成には gblur 対応の FFmpeg が必要です")
+    filters = ("scale=864:288:flags=area,format=gbrap,lutrgb=r=0:g=0:b=0,"
+               "pad=960:384:48:48:color=black@0,gblur=sigma=12:steps=4:planes=8,format=rgba")
+    mask = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-i", str(png),
+                                    "-vf", filters, "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "pipe:1"])
+    if not mask.startswith(b"\x89PNG\r\n\x1a\n") or mask[25] != 6 or struct.unpack_from(">II", mask, 16) != (960, 384):
+        raise ValueError("影のアルファマスクが不正です")
+    return mask
+
+
+def logo_edge():
+    # 同じ輪郭を右4px・下5pxへ連続して押し出す。全断面を一つのモデル・材質にまとめる。
+    model = Model()
+    for i in range(9):
+        t = i / 8
+        model.face("TitleLogoEdge", *((x + 4*t, y - 5*t, -t) for x, y in
+                                    ((0, 0), (432, 0), (432, 144), (0, 144))))
+        model.uv[-4:] = [(0, 1), (1, 1), (1, 0), (0, 0)]
+    return model
+
+
+def logo_layer(root, name, model, texture, rgb, opacity=1, colored=False):
+    # 法線に依存する拡散色を抑え、空やカメラが動いても色を保つ。
+    mode = "translucent" if opacity < 1 else "masked"
+    mat = next(iter(model.faces))
+    r, g, b = rgb
+    put(root / f"Materials/{mat}.cuemat",
+        f"version=5\nassetId={asset_id('mat/' + mat)}\ntype=Material\n"
+        f"baseColor=0,0,0,{opacity}\nmetallic=0\nroughness=1\nalphaMode={mode}\nalphaCutoff=0.48\n"
+        f"emissiveR={r}\nemissiveG={g}\nemissiveB={b}\nnormalScale=1\nocclusionStrength=1\n"
+        "anisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n"
+        f"baseColorTexture={texture}\n" + (f"emissiveTexture={texture}\n" if colored else ""))
+    model.write(root, name)
+
+
+def logo_plate(mat):
+    model = box(mat)
+    model.uv = [((x+1)*.5, (1-y)*.5) for x, y, _ in model.points]
+    return model
+
+
 def title_logo(root, art=None):
     # 原画をそのまま格納する。素材を持たない単体ビルドは線画のロゴに戻せる。
     png = (art or PROJECT.parent / "AfterglowVectorAssets" / "Art") / "HUD/AfterglowVectorLogo.png"
@@ -528,26 +572,23 @@ def title_logo(root, art=None):
         raise ValueError(f"ロゴの RGBA 原画を確認してください。Git LFS の取得が必要です: {png}")
     scene_path = root / "Scenes/Main.cuescene"
     text = scene_path.read_text(encoding="utf-8")
-    name = "Logo_White"
+    shadow = shadow_mask(png)
     texture = asset_id("texture/TitleLogo")
-    put(root / "Textures/TitleLogo.png", data)
-    put(root / "Textures/TitleLogo.png.cuemeta",
-        f"version=1\nassetId={texture}\ntype=Texture\ncolorSpace=sRGB\n")
-    # 色は自己発光、切り抜きはベースカラーのアルファを使う。
-    put(root / "Materials/TitleLogo.cuemat",
-        f"version=5\nassetId={asset_id('mat/TitleLogo')}\ntype=Material\n"
-        "baseColor=0,0,0,1\nmetallic=0\nroughness=1\nalphaMode=masked\nalphaCutoff=0.48\n"
-        "emissiveR=1\nemissiveG=1\nemissiveB=1\nnormalScale=1\nocclusionStrength=1\n"
-        "anisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n"
-        f"baseColorTexture={texture}\nemissiveTexture={texture}\n")
-    model = box("TitleLogo")
-    model.uv = [((x+1)*.5, (1-y)*.5) for x, y, _ in model.points]
-    model.write(root, name)
-    if f"\nname={name}_0\n" not in text:
-        text += (f"\n[object {asset_id('object/' + name + '_0')}]\nname={name}_0\nactive=true\n"
-                 "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
-                 f"mesh.assetId={asset_id('mesh/' + name)}\n")
-        put(scene_path, text)
+    mask = asset_id("texture/TitleLogoShadow")
+    for label, payload, tid in (("TitleLogo", data, texture), ("TitleLogoShadow", shadow, mask)):
+        put(root / f"Textures/{label}.png", payload)
+        put(root / f"Textures/{label}.png.cuemeta",
+            f"version=1\nassetId={tid}\ntype=Texture\ncolorSpace=sRGB\n")
+
+    logo_layer(root, "Logo_White", logo_plate("TitleLogo"), texture, (1, 1, 1), colored=True)
+    logo_layer(root, "Logo_Steel", logo_edge(), texture, (.00243, .01681, .05781))
+    logo_layer(root, "Logo_Dark", logo_plate("TitleLogoShadow"), mask, (.00212, .01096, .03560), .45)
+    for name in ("Logo_White", "Logo_Steel", "Logo_Dark"):
+        if f"\nname={name}_0\n" not in text:
+            text += (f"\n[object {asset_id('object/' + name + '_0')}]\nname={name}_0\nactive=true\n"
+                     "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
+                     f"mesh.assetId={asset_id('mesh/' + name)}\n")
+    put(scene_path, text)
 
 
 def generate(root, art=None):
