@@ -1,0 +1,30 @@
+#requires -Version 7.2
+# Windows製品版の検証機能で、同じ入力による定点映像の最終フレームとGPU時間を取得
+[CmdletBinding()]
+param(
+    [ValidateRange(0,7)][int]$Stage = 2,
+    [ValidateRange(1,3600)][int]$Frames = 415,
+    [switch]$LocalArt
+)
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+$source=if($LocalArt){Join-Path $root 'Intermediate/LocalArt'}else{$root}
+$exe=Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
+$base=Join-Path $source "Intermediate/Flight-$Stage-$Frames"
+$old=$env:AFTERGLOW_REPLAY
+try {
+    $env:AFTERGLOW_REPLAY="$Stage"
+    $argsList = "--frames $Frames --validation-gpu --validation-report `"$base.txt`" --validation-image `"$base.ppm`""
+    $process=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $argsList -PassThru -WindowStyle Hidden -Wait
+    if($process.ExitCode -ne 0){throw "GameApp が終了コード $($process.ExitCode) を返しました"}
+} finally { $env:AFTERGLOW_REPLAY=$old }
+$report=Get-Content -LiteralPath "$base.txt"
+if($report -notcontains 'normalShutdown=true' -or $report -notcontains "completedRenders=$Frames"){
+    throw '描画回数と終了状態を確認してください'
+}
+$times=@($report | Where-Object { $_.StartsWith('gpuFrame=') } |
+    ForEach-Object { [double]$_.Split(',')[4]/1e6 } | Sort-Object)
+if($times.Count -gt 0){
+    Write-Output ("GPU graphics pass (ms)  p50 {0:F3}   p95 {1:F3}   p99 {2:F3}" -f $times[[math]::Ceiling(.5*$times.Count)-1], $times[[math]::Ceiling(.95*$times.Count)-1],$times[[math]::Ceiling(.99*$times.Count)-1])
+}
+Get-Item "$base.txt","$base.ppm" | Select-Object FullName,Length
