@@ -11,6 +11,8 @@ CueEngine の CueRuntime から C++ の飛行、戦闘、画面遷移を動か�
 
 ## 起動
 
+起動時に一度だけ、ツバメと航跡による4.5秒のタイトル演出が入ります。Enter またはゲームパッドの A でスキップできます。メニューでの決定は離してもう一度押してください。
+
 Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShell 7.2 以上、Python 3.10 以上を使用します。
 CueEngine Hub に `0.1.0-preview.61` をインストールし、ゲームのルートで次を実行してください。初回は仮モデルやシーンを自動生成します。ゲーム単体でビルドでき、非公開素材へのアクセスは不要です。
 
@@ -54,12 +56,14 @@ Hub の既定のインストール先以外を使う場合は `-EngineRoot` に 
 pwsh -NoProfile -File Tools/Test.ps1
 pwsh -NoProfile -File Tools/TestStorage.ps1
 pwsh -NoProfile -File Tools/Capture.ps1 -Stage 2 -Frames 400
+pwsh -NoProfile -File Tools/Capture.ps1 -TitleTick 210 -Frames 4
 ```
 
 基本テストは SDK を必要とせず、実際のゲームと同じヘッダーで飛行、戦闘、画面、セーブ、通しプレイを確認します。
 既定の場所に SDK がある場合は、入力データの変換も検証します。
 保存試験は Build.ps1 実行後、専用の検証領域を使って3プロセスで書込・読込・破損復旧を確認します。
-定点撮影はビルド済みの製品版が必要です。0 はタイトル、1〜7 は各面の固定開始点です。
+定点撮影はビルド済みの製品版が必要です。`-Stage 0` は通常起動、1〜7 は各面の固定開始点です。
+`-TitleTick` は起動演出の時刻を1/60秒単位で固定します。0 は開始、270 はメニュー完成、以降は待機演出です。`-Stage` と同時には使用できません。
 `Intermediate` に最終描画の PPM とレポートを出力します。グラフィックスパスの GPU 時間には CPU の処理や表示待ちを含みません。
 
 [素材の出所とローカル版](Docs/Assets.md) ・ [実装と検証範囲](Docs/Validation.md) ・ [マイルストーン](https://github.com/tochouseito/AfterglowVector/milestones)

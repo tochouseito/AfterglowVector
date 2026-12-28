@@ -18,9 +18,23 @@ int main()
     f.keys[static_cast<unsigned>(Key::K)] = cue::k_inputDown;
     assert(!av::controls(f).missile);
     f = {};
+    av::Session s;
+    s.start_intro();
+    f.keys[static_cast<unsigned>(Key::Enter)] = press;
+    s.update(av::controls(f), 1.f / 60);
+    f.keys[static_cast<unsigned>(Key::Enter)] = cue::k_inputDown;
+    s.update(av::controls(f), 1.f / 60);
+    assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration && s.g.timer > 0);
+    f = {};
     auto &pad = f.gamepads[1];
     pad.isConnected = true;
-    av::Session s;
+    s.start_intro();
+    pad.buttons[static_cast<unsigned>(B::A)] = press;
+    s.update(av::controls(f), 1.f / 60);
+    pad.buttons[static_cast<unsigned>(B::A)] = cue::k_inputDown;
+    s.update(av::controls(f), 1.f / 60);
+    assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration && s.g.timer > 0 && s.g.pad);
+    pad.buttons = {};
     auto tap = [&](B b)
     {
         pad.buttons[static_cast<unsigned>(b)] = press;

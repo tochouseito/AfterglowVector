@@ -4,16 +4,23 @@
 param(
     [ValidateRange(0,7)][int]$Stage = 2,
     [ValidateRange(1,3600)][int]$Frames = 415,
-    [switch]$LocalArt
+    [switch]$LocalArt,
+    [ValidateRange(-1,9999)][int]$TitleTick = -1
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $source=if($LocalArt){Join-Path $root 'Intermediate/LocalArt'}else{$root}
 $exe=Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
 $base=Join-Path $source "Intermediate/Flight-$Stage-$Frames"
+$mode="$Stage"
+if($TitleTick -ge 0){
+    if($PSBoundParameters.ContainsKey('Stage')){throw 'TitleTick と Stage は同時に指定できません'}
+    $mode='T{0:D4}' -f $TitleTick
+    $base=Join-Path $source "Intermediate/Title-$TitleTick"
+}
 $old=$env:AFTERGLOW_REPLAY
 try {
-    $env:AFTERGLOW_REPLAY="$Stage"
+    $env:AFTERGLOW_REPLAY=$mode
     $argsList = "--frames $Frames --validation-gpu --validation-report `"$base.txt`" --validation-image `"$base.ppm`""
     $process=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $argsList -PassThru -WindowStyle Hidden -Wait
     if($process.ExitCode -ne 0){throw "GameApp が終了コード $($process.ExitCode) を返しました"}
