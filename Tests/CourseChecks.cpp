@@ -1,0 +1,236 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+
+#include "../Assets/Source/Native/Course.h"
+
+namespace
+{
+using av::Course;
+using av::Game;
+using av::Shape;
+using av::Tint;
+using av::V;
+
+constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::Line) + 1;
+constexpr std::size_t k_tints = static_cast<std::size_t>(Tint::Purple) + 1;
+using Pool = std::array<std::array<int, k_tints>, k_shapes>;
+
+/// @brief 戦闘描画の予約分を除く地形用プール上限
+constexpr Pool course_limits()
+{
+    Pool limits{};
+    auto reserve = [&](Shape a_shape, Tint a_tint, int a_count)
+    { limits[static_cast<std::size_t>(a_shape)][static_cast<std::size_t>(a_tint)] = a_count; };
+    reserve(Shape::Floor, Tint::Sand, 10);
+    reserve(Shape::WallA, Tint::Sand, 10);
+    reserve(Shape::WallB, Tint::Sand, 10);
+    reserve(Shape::Pillar, Tint::Sand, 12);
+    reserve(Shape::Overhang, Tint::Sand, 6);
+    reserve(Shape::Box, Tint::Steel, 24);
+    reserve(Shape::Box, Tint::Dark, 24);
+    reserve(Shape::Box, Tint::Glass, 14);
+    reserve(Shape::Box, Tint::Sea, 3);
+    reserve(Shape::Box, Tint::White, 12);
+    reserve(Shape::Box, Tint::Cyan, 12);
+    reserve(Shape::Box, Tint::Gold, 12);
+    reserve(Shape::Box, Tint::Orange, 8);
+    reserve(Shape::Box, Tint::Red, 6);
+    reserve(Shape::Ball, Tint::Ice, 12);
+    reserve(Shape::Ball, Tint::White, 12);
+    reserve(Shape::Ball, Tint::Steel, 4);
+    reserve(Shape::Ball, Tint::Gold, 1);
+    reserve(Shape::Ball, Tint::Cyan, 2);
+    return limits;
+}
+
+/// @brief 描画時の不正な寸法、プール上限超過、空の二重描画を検出
+int check_draw(const Course &a_course, const Game &a_game)
+{
+    constexpr Pool limits = course_limits();
+    Pool used{};
+    int total = 0;
+    a_course.draw(a_game,
+                  [&](Shape a_shape, Tint a_tint, V a_p, V a_size, V a_rotation)
+                  {
+                      ++total;
+                      assert(std::isfinite(a_p.x + a_p.y + a_p.s + a_size.x + a_size.y + a_size.s + a_rotation.x +
+                                           a_rotation.y + a_rotation.s));
+                      assert(a_size.x > 0 && a_size.y > 0 && a_size.s > 0);
+                      const auto i = static_cast<std::size_t>(a_shape);
+                      const auto j = static_cast<std::size_t>(a_tint);
+                      ++used[i][j];
+                      assert(used[i][j] <= limits[i][j]);
+                      if (a_shape == Shape::Ball && a_game.stage != 5)
+                      {
+                          assert(a_size.x < 1000);
+                      }
+                  });
+    assert(total > 0 && total <= 200);
+    return total;
+}
+
+/// @brief 速度別に全行程を飛び、中心線と通常カメラの空きを検査
+void check_flight(int a_stage)
+{
+    constexpr float dt = 1.f / 60;
+    int maxDraw = 0;
+    Course course;
+    for (float speed : {65.f, 100.f, 145.f})
+    {
+        course.reset();
+        Game game;
+        game.stage = a_stage;
+        game.length = av::k_length[a_stage];
+        game.speed = speed;
+        for (game.s = 0; game.s < game.length; game.s += speed * dt)
+        {
+            game.world = game.s / speed;
+            const V center = course.center(a_stage, game.s);
+            assert(std::isfinite(center.x + center.y + center.s));
+            course.constrain(game, dt);
+            assert(!game.terrainHit);
+            assert(course.camera_distance(a_stage, {0, 0, game.s}, {0, 4, game.s - 18}) >= 17.99f);
+            maxDraw = std::max(maxDraw, check_draw(course, game));
+        }
+    }
+    std::printf("stage %d: peak %d draws\n", a_stage, maxDraw);
+}
+
+/// @brief 右岸384 mを各速で3回通過し、実際の編隊位置まで出口後2秒間遮蔽がないことを確認
+void check_exit()
+{
+    Course course;
+    for (float speed : {65.f, 100.f, 145.f})
+    {
+        for (int hz : {30, 60, 120})
+        {
+            course.reset();
+            Game game;
+            game.stage = 2;
+            game.speed = speed;
+            const float dt = 1.f / hz;
+            const int approach = static_cast<int>(std::ceil(384 / (speed * dt)));
+            for (int tick = -approach; tick <= 2 * hz; ++tick)
+            {
+                game.s = 1920 + speed * tick * dt;
+                course.constrain(game, dt);
+                const V player{0, 0, game.s};
+                assert(!game.terrainHit && course.camera_distance(2, player, {0, 4, game.s - 18}) >= 17.99f);
+                if (tick >= 0)
+                {
+                    for (float x : {-12.f, 0.f, 12.f})
+                    {
+                        const V target{x, 0, game.s + (x == 0 ? 320 : 304)};
+                        assert(!course.blocked(2, player, target));
+                        assert(!course.blocked(2, {0, 4, game.s - 18}, target));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// @brief 両岸の翼端余裕2.47 m、接触中のダメージ間隔、カメラの押し戻しを検査
+void check_canyon()
+{
+    for (float side : {-1.f, 1.f})
+    {
+        Course course;
+        Game game;
+        game.stage = 2;
+        game.s = side < 0 ? 1568.f : 1760.f;
+        game.x = side * 2.46f;
+        course.constrain(game, .016f);
+        assert(!game.terrainHit);
+        game.x = side * 2.48f;
+        course.constrain(game, .016f);
+        assert(game.terrainDamage == 40 && game.terrainHit);
+        game.x = side * 3;
+        course.constrain(game, .016f);
+        assert(game.terrainDamage == 0 && game.terrainHit);
+        game.x = side * 3;
+        course.constrain(game, 1);
+        assert(game.terrainDamage == 40 && game.terrainHit);
+        assert(course.camera_distance(2, {0, 0, game.s + 8}, {side * 14, 1, game.s - 10}) < 18);
+    }
+}
+
+/// @brief 隔壁の予告開始、左右の順序、開口時刻と通過後の閉鎖を検査
+void check_gates()
+{
+    Course course;
+    Game game;
+    game.stage = 6;
+    assert(Course::gate_ahead(6, 5599) == 0);
+    assert(Course::gate_ahead(6, 5600) == -1);
+    assert(Course::gate_ahead(6, 6100) == 1);
+    assert(Course::gate_ahead(6, 6600) == -1);
+    auto blocked = [&](float a_x) { return course.blocked(6, {a_x, 0, 5990}, {a_x, 0, 6010}); };
+    game.s = 5700;
+    assert(blocked(-4));
+    course.constrain(game, .5f);
+    assert(!blocked(-4) && blocked(7));
+    game.s = 5750;
+    course.constrain(game, .5f);
+    assert(!blocked(7) && blocked(9));
+    game.s = 6000;
+    game.x = 16;
+    course.constrain(game, .016f);
+    assert(game.terrainDamage == 40 && game.terrainHit);
+    game.s = 6050;
+    course.constrain(game, .1f);
+    assert(!blocked(7));
+    game.s = 6051;
+    course.constrain(game, 1);
+    assert(blocked(-4));
+}
+
+/// @brief 傾きと速度を変えながら進み、接触後の位置と警告時間を検査
+void check_recovery(int a_stage)
+{
+    Course course;
+    Game game;
+    game.stage = a_stage;
+    game.length = av::k_length[a_stage];
+    for (int i = 0; i < 4000; ++i)
+    {
+        game.speed = 98 + 28 * std::sin(i * .05f);
+        game.x = 26 * std::sin(i * .02f);
+        game.y = 14 * std::sin(i * .051f);
+        game.roll = 340 * std::sin(i * .02f);
+        course.constrain(game, .033f);
+        const V pos{game.x, game.y, game.s};
+        assert(!course.blocked(a_stage, pos, pos));
+        assert(std::abs(game.x) <= 22 && std::abs(game.y) <= 10);
+        assert(game.terrainWarning >= 0 && game.terrainWarning <= 1.2f);
+        game.s += game.speed * .033f;
+    }
+}
+} // namespace
+
+int main()
+{
+    for (int stage = 1; stage <= 7; ++stage)
+    {
+        check_flight(stage);
+        check_recovery(stage);
+    }
+    check_exit();
+    check_canyon();
+    check_gates();
+    for (float entry : {3000.f, 8000.f})
+    {
+        assert(Course::visibility(4, entry - 1) == 850);
+        assert(Course::visibility(4, entry) == 180);
+        assert(Course::visibility(4, entry + 399) == 180);
+        assert(Course::visibility(4, entry + 400) == 850);
+    }
+    std::puts("Course checks passed");
+}

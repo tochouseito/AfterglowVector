@@ -1,0 +1,171 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace av
+{
+// 距離・横・高さは m、上方向は正。描画時に経路の中心線を加える
+struct V
+{
+    float x{}, y{}, s{};
+};
+struct Screen
+{
+    float x{}, y{}, depth{};
+}; // 0..1、左上原点
+enum class Kind
+{
+    Fighter,
+    Ace,
+    Bomber,
+    Drone,
+    Heli,
+    Gun,
+    Site,
+    Ship,
+    Core,
+    Vent,
+    Ally
+};
+enum class Shape
+{
+    Box,
+    Ball,
+    Floor,
+    WallA,
+    WallB,
+    Pillar,
+    Overhang,
+    Player,
+    Fighter,
+    Line,
+    PlayerB,
+    PlayerC,
+    Bomber,
+    Boss,
+    Heli,
+    Drone,
+    Ace,
+    Ship
+};
+enum class Tint
+{
+    Rock,
+    Sand,
+    Dark,
+    Sky,
+    Ice,
+    White,
+    Red,
+    Orange,
+    Cyan,
+    Gold,
+    Sea,
+    Glass,
+    Steel,
+    Green,
+    Purple
+};
+enum class Page
+{
+    Title,
+    Select,
+    Confirm,
+    Launch,
+    Fly,
+    Pause,
+    Settings,
+    Retry,
+    Quit,
+    Respawn,
+    Clear,
+    Grade,
+    Branch,
+    Transit,
+    Ending,
+    Credits,
+    Result,
+    Ranking,
+    Failed
+};
+struct Input
+{
+    float x{}, y{}, throttle{};
+    bool gun{}, missile{}, special{}, leftRoll{}, rightRoll{}, pause{}, ok{}, cancel{}, up{}, down{}, left{}, right{},
+        skip{}, pad{};
+};
+struct Enemy
+{
+    int id{};
+    Kind kind{};
+    V p{};
+    int hp{}, maxHp{};
+    float age{};
+    bool locked{}, tracking{}, warning{}, target{}, visible{true};
+    Screen screen{};
+    V previous{}, formation{};
+    float nextAttack{}, acquired{}, hidden{}, cooldown{}, firstLock{-1.0f};
+    int burst{}, order{};
+    bool escaped{}, shielded{};
+};
+struct Shot
+{
+    V p{}, prev{};
+    bool hostile{}, missile{};
+    int target{};
+    float age{};
+    V velocity{};
+    bool diverted{};
+};
+struct Flash
+{
+    V p{};
+    float age{};
+    bool kill{};
+};
+struct Score
+{
+    int points{}, craft{}, route{}, rank{};
+    std::string date{};
+    int grade{};
+};
+struct Settings
+{
+    int resolution{}, quality{1}, shake{1};
+    bool vsync{true}, invert{}, bank{true}, rumble{true};
+};
+struct Game
+{
+    Page page{Page::Title}, previous{Page::Title};
+    int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, best{};
+    int combo{}, maxCombo{}, kills{}, spawned{}, mission{}, progress{}, goal{}, successes{}, rings{}, rank{}, grade{},
+        totalGrade{};
+    // mission は 0 未発令、1 進行中、2 成功、3 失敗。rank は S=0..D=4
+    float s{}, length{12000}, speed{100}, x{}, y{}, roll{}, bank{}, fov{58}, gauge{}, invincible{}, damageTime{},
+        world{}, elapsed{}, timer{};
+    float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
+        noticeTime{};
+    bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{}, selectingRoute{};
+    bool confirming{};
+    float resume{};
+    int terrainDamage{};
+    std::string notice{}, radio{};
+    float radioTime{};
+    Settings settings{};
+    std::vector<Score> records{};
+    std::vector<Enemy> enemies{};
+    std::vector<Shot> shots{};
+    std::vector<Flash> flashes{};
+};
+inline constexpr float k_length[] = {0, 11000, 12000, 12500, 12500, 13500, 13500, 15000};
+inline constexpr const char *k_stage[] = {"",     "海上戦線",     "大渓谷",       "都市上空",
+                                          "雲海", "夜間工業地帯", "地下トンネル", "最終決戦"};
+inline constexpr const char *k_craft[] = {"ツバメ", "ミサゴ", "イヌワシ"};
+inline constexpr int k_armor[] = {100, 125, 160};
+inline constexpr float k_top[] = {145, 135, 125};
+inline constexpr const char *k_rank[] = {"S", "A", "B", "C", "D"};
+} // namespace av

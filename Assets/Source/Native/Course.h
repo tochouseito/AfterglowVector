@@ -1,0 +1,760 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+
+#include "GameTypes.h"
+
+namespace av
+{
+/// @brief 経路距離と通路断面の共有定義。隔壁・接触履歴は飛行ごとに reset する
+class Course
+{
+    struct Block
+    {
+        V pos;
+        V size;
+    };
+
+    static constexpr std::array<float, 3> k_gates{6000, 6500, 7000};
+    static constexpr float k_wall = 6.455f;
+    std::array<float, 3> m_open{};
+    float m_cooldown{};
+    V m_last{};
+    bool m_hasLast{};
+
+    /// @brief 区間の両端で微分がゼロになる補間
+    static float ease(float a_t)
+    {
+        const float t = std::clamp(a_t, 0.f, 1.f);
+        return t * t * (3.f - 2.f * t);
+    }
+
+    /// @brief 距離の小さい順に並べた節点を接続する
+    template <std::size_t N> static V route(const V (&a_knots)[N], float a_s)
+    {
+        for (std::size_t i = 1; i < N; ++i)
+        {
+            const V a = a_knots[i - 1], b = a_knots[i];
+            if (a_s <= b.s)
+            {
+                const float t = ease((a_s - a.s) / (b.s - a.s));
+                return {a.x + t * (b.x - a.x), a.y + t * (b.y - a.y), a_s};
+            }
+        }
+        return {a_knots[N - 1].x, a_knots[N - 1].y, a_s};
+    }
+
+    /// @brief フレームや描画順に依存せず配置番号から形状を再現する
+    static float variation(int a_index)
+    {
+        auto value = static_cast<std::uint32_t>(a_index) * 1664525u + 1013904223u;
+        value ^= value >> 16;
+        value *= 2246822519u;
+        return static_cast<float>((value >> 12) & 1023u) / 1023.f;
+    }
+
+    /// @brief 右岸の崖を手前で絞り、出口直後は敵の背景を開く
+    static float narrows(float a_s)
+    {
+        return ease((a_s - 1336) / 200) - ease((a_s - 1920) / 200);
+    }
+
+    /// @brief 隔壁の中心の横位置
+    static float gate_x(std::size_t a_id)
+    {
+        return a_id == 1 ? 4.f : -4.f;
+    }
+
+    /// @brief 触れられる地形の形と描画元を統一。単位は経路座標上の m
+    enum class Feature
+    {
+        Beacon,
+        Pillar,
+        Ledge,
+        Tower,
+        Stack,
+        Gate,
+        Pylon
+    };
+
+    /// @brief 調べる軌道と重なる区間だけを展開し、判定または描画に渡す
+    template <class F> void each_block(int a_stage, float a_from, float a_to, F a_take) const
+    {
+        if (a_stage == 6)
+        {
+            for (std::size_t i = 0; i < k_gates.size(); ++i)
+            {
+                const float z = k_gates[i];
+                if (z < a_from || z > a_to)
+                {
+                    continue;
+                }
+                // 引き戸を左右へ12 m移動。横24 m、高さ16 mの開口
+                const float x = gate_x(i);
+                for (float side : {-1.f, 1.f})
+                {
+                    a_take(Feature::Gate, Block{{x + side * (18.f + 12.f * m_open[i]), 0, z}, {36, 16, 4}});
+                    a_take(Feature::Gate, Block{{0, side * 13.f, z}, {60, 10, 4}});
+                }
+            }
+            return;
+        }
+        if (a_stage == 4)
+        {
+            return;
+        }
+        if (a_stage == 2)
+        {
+            // 検証区間内の左右の内縁を基準に実幅12.91 mを保つ
+            for (int i = 0; i < 6; ++i)
+            {
+                const float z = 1568.f + 64.f * i;
+                if (z < a_from || z > a_to)
+                {
+                    continue;
+                }
+                if (i < 3)
+                {
+                    a_take(Feature::Pillar, Block{{-k_wall - 5.9f, .3f, z}, {11.8f, 20.8f, 10}});
+                }
+                else
+                {
+                    a_take(Feature::Ledge, Block{{k_wall + 7, 1, z}, {14, 6.1f, 10}});
+                }
+            }
+        }
+
+        const float stride = a_stage == 3 ? 160.f : (a_stage == 2 ? 224.f : 352.f);
+        const int first = static_cast<int>(std::ceil(a_from / stride));
+        const int last = static_cast<int>(std::floor(a_to / stride));
+        for (int i = std::max(1, first); i <= last; ++i)
+        {
+            const float z = stride * i;
+            const float side = i % 2 == 0 ? 1.f : -1.f;
+            if (z > k_length[a_stage] - 1600)
+            {
+                continue;
+            }
+            switch (a_stage)
+            {
+            case 1:
+                if (z > 800)
+                {
+                    a_take(Feature::Beacon, Block{{side * 21, -8, z}, {3, 22, 3}});
+                }
+                break;
+            case 2:
+                if (z < 1336 || z > 3600)
+                {
+                    a_take(Feature::Pillar, Block{{side * (18.f + variation(i) * 6), -3, z}, {12, 26, 12}});
+                }
+                break;
+            case 3:
+                a_take(Feature::Tower, Block{{side * (24 + 5 * variation(i)), -5, z}, {20, 80, 22}});
+                break;
+            case 5:
+                if (z < 6600 || z > 8100)
+                {
+                    a_take(Feature::Stack, Block{{side * 23, -1, z}, {7, 41, 7}});
+                }
+                break;
+            case 7:
+                if (z < 9600)
+                {
+                    a_take(Feature::Pylon, Block{{side * 24, -4, z}, {10, 64, 10}});
+                }
+                break;
+            }
+        }
+    }
+
+    /// @brief 線分と箱の共通区間の有無。頂点順と軸平行方向に依存しない
+    static bool intersects(V a_start, V a_end, Block a_block, V a_margin)
+    {
+        float enter = 0, leave = 1;
+        auto axis = [&](float a_min, float a_max, float a_center, float a_radius)
+        {
+            const float delta = a_max - a_min;
+            const float distance = a_center - a_min;
+            if (std::abs(delta) < 1e-6f)
+            {
+                return std::abs(distance) <= a_radius;
+            }
+            const float t = distance / delta, span = a_radius / std::abs(delta);
+            enter = std::max(enter, t - span);
+            leave = std::min(leave, t + span);
+            return enter <= leave;
+        };
+        return axis(a_start.s, a_end.s, a_block.pos.s, a_block.size.s * .5f + a_margin.s) &&
+               axis(a_start.x, a_end.x, a_block.pos.x, a_block.size.x * .5f + a_margin.x) &&
+               axis(a_start.y, a_end.y, a_block.pos.y, a_block.size.y * .5f + a_margin.y);
+    }
+
+    /// @brief 胴体・翼・カメラの掃引と光線で同じ障害物を調べる
+    bool swept(int a_stage, V a_from, V a_to, V a_half) const
+    {
+        if (a_stage < 1 || a_stage > 7)
+        {
+            return false;
+        }
+        bool touched = false;
+        const float width = 12 + a_half.s;
+        each_block(a_stage, std::min(a_from.s, a_to.s) - width, std::max(a_from.s, a_to.s) + width,
+                   [&](Feature, Block a_b) { touched = touched || intersects(a_from, a_to, a_b, a_half); });
+        if (a_stage == 6)
+        {
+            return touched || std::max(std::abs(a_from.x), std::abs(a_to.x)) + a_half.x >= 30 ||
+                   std::max(std::abs(a_from.y), std::abs(a_to.y)) + a_half.y >= 16;
+        }
+        if (a_stage == 1 && std::min(a_from.s, a_to.s) < 194)
+        {
+            return touched || intersects(a_from, a_to, {{0, -7.4f, 45}, {45, 2, 280}}, a_half) ||
+                   intersects(a_from, a_to, {{-18, -3, 108}, {6, 10, 13}}, a_half) ||
+                   intersects(a_from, a_to, {{-18, 2, 108}, {9, 3, 14}}, a_half);
+        }
+        if (a_stage == 2)
+        {
+            // 出口前の低い地表と側壁は64 mごとの地形断面で近似
+            const int divisions = std::clamp(static_cast<int>(std::abs(a_to.s - a_from.s) / 32.f), 1, 40);
+            for (int i = 0; i <= divisions; ++i)
+            {
+                const float t = static_cast<float>(i) / divisions;
+                const float w = narrows(a_from.s + t * (a_to.s - a_from.s));
+                const float height = a_from.y + t * (a_to.y - a_from.y);
+                const float side = a_from.x + t * (a_to.x - a_from.x);
+                if (height - a_half.y <= -14.f + 6.f * w || std::abs(side) + a_half.x >= 27.f - 14.f * w)
+                {
+                    return true;
+                }
+            }
+        }
+        return touched;
+    }
+
+    /// @brief 前後に長い胴と回転する翼を個別に判定する
+    bool plane_hit(int a_stage, V a_from, V a_to, V a_wings) const
+    {
+        return swept(a_stage, a_from, a_to, {1.1f, 1.1f, 6.f}) || swept(a_stage, a_from, a_to, a_wings);
+    }
+
+  public:
+    /// @brief 新規飛行に前ステージの接触・扉の状態を残さない
+    void reset()
+    {
+        *this = Course{};
+    }
+
+    /// @brief 経路断面の原点。s は面ごとの絶対距離で、右岸の出口から1.6 kmは直線
+    static V center(int a_stage, float a_s)
+    {
+        switch (a_stage)
+        {
+        case 1:
+            return route({{0, 19, 0}, {0, 27, 800}, {-70, 34, 3900}, {76, 21, 7900}, {0, 56, 11000}}, a_s);
+        case 2:
+            return route({{0, 18, 0},
+                          {-28, 13, 690},
+                          {20.91f, 9, 1536},
+                          {20.91f, 9, 1920},
+                          {20.91f, 15, 2120},
+                          {20.91f, 15, 3520},
+                          {-45, 22, 4800},
+                          {22, 16, 5900},
+                          {-32, 32, 7300},
+                          {88, 18, 8850},
+                          {-20, 18, 10400},
+                          {0, 56, 12000}},
+                         a_s);
+        case 3:
+            return route(
+                {{0, 31, 0}, {148, 55, 2400}, {-103, 36, 4900}, {125, 49, 7800}, {-82, 25, 10200}, {0, 65, 12500}},
+                a_s);
+        case 4:
+            return route({{0, 50, 0}, {-180, 5, 3200}, {180, 114, 5600}, {30, 0, 8200}, {0, 155, 12500}}, a_s);
+        case 5:
+            return route(
+                {{0, 24, 0}, {105, 43, 3300}, {-38, 24, 6400}, {-38, 24, 8150}, {140, 36, 10800}, {0, 80, 13500}}, a_s);
+        case 6:
+            return route({{0, 12, 0},
+                          {-36, 0, 1800},
+                          {80, -14, 4100},
+                          {0, -30, 5600},
+                          {0, -30, 7300},
+                          {64, -15, 9600},
+                          {-52, 8, 11100},
+                          {0, 32, 13500}},
+                         a_s);
+        case 7:
+            return route({{0, 38, 0}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}}, a_s);
+        default:
+            return {0, 0, a_s};
+        }
+    }
+
+    /// @brief 雲海内部で前方の視認可能距離を制限する
+    static float visibility(int a_stage, float a_s)
+    {
+        return a_stage == 4 && ((a_s >= 3000 && a_s < 3400) || (a_s >= 8000 && a_s < 8400)) ? 180.f : 850.f;
+    }
+
+    /// @brief 接近中の隔壁開口方向。左は-1、右は1、隔壁なしは0
+    static int gate_ahead(int a_stage, float a_s)
+    {
+        if (a_stage == 6)
+        {
+            for (std::size_t i = 0; i < k_gates.size(); ++i)
+            {
+                if (a_s < k_gates[i] && k_gates[i] - a_s <= 400)
+                {
+                    return gate_x(i) < 0 ? -1 : 1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /// @brief 経路座標での弾・照準の遮蔽判定
+    bool blocked(int a_stage, V a_from, V a_to) const
+    {
+        return swept(a_stage, a_from, a_to, {});
+    }
+
+    /// @brief 背後へ引ける安全距離を s 軸上の正値で返す
+    float camera_distance(int a_stage, V a_player, V a_camera) const
+    {
+        const V radius{.35f, .35f, .35f};
+        const float length = std::abs(a_player.s - a_camera.s);
+        if (!swept(a_stage, a_player, a_camera, radius))
+        {
+            return length;
+        }
+        float lo = 0, hi = 1;
+        for (int i = 0; i < 9; ++i)
+        {
+            const float t = .5f * (lo + hi);
+            const V p{a_player.x + (a_camera.x - a_player.x) * t, a_player.y + (a_camera.y - a_player.y) * t,
+                      a_player.s + (a_camera.s - a_player.s) * t};
+            if (swept(a_stage, a_player, p, radius))
+            {
+                hi = t;
+            }
+            else
+            {
+                lo = t;
+            }
+        }
+        return lo * length;
+    }
+
+    /// @brief 移動後に1回呼び、進行を止めずに安全な断面内へ復帰させる
+    void constrain(Game &a_g, float a_dt)
+    {
+        a_g.terrainDamage = 0;
+        a_g.terrainWarning = 0;
+        a_g.terrainHit = false;
+        m_cooldown = std::max(0.f, m_cooldown - a_dt);
+        for (std::size_t i = 0; i < k_gates.size(); ++i)
+        {
+            const float lead = k_gates[i] - a_g.s;
+            if (lead <= 300 && lead >= -50)
+            {
+                m_open[i] = std::min(1.f, m_open[i] + a_dt);
+                if (lead <= 150)
+                {
+                    m_open[i] = 1;
+                }
+            }
+            else
+            {
+                m_open[i] = std::max(0.f, m_open[i] - a_dt);
+            }
+        }
+
+        const float width = a_g.stage == 2 ? narrows(a_g.s) : 0;
+        const float xLimit = 22 - 17 * width, yLimit = 10 - 7 * width;
+        a_g.x = std::clamp(a_g.x, -xLimit, xLimit);
+        a_g.y = std::clamp(a_g.y, -yLimit, yLimit);
+        const float radians = (a_g.roll + a_g.bank) * .01745329252f;
+        const V wings{3.985f * std::abs(std::cos(radians)) + .13f * std::abs(std::sin(radians)),
+                      3.985f * std::abs(std::sin(radians)) + .13f * std::abs(std::cos(radians)), 1.4f};
+        const V pos{a_g.x, a_g.y, a_g.s};
+        const V prev = m_hasLast && a_g.s >= m_last.s && a_g.s - m_last.s < 32.f ? m_last : pos;
+        if (plane_hit(a_g.stage, prev, pos, wings))
+        {
+            a_g.terrainHit = true;
+            if (m_cooldown <= 0)
+            {
+                a_g.terrainDamage = 40;
+                m_cooldown = 1;
+            }
+            // x,y のみ内側へ逃がし、同一フレームで進路イベントを再発火させない
+            const float length = std::max(std::abs(a_g.x), std::abs(a_g.y));
+            for (float back = .5f; back < length + .6f; back += .5f)
+            {
+                const float scale = length > .001f ? std::max(0.f, 1.f - back / length) : 0;
+                const V escape{pos.x * scale, pos.y * scale, pos.s};
+                a_g.x = escape.x;
+                a_g.y = escape.y;
+                if (!plane_hit(a_g.stage, escape, escape, wings))
+                {
+                    break;
+                }
+            }
+        }
+        m_last = {a_g.x, a_g.y, a_g.s};
+        m_hasLast = true;
+        const V future{a_g.x, a_g.y, a_g.s + a_g.speed * 1.2f};
+        if (plane_hit(a_g.stage, m_last, future, wings))
+        {
+            float lo = 0, hi = 1.2f;
+            for (int i = 0; i < 7; ++i)
+            {
+                const float t = .5f * (lo + hi);
+                if (plane_hit(a_g.stage, m_last, {a_g.x, a_g.y, a_g.s + a_g.speed * t}, wings))
+                {
+                    hi = t;
+                }
+                else
+                {
+                    lo = t;
+                }
+            }
+            a_g.terrainWarning = hi;
+        }
+    }
+
+  private:
+    /// @brief 進行方向に固定した太陽・遠景と、速度差を伝える手前の雲列
+    template <class Draw> static void draw_sky(const Game &a_g, Draw &a_draw)
+    {
+        const bool night = a_g.stage == 5;
+        const bool dawn = a_g.stage == 7;
+        const bool high = a_g.stage == 4;
+        const float sunX = a_g.stage == 2 || dawn ? 320.f : -315.f;
+        const float sunY = dawn ? 135.f : 190.f;
+        const float diameter = dawn ? 146.f : 77.f;
+        a_draw(Shape::Ball, night ? Tint::Cyan : Tint::Gold, {sunX, sunY, a_g.s + 710}, {diameter, diameter, diameter},
+               {});
+        // 夕景はシーン共通の Afterglow.dds に任せ、工業地帯だけは月を残して夜空に切り替える
+        if (night)
+        {
+            a_draw(Shape::Box, Tint::Dark, {0, 0, a_g.s + 950}, {6200, 3600, 8}, {});
+            for (int i = 0; i < 12; ++i)
+            {
+                const float x = (variation(i + 31) - .5f) * 1450;
+                const float y = 90 + 340 * variation(i + 71);
+                const float size = 2 + 2 * variation(i);
+                a_draw(Shape::Ball, Tint::White, {x, y, a_g.s + 830}, {size, size, size}, {});
+            }
+            return;
+        }
+
+        const int first = static_cast<int>(a_g.s / 96);
+        for (int j = 0; j < (high ? 7 : 8); ++j)
+        {
+            const int i = first + j;
+            const float s = 96.f * i;
+            const float side = i % 2 ? -1.f : 1.f;
+            const float x = side * (120 + 94 * variation(i));
+            const float y = high ? -53.f : 94 + 90 * variation(i + 57);
+            a_draw(Shape::Ball, Tint::White, {x, y, s}, {200, 32, 91}, {});
+            a_draw(Shape::Ball, Tint::Ice, {x + side * 35, y - 13, s + 28}, {290, 42, 100}, {});
+        }
+    }
+
+    /// @brief 海面、反射の筋、離陸直下の飛行甲板
+    template <class Draw> static void draw_sea(const Game &a_g, Draw &a_draw)
+    {
+        const int stage = a_g.stage;
+        a_draw(Shape::Box, Tint::Glass, {0, -center(stage, a_g.s + 840).y - 5, a_g.s + 840}, {3300, 6, 1120}, {});
+        const int first = static_cast<int>(a_g.s / 320) - 1;
+        for (int i = first; i < first + 3; ++i)
+        {
+            const float z = 320.f * i + 160;
+            const float height = center(stage, z).y;
+            a_draw(Shape::Box, Tint::Sea, {0, -height - 2, z}, {2000, 4, 360}, {});
+        }
+        for (int i = static_cast<int>(a_g.s / 48); i < static_cast<int>(a_g.s / 48) + 10; ++i)
+        {
+            const float z = 48.f * i;
+            const float x = (stage == 1 ? -1.f : 1.f) * (32 + variation(i) * 84);
+            const float y = -center(stage, z).y;
+            a_draw(Shape::Box, Tint::Glass, {x, y + .24f, z}, {33 + variation(i + 7) * 66, .35f, 2}, {});
+            a_draw(Shape::Box, Tint::White, {-x, y + .3f, z + 15}, {7 + variation(i + 12) * 12, .15f, 1}, {});
+        }
+        if (stage == 1 && a_g.s < 230)
+        {
+            a_draw(Shape::Box, Tint::Dark, {0, -14, 45}, {42, 12, 275}, {});
+            a_draw(Shape::Box, Tint::Steel, {0, -7.4f, 45}, {45, 2, 280}, {});
+            a_draw(Shape::Box, Tint::Glass, {-18, -3, 108}, {6, 10, 13}, {});
+            a_draw(Shape::Box, Tint::Dark, {-18, 2, 108}, {9, 3, 14}, {});
+            for (float side : {-1.f, 1.f})
+            {
+                a_draw(Shape::Box, Tint::White, {10 * side, -6.35f, 45}, {.3f, .1f, 279}, {});
+            }
+            for (int i = 0; i < 8; ++i)
+            {
+                a_draw(Shape::Box, Tint::Gold, {0, -6.3f, i * 22.f}, {.5f, .1f, 9}, {});
+            }
+        }
+        for (int i = 0; i < 7; ++i)
+        {
+            const int index = static_cast<int>(a_g.s / 128) + i;
+            const float z = 128.f * index;
+            const float x = (index % 2 ? -1.f : 1.f) * (170 + 160 * variation(index));
+            const float y = -center(stage, z).y;
+            a_draw(Shape::Box, Tint::Dark, {x, y, z}, {94, 14, 45}, {0, 27, 0});
+            a_draw(Shape::Box, Tint::Steel, {x - 9, y + 13, z}, {28, 16, 16}, {0, 27, 0});
+            a_draw(Shape::Box, Tint::Cyan, {x - 9, y + 22, z}, {21, 2, 12}, {0, 27, 0});
+        }
+    }
+
+    /// @brief 幅と高さを変えた砂岩モジュール。対岸はローカルY軸で反転
+    template <class Draw> static void draw_canyon(const Game &a_g, Draw &a_draw)
+    {
+        const int first = static_cast<int>(std::floor(a_g.s / 64)) - 1;
+        for (int i = first; i < first + 10; ++i)
+        {
+            const float z = i * 64.f + 32;
+            const float w = narrows(z);
+            const float base = -15 + 6 * w;
+            const float edge = 27 - 14 * w;
+            a_draw(Shape::Floor, Tint::Sand, {0, base + .14f, z}, {77, 3.50f, 67}, {});
+            for (float side : {-1.f, 1.f})
+            {
+                const bool useA = (i % 2 == 0) == (side < 0);
+                const float height = 39 + 21 * variation(i + (side > 0 ? 57 : 0));
+                a_draw(useA ? Shape::WallA : Shape::WallB, Tint::Sand, {side * (edge + 16), base + .45f * height, z},
+                       {32, height, 67}, {0, side > 0 ? 180.f : 0.f, 0});
+                a_draw(Shape::Box, useA ? Tint::Cyan : Tint::White, {side * (edge - .8f), base + 1.9f, z}, {1, .5f, 3},
+                       {});
+            }
+        }
+
+        // 奥のメサは峡谷のシルエットからはみ出すように置く
+        for (int i = 0; i < 7; ++i)
+        {
+            const int n = static_cast<int>(a_g.s / 112) + i;
+            const float s = n * 112.f;
+            const float x = (n % 2 ? -1.f : 1.f) * (90 + 110 * variation(n));
+            const float h = 80 + 108 * variation(71 + n);
+            a_draw(Shape::Pillar, Tint::Sand, {x, .36f * h, s}, {42, h, 42}, {0, n % 7 * 49.f, 0});
+        }
+        for (float side : {-1.f, 1.f})
+        {
+            for (int i = 0; i < 3; ++i)
+            {
+                const float z = 1460 + 212.f * i;
+                if (z >= a_g.s - 35 && z < a_g.s + 575)
+                {
+                    a_draw(Shape::Box, Tint::Gold, {side * 9, 0, z}, {.38f, 4, .45f}, {0, 0, 27 * side});
+                    a_draw(Shape::Box, Tint::Gold, {side * 9, 3.55f, z}, {.38f, 4, .45f}, {0, 0, -27 * side});
+                }
+            }
+        }
+    }
+
+    /// @brief 高層街の二重の街並みと工業地帯の鋼製配管
+    template <class Draw> static void draw_city(const Game &a_g, Draw &a_draw)
+    {
+        const bool plant = a_g.stage == 5;
+        const int first = static_cast<int>(a_g.s / 60) - 1;
+        for (int i = first; i < first + 10; ++i)
+        {
+            const float s = i * 60.f;
+            const float h = plant ? 18.f : 50.f;
+            a_draw(Shape::Box, Tint::Dark, {0, -h, s}, {280, 6, 68}, {});
+            for (float sign : {-1.f, 1.f})
+            {
+                const float x = sign * (56 + 16 * variation(i + 53));
+                const float size = plant ? 14.f : 93.f;
+                const float roof = variation(i + (sign < 0 ? 7 : 37)) * size;
+                const bool front = sign == (i % 2 ? 1.f : -1.f);
+                const Tint tint = front ? Tint::Glass : Tint::Steel;
+                a_draw(Shape::Box, tint, {x, .5f * (roof - h), s}, {44, roof + h, 47}, {});
+                if (front)
+                {
+                    a_draw(Shape::Box, plant ? Tint::White : Tint::Cyan, {x - 22 * sign, roof - 4, s}, {1.2f, 1.3f, 45},
+                           {});
+                    a_draw(Shape::Box, Tint::Dark, {x + sign * 44, .25f * roof, s + 18}, {36, roof + 102, 39}, {});
+                }
+                else
+                {
+                    a_draw(Shape::Box, Tint::Gold, {x - 22 * sign, 0, s - 18}, {1, .80f * (roof + h), 1}, {});
+                    a_draw(Shape::Box, Tint::Steel, {x + 5 * sign, roof + 3, s}, {12, 6, 20}, {});
+                }
+            }
+
+            if (plant)
+            {
+                a_draw(Shape::Box, Tint::Cyan, {i % 2 ? -26.f : 26.f, -13, s}, {.7f, .7f, 64}, {});
+                a_draw(Shape::Ball, Tint::Ice, {i % 2 ? 39.f : -39.f, 9, s}, {22, 21, 22}, {});
+                const float rise = std::fmod(a_g.world * 5.f + 7 * i + 100, 44.f);
+                if (i % 3 == 0)
+                {
+                    a_draw(Shape::Ball, Tint::Steel, {i % 2 ? 48.f : -48.f, 25 + rise, s}, {16 + rise, 19, 17}, {});
+                }
+            }
+            else
+            {
+                a_draw(Shape::Box, Tint::White, {0, -46.75f, s}, {1, .15f, 35}, {});
+            }
+        }
+    }
+
+    /// @brief 2か所の雲中通過。手前の雲は上下に分けて操縦視界を残す
+    template <class Draw> static void draw_clouds(const Game &a_g, Draw &a_draw)
+    {
+        const int first = static_cast<int>(a_g.s / 128);
+        for (int i = first; i < first + 4; ++i)
+        {
+            const float z = 128.f * i + 30;
+            const bool cloud = visibility(4, z) < 200;
+            const float x = i % 2 ? -1.f : 1.f;
+            a_draw(Shape::Ball, Tint::White, {x * (cloud ? 82 : 130), cloud ? 15.f : -40.f, z}, {100, 94, 125}, {});
+            a_draw(Shape::Ball, Tint::Ice, {-x * (cloud ? 82 : 102), cloud ? 5.f : -50.f, z}, {100, 80, 146}, {});
+        }
+        for (int i = first; i < first + 6; ++i)
+        {
+            const float z = 128.f * i;
+            for (float side : {-1.f, 1.f})
+            {
+                a_draw(Shape::Box, Tint::Gold, {side * 34, -10, z}, {.7f, 5, .7f}, {0, 0, side * 20});
+                a_draw(Shape::Box, Tint::White, {side * 34, -14, z}, {.18f, 6, .18f}, {});
+                a_draw(Shape::Box, Tint::Cyan, {side * 34, -7, z}, {3, .5f, 3}, {});
+            }
+        }
+    }
+
+    /// @brief 地下導水路のライナー、誘導灯、隔壁の案内表示
+    template <class Draw> void draw_tunnel(const Game &a_g, Draw &a_draw) const
+    {
+        const int first = static_cast<int>(a_g.s / 112) - 1;
+        for (int i = first; i < first + 6; ++i)
+        {
+            const float z = i * 112.f + 56;
+            for (float sign : {-1.f, 1.f})
+            {
+                a_draw(Shape::Box, Tint::Dark, {0, sign * 17, z}, {64, 2, 122}, {});
+                a_draw(Shape::Box, Tint::Dark, {sign * 31, 0, z}, {2, 32, 122}, {});
+                a_draw(Shape::Box, Tint::Steel, {sign * 30, 0, z}, {2, 32, 4}, {});
+                a_draw(Shape::Box, Tint::Glass, {sign * 22, -15.6f, z}, {.5f, .35f, 113}, {});
+                a_draw(Shape::Box, Tint::Cyan, {sign * 29, 6, z}, {1, .4f, 84}, {});
+                a_draw(Shape::Box, Tint::White, {sign * 15, 15.6f, z}, {2, .4f, 34}, {});
+                a_draw(Shape::Box, Tint::Gold, {sign * 29, -6, z - 7}, {1, .5f, 16}, {});
+            }
+        }
+        for (std::size_t i = 0; i < k_gates.size(); ++i)
+        {
+            const float s = k_gates[i];
+            if (s >= a_g.s && s <= a_g.s + 400)
+            {
+                for (float side : {-1.f, 1.f})
+                {
+                    const float limit = gate_x(i) + side * 12 * m_open[i];
+                    a_draw(Shape::Box, Tint::Orange, {limit + side * .4f, 0, s - 2.2f}, {.8f, 16, .5f}, {});
+                    a_draw(Shape::Box, Tint::Red, {0, side * 8.6f, s - 2.2f}, {60, 1.2f, .5f}, {});
+                }
+            }
+        }
+    }
+
+    /// @brief 破損した防衛環の向こうから大型兵器が現れる
+    template <class Draw> static void draw_crown(const Game &a_g, Draw &a_draw)
+    {
+        const int first = static_cast<int>(a_g.s / 400);
+        for (int i = first; i < first + 2; ++i)
+        {
+            const float z = 400.f * i + 40;
+            for (int spoke = 0; spoke < 6; ++spoke)
+            {
+                const float angle = (spoke * 30 + 15) * .01745329252f;
+                const float x = std::cos(angle), y = std::sin(angle);
+                a_draw(Shape::Box, Tint::Steel, {x * 86, y * 86 - 21, z}, {8, 44, 14}, {0, 0, 30.f * spoke + 15});
+                a_draw(Shape::Box, Tint::Gold, {x * 81, y * 81 - 21, z - 7}, {2, 41, 3}, {0, 0, 30.f * spoke + 15});
+            }
+        }
+    }
+
+  public:
+    /// @brief 位置は経路中心との相対値、サイズは直径・全長、回転は度。描画予約はこの呼び出し内に完了する
+    template <class Draw> void draw(const Game &a_g, Draw &&a_draw) const
+    {
+        if (a_g.stage < 1 || a_g.stage > 7)
+        {
+            return;
+        }
+        if (a_g.stage != 6)
+        {
+            draw_sky(a_g, a_draw);
+        }
+        switch (a_g.stage)
+        {
+        case 1:
+            draw_sea(a_g, a_draw);
+            break;
+        case 2:
+            draw_canyon(a_g, a_draw);
+            break;
+        case 3:
+        case 5:
+            draw_city(a_g, a_draw);
+            break;
+        case 4:
+            draw_clouds(a_g, a_draw);
+            break;
+        case 6:
+            draw_tunnel(a_g, a_draw);
+            break;
+        case 7:
+            draw_sea(a_g, a_draw);
+            draw_crown(a_g, a_draw);
+            break;
+        }
+
+        each_block(a_g.stage, a_g.s - 48, a_g.s + 580,
+                   [&](Feature a_type, Block a_b)
+                   {
+                       const V p = a_b.pos;
+                       switch (a_type)
+                       {
+                       case Feature::Pillar:
+                           a_draw(Shape::Pillar, Tint::Sand, p, a_b.size, {});
+                           break;
+                       case Feature::Ledge:
+                           a_draw(Shape::Overhang, Tint::Sand, p, a_b.size, {0, 180, 0});
+                           break;
+                       case Feature::Tower:
+                           a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});
+                           a_draw(Shape::Box, Tint::Orange, {p.x, 4, p.s - 11}, {19, 1.4f, .5f}, {});
+                           a_draw(Shape::Box, Tint::Red, {p.x, 36, p.s}, {1.5f, 2, 1.5f}, {});
+                           break;
+                       case Feature::Gate:
+                           a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});
+                           break;
+                       case Feature::Beacon:
+                           a_draw(Shape::Box, Tint::Dark, p, a_b.size, {});
+                           a_draw(Shape::Box, Tint::Orange, {p.x, 3, p.s}, {3.1f, 1, 3.1f}, {});
+                           a_draw(Shape::Box, Tint::Cyan, {p.x, 1, p.s}, {3.1f, .5f, 3.1f}, {});
+                           break;
+                       case Feature::Stack:
+                           a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});
+                           a_draw(Shape::Box, Tint::Red, {p.x, 19, p.s}, {7.3f, 1, 7.3f}, {});
+                           for (int i = -1; i <= 1; ++i)
+                           {
+                               a_draw(Shape::Box, Tint::Orange, {p.x, 4.f * i, p.s - 3.6f}, {7.4f, 1.4f, .4f},
+                                      {0, 0, 22});
+                           }
+                           break;
+                       case Feature::Pylon:
+                           a_draw(Shape::Box, Tint::Dark, p, a_b.size, {});
+                           a_draw(Shape::Box, Tint::Red, {p.x, -3, p.s - 5}, {2, 45, .4f}, {});
+                           break;
+                       }
+                   });
+    }
+};
+} // namespace av
