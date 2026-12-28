@@ -1,0 +1,399 @@
+#pragma once
+#include "Combat.h"
+#include "Guidance.h"
+
+namespace av
+{
+/// @brief メニューと飛行の遷移を管理する。描画・永続化は Director が担当する
+struct Session
+{
+    Game g;
+    Course course;
+    Combat combat;
+    Flight flight;
+    Guidance guidance;
+    Settings original;
+    bool save{}, insert{}, display{}, holdFire{};
+    float hold{}, sum{};
+    int routeAtFinish{};
+
+    void page(Page a_page, int a_cursor = 0)
+    {
+        g.page = a_page;
+        g.cursor = a_cursor;
+        g.timer = hold = 0;
+        if (a_page == Page::Fly)
+            holdFire = true;
+    }
+    void stage(int a_number)
+    {
+        g.stage = a_number;
+        g.length = k_length[a_number];
+        g.s = g.x = g.y = g.roll = g.bank = g.world = 0;
+        g.hp = std::min(g.armor, g.hp + (g.armor + 3) / 4);
+        g.ammo = 12;
+        g.speed = 100;
+        g.fov = 58;
+        g.aimX = g.aimY = .5f;
+        g.hit = g.guided = g.terrainHit = false;
+        g.rings = g.terrainDamage = 0;
+        g.invincible = g.damageTime = g.terrainWarning = g.radioTime = g.noticeTime = 0;
+        flight = {};
+        guidance = {};
+        course.reset();
+        combat.reset(g);
+        flight.camera(g, course, 0);
+        page(a_number == 1 || g.practice ? Page::Launch : Page::Transit);
+    }
+    void begin()
+    {
+        g.points = g.successes = g.totalGrade = g.route = 0;
+        g.lives = 3;
+        g.gauge = g.elapsed = sum = 0;
+        g.armor = g.hp = k_armor[g.craft];
+        g.special = g.lost = false;
+        stage(g.practice ? 2 : 1);
+    }
+    static int rank(float v)
+    {
+        return v >= 90 ? 0 : v >= 75 ? 1 : v >= 60 ? 2 : v >= 40 ? 3 : 4;
+    }
+    int automatic() const
+    {
+        return g.grade >= 60 && g.mission == 2 ? 1 : 2;
+    }
+    void finish()
+    {
+        g.special = false;
+        if (g.mission != 2)
+            g.mission = 3;
+        g.enemies.clear();
+        g.shots.clear();
+        g.flashes.clear();
+        if (g.lives == 0 || (g.stage == 7 && !g.bossKilled))
+        {
+            g.lost = true;
+            page(Page::Failed);
+            return;
+        }
+        g.successes += g.mission == 2;
+        g.points += g.hit ? 2000 : 5000;
+        float grade = 60.f * g.kills / std::max(1, g.spawned) + (g.mission == 2 ? 20 : 0) + (g.hit ? 0 : 10) +
+                      std::min(10, g.maxCombo);
+        g.grade = static_cast<int>(grade);
+        g.rank = rank(grade);
+        sum += grade;
+        page(Page::Clear);
+    }
+    void fly(Input i, float real)
+    {
+        if (i.pause)
+        {
+            page(Page::Pause);
+            return;
+        }
+        if (holdFire && !i.gun)
+            holdFire = false;
+        if (holdFire)
+            i.gun = false;
+        if (i.special && (g.special || g.gauge >= 100))
+        {
+            g.special = !g.special;
+            if (g.special)
+            {
+                g.notice = "閃航";
+                g.noticeTime = .4f;
+            }
+        }
+        float dt = real * (g.special ? .3f : 1.f);
+        g.invincible = std::max(0.f, g.invincible - dt);
+        g.damageTime = std::max(0.f, g.damageTime - dt);
+        g.radioTime = std::max(0.f, g.radioTime - real);
+        g.world += dt;
+        g.elapsed += real;
+        V before{g.x, g.y, g.s};
+        flight.move(g, i, course, dt, real);
+        combat.update(
+            g, i, dt, real, [&](V p) { return flight.view.project(absolute(g.stage, p)); },
+            [&](V from, V to) { return course.blocked(g.stage, from, to); });
+        guidance.update(g, before, dt);
+        if (g.special)
+        {
+            g.gauge = std::max(0.f, g.gauge - 20 * real);
+            if (g.gauge < .001f)
+            {
+                g.special = false;
+                g.gauge = 0;
+            }
+        }
+        else if (g.speed >= 120)
+            g.gauge = std::min(100.f, g.gauge + 2 * dt);
+        if (g.hp <= 0)
+        {
+            --g.lives;
+            g.gauge = 0;
+            g.special = false;
+            g.hit = true;
+            if (g.lives > 0 && g.s < g.length)
+            {
+                page(Page::Respawn);
+                return;
+            }
+        }
+        if (g.lives <= 0 || g.s >= g.length)
+            finish();
+    }
+    void settings(Input i, int horizontal, int vertical)
+    {
+        if (g.confirming)
+        {
+            if (i.cancel || g.timer >= 15)
+            {
+                g.settings = original;
+                display = true;
+            }
+            else if (i.ok)
+                save = true;
+            else
+                return;
+            g.confirming = false;
+            page(g.previous, g.previous == Page::Title ? 2 : 1);
+            return;
+        }
+        g.cursor = (8 + g.cursor + vertical) % 8;
+        if (i.cancel || (g.cursor == 7 && i.ok))
+        {
+            g.settings = original;
+            page(g.previous, g.previous == Page::Title ? 2 : 1);
+            return;
+        }
+        if (g.cursor == 6 && i.ok)
+        {
+            if (g.settings.resolution != original.resolution || g.settings.vsync != original.vsync)
+            {
+                g.timer = 0;
+                g.confirming = display = true;
+            }
+            else
+            {
+                save = true;
+                page(g.previous, g.previous == Page::Title ? 2 : 1);
+            }
+            return;
+        }
+        if (horizontal == 0)
+            return;
+        auto &s = g.settings;
+        auto cycle = [&](int &v) { v = (v + horizontal + 3) % 3; };
+        switch (g.cursor)
+        {
+        case 0:
+            cycle(s.resolution);
+            break;
+        case 1:
+            cycle(s.quality);
+            break;
+        case 2:
+            s.vsync = !s.vsync;
+            break;
+        case 3:
+            s.invert = !s.invert;
+            break;
+        case 4:
+            cycle(s.shake);
+            break;
+        case 5:
+            s.bank = !s.bank;
+            break;
+        }
+    }
+    void update(Input i, float dt)
+    {
+        save = insert = display = false;
+        g.pad = i.pad;
+        g.timer += dt;
+        if (g.page != Page::Pause)
+            g.noticeTime = std::max(0.f, g.noticeTime - dt);
+        hold = i.skip ? hold + dt : 0;
+        const int h = int(i.right) - int(i.left), v = int(i.down) - int(i.up);
+        auto select = [&](int n, int d) { g.cursor = (g.cursor + n + d) % n; };
+        switch (g.page)
+        {
+        case Page::Title:
+            select(5, v);
+            g.previous = Page::Title;
+            if (i.cancel)
+                page(Page::Quit);
+            else if (i.ok)
+            {
+                if (g.cursor < 2)
+                {
+                    g.practice = g.cursor == 1;
+                    g.craft = 0;
+                    page(Page::Select);
+                }
+                else if (g.cursor == 2)
+                {
+                    original = g.settings;
+                    page(Page::Settings);
+                }
+                else if (g.cursor == 3)
+                {
+                    g.route = 1;
+                    page(Page::Ranking);
+                }
+                else
+                    page(Page::Quit);
+            }
+            break;
+        case Page::Select:
+            select(3, h);
+            g.craft = g.cursor;
+            if (i.cancel)
+                page(Page::Title, g.practice ? 1 : 0);
+            else if (i.ok)
+                page(Page::Confirm);
+            break;
+        case Page::Confirm:
+            if (i.cancel)
+                page(Page::Select, g.craft);
+            else if (i.ok)
+                begin();
+            break;
+        case Page::Launch:
+        case Page::Transit:
+            if (g.timer >= (g.page == Page::Launch ? 4.f : 2.f) || (hold >= .5f && g.page == Page::Launch))
+                page(Page::Fly);
+            break;
+        case Page::Fly:
+            fly(i, dt);
+            break;
+        case Page::Pause:
+            if (g.resume > 0)
+            {
+                g.resume = std::max(0.f, g.resume - dt);
+                if (g.resume == 0)
+                    page(Page::Fly);
+                break;
+            }
+            select(g.practice ? 4 : 3, v);
+            g.previous = Page::Pause;
+            if (i.cancel || i.pause || (i.ok && g.cursor == 0))
+                g.resume = 1;
+            else if (i.ok)
+            {
+                original = g.settings;
+                page(g.cursor == 1 ? Page::Settings : g.cursor == 2 ? Page::Quit : Page::Retry);
+            }
+            break;
+        case Page::Settings:
+            settings(i, h, v);
+            break;
+        case Page::Retry:
+        case Page::Quit:
+            select(2, h ? h : v);
+            if (g.previous == Page::Title)
+            {
+                if (i.ok || i.cancel)
+                {
+                    page(Page::Title, 4);
+                }
+            }
+            else if (i.cancel || (i.ok && !g.cursor))
+                page(Page::Pause);
+            else if (i.ok)
+            {
+                if (g.page == Page::Retry)
+                    begin();
+                else
+                    page(Page::Title);
+            }
+            break;
+        case Page::Respawn:
+            if (g.timer >= 1.5f)
+            {
+                g.x = g.y = g.bank = g.roll = 0;
+                g.speed = 100;
+                g.fov = 58;
+                g.hp = g.armor;
+                g.invincible = 3;
+                course.reset();
+                flight = {};
+                flight.camera(g, course, 0);
+                combat.respawn(g);
+                page(Page::Fly);
+            }
+            break;
+        case Page::Clear:
+            if (g.timer >= 2 || hold >= .5f)
+                page(Page::Grade);
+            break;
+        case Page::Grade:
+            if (g.timer >= 4 || i.ok)
+            {
+                if (g.practice)
+                    page(Page::Result);
+                else if (g.stage == 2)
+                    page(Page::Branch, automatic() - 1);
+                else if (g.stage == 7)
+                {
+                    g.totalGrade = int(sum / 5);
+                    g.rank = rank(sum / 5);
+                    insert = save = true;
+                    page(Page::Ending);
+                }
+                else
+                    stage(g.stage == 1 ? 2 : g.stage <= 4 ? g.stage + 2 : 7);
+            }
+            break;
+        case Page::Branch:
+            select(2, h);
+            if (i.ok || g.timer >= 4)
+            {
+                g.route = i.ok ? g.cursor + 1 : automatic();
+                stage(g.route + 2);
+            }
+            break;
+        case Page::Ending:
+            if (g.timer >= 8 || hold >= .5f)
+                page(Page::Credits);
+            break;
+        case Page::Credits:
+            if (g.timer >= 6 || hold >= .5f)
+            {
+                routeAtFinish = g.route;
+                g.previous = Page::Result;
+                page(Page::Ranking);
+            }
+            break;
+        case Page::Ranking:
+            if (h)
+                g.route = 3 - g.route;
+            if (i.cancel || i.ok)
+            {
+                if (g.previous == Page::Result)
+                {
+                    g.route = routeAtFinish;
+                    page(Page::Result);
+                }
+                else
+                    page(Page::Title, 3);
+            }
+            break;
+        case Page::Failed:
+        case Page::Result:
+            select(2, h ? h : v);
+            if (i.cancel || (i.ok && g.cursor))
+                page(Page::Title);
+            else if (i.ok)
+            {
+                if (g.practice)
+                    begin();
+                else
+                    page(Page::Select, g.craft);
+            }
+            break;
+        }
+    }
+};
+} // namespace av

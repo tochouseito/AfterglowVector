@@ -1,0 +1,393 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+
+#include "../Assets/Source/Native/Session.h"
+
+namespace
+{
+using av::Input;
+using av::Page;
+
+/// @brief 実際の更新経路を1/60秒刻みで駆動。ゲーム状態への直接代入や保存は行わない
+struct Pilot
+{
+    av::Session session;
+    const av::Game &g = session.g;
+    static constexpr float k_frame = 1.0f / 60;
+    int frames = 0;
+    int lastRoll = -300;
+    bool registration = false;
+    float previousX = 0;
+
+    /// @brief 入力を1枚渡し、フレームが進んでも守るべき条件を検査する
+    void step(Input a_input = {})
+    {
+        ++frames;
+        previousX = g.x;
+        session.update(a_input, k_frame);
+        registration |= session.insert;
+        assert(g.hp >= 0 && g.hp <= g.armor && g.lives >= 0 && g.lives <= 3);
+        assert(g.ammo >= 0 && g.ammo <= 12 && g.gauge >= 0 && g.gauge <= 100);
+        assert(g.stage >= 1 && g.stage <= 7 && g.kills <= g.spawned);
+        assert(std::isfinite(g.x) && std::isfinite(g.y) && std::isfinite(g.s));
+    }
+
+    /// @brief 押下イベントの後に解放を1フレーム送る
+    void press(bool Input::*a_button)
+    {
+        Input in{};
+        in.*a_button = true;
+        step(in);
+        step();
+    }
+
+    /// @brief 画面遷移が止まったときにテストを終了できるよう上限を設ける
+    void await_page(Page a_page, int a_frames)
+    {
+        while (a_frames-- > 0 && g.page != a_page)
+            step();
+        if (g.page != a_page)
+            std::printf("expected page=%d, actual=%d stage=%d s=%.2f lives=%d mission=%d\n", int(a_page), int(g.page),
+                        g.stage, g.s, g.lives, g.mission);
+        assert(g.page == a_page);
+    }
+
+    /// @brief タイトル・機体選択・出撃確認を経て発艦する
+    void start(int a_craft, bool a_practice = false)
+    {
+        assert(g.page == Page::Title);
+        if (a_practice)
+            press(&Input::down);
+        press(&Input::ok);
+        assert(g.page == Page::Select);
+        for (int i = 0; i < a_craft; ++i)
+            press(&Input::right);
+        press(&Input::ok);
+        assert(g.page == Page::Confirm);
+        press(&Input::ok);
+        assert(g.page == Page::Launch);
+        const int begin = frames;
+        await_page(Page::Fly, 245);
+        assert(frames - begin >= 237);
+        fresh(a_craft, a_practice);
+    }
+
+    /// @brief 面内の残弾・得点・撃破履歴が初期化されたか確認する
+    void fresh(int a_craft, bool a_practice) const
+    {
+        assert(g.craft == a_craft && g.practice == a_practice);
+        assert(g.stage == (a_practice ? 2 : 1) && g.route == 0 && g.points == 0);
+        assert(g.armor == av::k_armor[a_craft] && g.hp == g.armor && g.lives == 3);
+        assert(g.gauge == 0 && g.ammo == 12 && g.speed == 100 && g.mission == 0);
+        assert(g.spawned == 0 && g.combo == 0 && g.shots.empty() && g.enemies.empty());
+        assert(g.rings == 0 && !g.guided && !g.hit);
+    }
+
+    /// @brief ミサイルが近づいたら中央寄りへ回避。味方の光環の間は横位置を調整する
+    void fly(bool a_fire = true, bool a_guide = true)
+    {
+        Input in{};
+        in.gun = a_fire && g.s > 0 && g.invincible < 2.99f;
+        in.missile = a_fire && (frames % 24 == 0);
+        const float remaining = g.length - g.s;
+        const bool rings = a_guide && g.mission == 2 && g.stage >= 2 && g.stage <= 6 && remaining <= 1500;
+        const float target = rings ? (remaining > 1200 ? -4.f : (remaining > 800 ? 4.f : 0.f)) : 0.f;
+        const float correction = target - g.x - (g.x - previousX) * 5.f;
+        if (std::abs(correction) > 0.2f)
+            in.x = std::clamp(correction / 5.f, -1.f, 1.f);
+        if (!rings && frames - lastRoll > 86 && !g.special)
+        {
+            for (const auto &shot : g.shots)
+            {
+                if (shot.hostile && shot.missile && shot.p.s > g.s && shot.p.s - g.s <= (g.speed + 220) * 0.29f)
+                {
+                    in.leftRoll = g.x > 0;
+                    in.rightRoll = !in.leftRoll;
+                    lastRoll = frames;
+                    break;
+                }
+            }
+        }
+        step(in);
+    }
+
+    /// @brief プレイ入力だけで終端に到達し、敵弾や得点の持ち越しを検査する
+    void clear(bool a_skipMission, bool a_skipBoss)
+    {
+        const int stage = g.stage;
+        const int points = g.points;
+        const int begin = frames;
+        const bool guide = !a_skipMission && stage >= 2 && stage <= 6;
+        const int startSuccesses = g.successes;
+        while (g.page == Page::Fly || g.page == Page::Respawn)
+        {
+            assert(frames - begin < 60 * 260);
+            if (g.page == Page::Respawn)
+                step();
+            else
+            {
+                const bool window = stage == 2 ? g.s > 1650 && g.s < 2900 : g.s > 3700 && g.s < 5200;
+                const bool skip = (a_skipMission && window) || (a_skipBoss && g.s > 9700);
+                fly(!skip);
+            }
+        }
+        std::printf("craft=%d stage=%d route=%d mission=%d score=%d hp=%d life=%d ring=%d kills=%d/%d page=%d\n",
+                    g.craft, g.stage, g.route, g.mission, g.points, g.hp, g.lives, g.rings, g.kills, g.spawned,
+                    int(g.page));
+        assert(g.stage == stage && g.s >= g.length - .01f);
+        assert(g.shots.empty() && g.enemies.empty());
+        assert(g.mission == (a_skipMission ? 3 : 2));
+        assert(g.guided == guide && (!guide || g.rings == 3));
+        if (a_skipBoss)
+        {
+            assert(g.page == Page::Failed && !g.bossKilled && g.lives > 0);
+            assert(!registration && g.records.empty());
+            return;
+        }
+        assert(g.page == Page::Clear && g.points >= points + 2000);
+        const int done = g.points;
+        await_page(Page::Grade, 125);
+        assert(g.points == done && g.grade >= 0 && g.grade <= 100);
+        if (!g.practice)
+            assert(g.successes == startSuccesses + (a_skipMission ? 0 : 1));
+    }
+};
+
+/// @brief 三機種の両経路を手動と自動の双方で走り、最終兵器の撃ち漏らしも区別する
+void campaign(int a_craft, int a_route, bool a_automatic, bool a_skipMission = false, bool a_skipBoss = false)
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.start(a_craft);
+    const std::array<int, 5> route{1, 2, a_route == 1 ? 3 : 4, a_route == 1 ? 5 : 6, 7};
+    for (int stage : route)
+    {
+        assert(g.page == Page::Fly && g.stage == stage && g.craft == a_craft);
+        assert(g.route == (stage <= 2 ? 0 : a_route));
+        assert(g.combo == 0 && g.ammo == 12 && !g.hit);
+        const bool missed = a_skipMission && (stage == 2 || (stage == 1 && !a_automatic));
+        p.clear(missed, stage == 7 && a_skipBoss);
+        if (stage == 7)
+            break;
+        const int score = g.points, lives = g.lives;
+        const int healed = std::min(g.armor, g.hp + (g.armor + 3) / 4);
+        const float gauge = g.gauge;
+        if (stage == 2)
+        {
+            p.await_page(Page::Branch, 245);
+            const int suggested = (g.rank <= 2 && g.mission == 2) ? 1 : 2;
+            assert(g.cursor == suggested - 1);
+            if (a_automatic)
+            {
+                assert(a_route == suggested);
+                const int begin = p.frames;
+                p.await_page(Page::Transit, 245);
+                assert(p.frames - begin >= 239);
+            }
+            else
+            {
+                if (a_route != suggested)
+                    p.press(a_route == 1 ? &Input::left : &Input::right);
+                p.press(&Input::ok);
+                assert(g.page == Page::Transit);
+            }
+        }
+        else
+            p.await_page(Page::Transit, 245);
+        p.await_page(Page::Fly, 125);
+        assert(g.points == score && g.lives == lives && g.hp == healed && g.gauge == gauge);
+    }
+    if (a_skipBoss)
+        return;
+    assert(g.bossKilled && g.successes == (a_skipMission ? (a_automatic ? 4 : 3) : 5));
+    p.await_page(Page::Ending, 245);
+    p.await_page(Page::Credits, 485);
+    p.await_page(Page::Ranking, 365);
+    assert(g.page == Page::Ranking && g.route == a_route);
+    p.press(&Input::right);
+    assert(g.route == 3 - a_route);
+    p.press(&Input::ok);
+    assert(g.page == Page::Result && g.route == a_route);
+    assert(p.registration && !g.lost && g.totalGrade >= 0 && g.totalGrade <= 100);
+    assert((g.successes >= 4 && g.rank <= 1) == (!a_skipMission || a_automatic));
+    p.press(&Input::right);
+    p.press(&Input::ok);
+    assert(g.page == Page::Title);
+}
+
+/// @brief 練習の任務中に中断して時計を確認し、再挑戦と単面結果を最後まで確認する
+void practice_retry()
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.start(1, true);
+    while (g.s < 1950 && p.frames < 2000)
+        p.fly();
+    assert(g.mission == 1);
+    p.press(&Input::pause);
+    assert(g.page == Page::Pause);
+    const float distance = g.s, deadline = g.deadline, world = g.world;
+    for (int i = 0; i < 180; ++i)
+        p.step();
+    assert(g.s == distance && g.deadline == deadline && g.world == world);
+    p.press(&Input::ok);
+    for (int i = 0; i < 50; ++i)
+        p.step();
+    assert(g.s == distance && g.deadline == deadline && g.world == world);
+    p.await_page(Page::Fly, 15);
+    for (int i = 0; i < 20; ++i)
+        p.fly();
+    assert(g.s > distance);
+    p.press(&Input::pause);
+    for (int i = 0; i < 3; ++i)
+        p.press(&Input::down);
+    p.press(&Input::ok);
+    assert(g.page == Page::Retry && g.cursor == 0);
+    p.press(&Input::down);
+    p.press(&Input::ok);
+    p.await_page(Page::Fly, 250);
+    p.fresh(1, true);
+    p.clear(false, false);
+    p.await_page(Page::Result, 245);
+    assert(!p.registration && g.records.empty());
+    p.press(&Input::ok);
+    p.await_page(Page::Fly, 250);
+    p.fresh(1, true);
+}
+
+/// @brief 無操作で被撃墜を繰り返し、再発火せずに残機0で登録を止める
+void game_over()
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.start(0);
+    int respawns = 0;
+    while (g.page != Page::Failed && p.frames < 60000)
+    {
+        if (g.page == Page::Respawn)
+        {
+            ++respawns;
+            const int spawned = g.spawned;
+            const float s = g.s, time = g.world, remaining = g.deadline;
+            for (int i = 0; i < 80; ++i)
+                p.step();
+            assert(g.page == Page::Respawn && g.s == s && g.world == time && g.deadline == remaining);
+            p.await_page(Page::Fly, 15);
+            assert(g.spawned == spawned && g.hp == g.armor && g.ammo == 12 && g.invincible > 2.9f);
+            assert(g.combo == 0 && g.gauge == 0 && !g.special && g.lives == 3 - respawns);
+        }
+        else
+            p.step();
+    }
+    assert(g.page == Page::Failed && g.lives == 0 && respawns == 2);
+    assert(!p.registration && g.records.empty());
+}
+
+/// @brief 画面変更の取り消し、無応答での復元、適用フラグを確認する
+void display_options()
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.press(&Input::down);
+    p.press(&Input::down);
+    p.press(&Input::ok);
+    assert(g.page == Page::Settings);
+    const int resolution = g.settings.resolution;
+    p.press(&Input::right);
+    assert(g.settings.resolution != resolution);
+    p.press(&Input::cancel);
+    assert(g.page == Page::Title && g.settings.resolution == resolution);
+    Input ok{};
+    ok.ok = true;
+    for (bool accept : {false, true})
+    {
+        p.press(&Input::ok);
+        p.press(&Input::right);
+        for (int i = 0; i < 6; ++i)
+            p.press(&Input::down);
+        p.step(ok);
+        assert(g.confirming && p.session.display && !p.session.save);
+        p.step();
+        if (accept)
+        {
+            p.step(ok);
+            assert(p.session.save && g.settings.resolution != resolution);
+        }
+        else
+        {
+            const int begin = p.frames;
+            p.await_page(Page::Title, 905);
+            assert(p.frames - begin >= 898 && p.session.display && !p.session.save);
+            assert(g.settings.resolution == resolution);
+        }
+        assert(g.page == Page::Title && !g.confirming);
+    }
+}
+
+/// @brief 発艦時の長押しと誤射防止、最高速度、閃航中の中断・復帰を調べる
+void special_and_skip()
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.press(&Input::ok);
+    p.press(&Input::ok);
+    p.press(&Input::ok);
+    assert(g.page == Page::Launch);
+    Input hold{};
+    hold.skip = hold.gun = true;
+    for (int i = 0; i < 29; ++i)
+        p.step(hold);
+    assert(g.page == Page::Launch);
+    for (int i = 0; i < 12; ++i)
+        p.step(hold);
+    assert(g.page == Page::Fly && g.shots.empty());
+    p.step();
+    hold.skip = false;
+    hold.throttle = 1;
+    for (int i = 0; i < 70; ++i)
+        p.step(hold);
+    assert(g.speed == av::k_top[g.craft] && !g.shots.empty());
+    for (int i = 0; i < 6000 && g.gauge < 100; ++i)
+        p.fly();
+    assert(g.gauge == 100);
+    const float world = g.world;
+    p.press(&Input::special);
+    for (int i = 0; i < 58; ++i)
+        p.step();
+    assert(g.special && std::abs(g.gauge - 80) < .01f && std::abs(g.world - world - .30f) < .001f);
+    p.press(&Input::pause);
+    const float gauge = g.gauge, distance = g.s;
+    for (int i = 0; i < 60; ++i)
+        p.step();
+    assert(g.special && g.gauge == gauge && g.s == distance);
+    p.press(&Input::cancel);
+    p.await_page(Page::Fly, 65);
+    assert(g.special && g.gauge == gauge);
+    for (int i = 0; i < 240; ++i)
+        p.step();
+    assert(!g.special && g.gauge == 0 && std::abs(g.world - world - 1.5f) < .002f);
+}
+} // namespace
+
+/// @brief 作戦、分岐、敗北、練習を画面操作から検証する
+int main()
+{
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    for (int craft = 0; craft < 3; ++craft)
+    {
+        campaign(craft, 1, craft == 0, craft == 2);
+        campaign(craft, 2, craft == 0, craft == 0);
+    }
+    campaign(2, 1, false, false, true);
+    practice_retry();
+    game_over();
+    display_options();
+    special_and_skip();
+    return 0;
+}
