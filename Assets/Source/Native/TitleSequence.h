@@ -19,22 +19,46 @@ struct TitleSequence
         return u * u * (3.f - 2.f * u);
     }
 
+    /// @brief タイトルだけ少し上を向け、機体の通過後もゆっくり空を見渡す
+    void orient(View &a_view, float a_fov) const
+    {
+        const float pitch = 18.f + 4.f * ease(time, 0.f, 1.75f) - 4.f * ease(time, 1.75f, k_introDuration);
+        const float yaw = -7.f * (1 - ease(time, 0.f, k_introDuration)) + 4.f * std::sin(idle * .12f);
+        a_view.orient(yaw * k_rad, pitch * k_rad, 0, a_fov);
+    }
+
     /// @brief 射影を保ちながら前景、機体、遠景を分離する
     template <class Place> void draw(const View &view, Place &&place) const
     {
         const float t = time;
         const float clock = time + idle;
         const float scale = 2 * view.tangent;
+        const V facing{view.pitch / k_rad, -view.yaw / k_rad, 0};
+        // 見上げ角を機体にも合成し、元のバンク角と噴射口の位置を画面上で保つ
+        auto aircraft = [&](V a_angles)
+        {
+            View local;
+            local.orient(-a_angles.y * k_rad, a_angles.x * k_rad, a_angles.s * k_rad, 50);
+            auto world = [&](V v)
+            { return offset(offset(offset({}, view.right, v.x), view.up, v.y), view.forward, v.s); };
+            const V forward = world(local.forward), right = world(local.right);
+            const float yaw = std::atan2(forward.x, forward.s);
+            const float pitch = std::atan2(forward.y, std::hypot(forward.x, forward.s));
+            View level;
+            level.orient(yaw, pitch, 0, 50);
+            const float bank = std::atan2(dot(right, level.up), dot(right, level.right));
+            return V{pitch / k_rad, -yaw / k_rad, bank / k_rad};
+        };
         auto band = [&](Tint tint, float x, float y, float w, float h, float z, float angle = 0.f)
         {
             if (w > .00001f && h > .00001f)
                 place(Shape::Box, tint, view.point(x, y, z), {w * k_aspect * z * scale, h * z * scale, .002f},
-                      {0, 0, angle});
+                      {facing.x, facing.y, angle});
         };
         auto disc = [&](Tint tint, float x, float y, float r, float z)
         {
             if (r > .00001f)
-                place(Shape::Ball, tint, view.point(x, y, z), {r * z * scale, r * z * scale, .002f}, {});
+                place(Shape::Ball, tint, view.point(x, y, z), {r * z * scale, r * z * scale, .002f}, facing);
         };
         auto beam = [&](Tint tint, float x, float y, float u, float v, float width, float z)
         {
@@ -42,46 +66,15 @@ struct TitleSequence
             float length = std::hypot(dx, dy);
             if (length > .00001f && width > .00001f)
                 place(Shape::Line, tint, view.point((x + u) / 2, (y + v) / 2, z),
-                      {length * z * scale, width * z * scale, .0001f}, {0, 0, std::atan2(dy, dx) / k_rad});
+                      {length * z * scale, width * z * scale, .0001f},
+                      {facing.x, facing.y, std::atan2(dy, dx) / k_rad});
         };
         const bool approach = t < 1.74f;
         const float reveal = ease(t, .03f, .72f);
         const float settle = ease(t, 2.68f, 3.98f);
         const float panel = ease(t, 2.12f, 3.35f);
-        const float sunX = .60f + .122f * panel;
-        const float sunY = .745f - .32f * reveal + .018f * panel;
-        const float sunSize = .365f + .045f * panel;
-        band(Tint::Dark, .5f, .5f, 1.4f, 1.4f, 260);
-        if (!approach)
-        {
-            // 斜めの露出境界を一つに揃えて、太陽の背後へスライドさせる
-            const float left = 1.22f - .67f * panel;
-            band(Tint::Glass, left + .43f, .50f, .782f, 2.f, 222, -27);
-            band(Tint::Steel, left - .021f, .50f, .004f, 2.f, 216, -27);
-            band(Tint::Cyan, left - .031f, .50f, .0016f, 2.f, 215, -27);
-        }
-        disc(Tint::Gold, sunX, sunY, sunSize, 190);
-        // フラッシュ後は右側の背景が太陽の下に入ってから縞を開く
-        for (int j = 0; j < 6; ++j)
-        {
-            const float start = 2.97f + .045f * j;
-            const float open = approach ? 1.f : ease(t, start, start + .25f);
-            band(approach ? Tint::Dark : Tint::Glass, sunX, sunY + .036f + .031f * j, .235f,
-                 (.005f + .003f * j) * open, 182);
-        }
         if (approach)
         {
-            // 遠景の水平線、海面の反射と手前へ流れる光
-            band(Tint::Dark, .5f, .81f, 1.3f, .5f, 170);
-            band(Tint::Orange, .60f, .561f, reveal * .84f, .003f, 166);
-            band(Tint::Gold, .60f, .558f, reveal * .36f, .004f, 165);
-            for (int j = 0; j < 24; ++j)
-            {
-                const float a = std::fmod(j * .413f + .42f * t, 1.f);
-                const float x = .60f + .11f * std::sin(j * 123.4f) * (.3f + a);
-                band(j % 4 == 0 ? Tint::Gold : Tint::Orange, x, .57f + a * a * .46f, (.009f + .07f * (1 - a)) * reveal,
-                     .0015f + .003f * a, 162);
-            }
             for (int j = 0; j < 26; ++j)
             {
                 const float a = (j * 137.5f) * k_rad;
@@ -94,10 +87,11 @@ struct TitleSequence
         }
         else
         {
-            const float span = .42f * ease(t, 3.35f, 4.1f);
-            band(Tint::Cyan, .722f, .766f, span, .003f, 96);
-            for (int j = 0; j < 7; ++j)
-                band(Tint::White, .521f + j * .067f, .774f, .0012f, (j % 3 == 0 ? .013f : .006f) * settle, 95);
+            // 雲の上でもロゴが読めるよう、残光が届く位置にだけ濃紺の帯を入れる
+            const float right = .407f * ease(t, 1.89f, k_writeStart);
+            band(Tint::Dark, right - .225f, .186f, .45f, .176f, 96);
+            band(Tint::Cyan, right - .002f, .186f, .004f, .176f, 95);
+            band(Tint::Steel, right - .225f, .097f, .45f, .003f, 94);
             for (int j = 0; j < 22; ++j)
             {
                 const float a = std::fmod(j * .618f + clock * (.046f + .014f * (j % 3)), 1.f);
@@ -115,7 +109,7 @@ struct TitleSequence
             float x = .61f - .39f * std::pow(u, 7.f);
             float y = .54f - .16f * std::sin(u * 2.8f) + .10f * u * u;
             V p = view.point(x, y, z);
-            V rot{5 - 9 * u, 175 - 32 * u * u, -9 + 43 * ease(t, .66f, 1.67f)};
+            const V rot = aircraft({5 - 9 * u, 175 - 32 * u * u, -9 + 43 * ease(t, .66f, 1.67f)});
             place(Shape::Player, Tint::White, p, {7.97f, 2.8f, 12}, rot);
             for (float side : {-1.f, 1.f})
             {
@@ -130,8 +124,8 @@ struct TitleSequence
             float sway = idle * .49f;
             const float z = 18.7f + 29 * (1 - settle);
             const V p = view.point(1.15f - .47f * settle, .475f - .16f * std::sin(settle * 180 * k_rad), z);
-            const V rot{-17 * settle, 121 - 69 * settle + 16 * std::sin(sway),
-                        -38 + 51 * settle + 8 * std::cos(idle * .5f)};
+            const V rot = aircraft(
+                {-17 * settle, 121 - 69 * settle + 16 * std::sin(sway), -38 + 51 * settle + 8 * std::cos(idle * .5f)});
             place(Shape::Player, Tint::White, p, {7.97f, 2.8f, 12}, rot);
             View craft;
             craft.orient(-rot.y * k_rad, rot.x * k_rad, rot.s * k_rad, 50);

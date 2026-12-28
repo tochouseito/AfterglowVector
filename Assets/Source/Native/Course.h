@@ -427,20 +427,13 @@ class Course
     }
 
   private:
-    /// @brief 進行方向に固定した太陽・遠景と、速度差を伝える手前の雲列
+    /// @brief 夜間の月と星、雲海で速度差を伝える手前の雲列
     template <class Draw> static void draw_sky(const Game &a_g, Draw &a_draw)
     {
-        const bool night = a_g.stage == 5;
-        const bool dawn = a_g.stage == 7;
-        const bool high = a_g.stage == 4;
-        const float sunX = a_g.stage == 2 || dawn ? 320.f : -315.f;
-        const float sunY = dawn ? 135.f : 190.f;
-        const float diameter = dawn ? 146.f : 77.f;
-        a_draw(Shape::Ball, night ? Tint::Cyan : Tint::Gold, {sunX, sunY, a_g.s + 710}, {diameter, diameter, diameter},
-               {});
-        // 夕景はシーン共通の Afterglow.dds に任せ、工業地帯だけは月を残して夜空に切り替える
-        if (night)
+        // 昼の雲と太陽は共通の Skybox を使い、工業地帯だけ夜空で覆う
+        if (a_g.stage == 5)
         {
+            a_draw(Shape::Ball, Tint::Cyan, {-315, 190, a_g.s + 710}, {77, 77, 77}, {});
             a_draw(Shape::Box, Tint::Dark, {0, 0, a_g.s + 950}, {6200, 3600, 8}, {});
             for (int i = 0; i < 12; ++i)
             {
@@ -452,14 +445,16 @@ class Course
             return;
         }
 
+        if (a_g.stage != 4)
+            return;
         const int first = static_cast<int>(a_g.s / 96);
-        for (int j = 0; j < (high ? 7 : 8); ++j)
+        for (int j = 0; j < 7; ++j)
         {
             const int i = first + j;
             const float s = 96.f * i;
             const float side = i % 2 ? -1.f : 1.f;
             const float x = side * (120 + 94 * variation(i));
-            const float y = high ? -53.f : 94 + 90 * variation(i + 57);
+            constexpr float y = -53.f;
             a_draw(Shape::Ball, Tint::White, {x, y, s}, {200, 32, 91}, {});
             a_draw(Shape::Ball, Tint::Ice, {x + side * 35, y - 13, s + 28}, {290, 42, 100}, {});
         }
@@ -632,14 +627,17 @@ class Course
     /// @brief 地下導水路のライナー、誘導灯、隔壁の案内表示
     template <class Draw> void draw_tunnel(const Game &a_g, Draw &a_draw) const
     {
+        // 曲線部の壁の継ぎ目と描画範囲の奥に屋外の Skybox を映さない
+        a_draw(Shape::Box, Tint::Steel, {0, 0, a_g.s + 1050}, {6200, 3600, 8}, {});
         const int first = static_cast<int>(a_g.s / 112) - 1;
         for (int i = first; i < first + 6; ++i)
         {
             const float z = i * 112.f + 56;
             for (float sign : {-1.f, 1.f})
             {
-                a_draw(Shape::Box, Tint::Dark, {0, sign * 17, z}, {64, 2, 122}, {});
-                a_draw(Shape::Box, Tint::Dark, {sign * 31, 0, z}, {2, 32, 122}, {});
+                // 内壁は左右30 m、上下16 mのまま外側に厚みを持たせる
+                a_draw(Shape::Box, Tint::Dark, {0, sign * 22, z}, {88, 12, 122}, {});
+                a_draw(Shape::Box, Tint::Dark, {sign * 38, 0, z}, {16, 38, 122}, {});
                 a_draw(Shape::Box, Tint::Steel, {sign * 30, 0, z}, {2, 32, 4}, {});
                 a_draw(Shape::Box, Tint::Glass, {sign * 22, -15.6f, z}, {.5f, .35f, 113}, {});
                 a_draw(Shape::Box, Tint::Cyan, {sign * 29, 6, z}, {1, .4f, 84}, {});

@@ -56,10 +56,13 @@ int check_draw(const Course &a_course, const Game &a_game)
     constexpr Pool limits = course_limits();
     Pool used{};
     int total = 0;
+    bool covered = false;
     a_course.draw(a_game,
                   [&](Shape a_shape, Tint a_tint, V a_p, V a_size, V a_rotation)
                   {
                       ++total;
+                      if (a_shape == Shape::Box && a_size.x > 5000 && a_size.y > 3000 && a_p.s > a_game.s + 900)
+                          covered = true;
                       assert(std::isfinite(a_p.x + a_p.y + a_p.s + a_size.x + a_size.y + a_size.s + a_rotation.x +
                                            a_rotation.y + a_rotation.s));
                       assert(a_size.x > 0 && a_size.y > 0 && a_size.s > 0);
@@ -69,9 +72,12 @@ int check_draw(const Course &a_course, const Game &a_game)
                       assert(used[i][j] <= limits[i][j]);
                       if (a_shape == Shape::Ball && a_game.stage != 5)
                       {
-                          assert(a_size.x < 1000);
+                          assert(a_tint != Tint::Gold && a_size.x < 1000);
                       }
                   });
+    assert(covered == (a_game.stage == 5 || a_game.stage == 6));
+    if (a_game.stage == 5)
+        assert(used[static_cast<std::size_t>(Shape::Ball)][static_cast<std::size_t>(Tint::Cyan)] >= 1);
     assert(total > 0 && total <= 200);
     return total;
 }

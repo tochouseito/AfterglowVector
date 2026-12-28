@@ -169,7 +169,10 @@ class StageView
         {
             m_fov = 50;
             m_view.eye = {0, 0, 0};
-            m_view.orient(0, 0, 0, m_fov);
+            if (title)
+                TitleSequence{g.intro, g.timer}.orient(m_view, m_fov);
+            else
+                m_view.orient(0, 0, 0, m_fov);
         }
         else if (g.page == Page::Launch || g.page == Page::Clear || g.page == Page::Transit)
         {

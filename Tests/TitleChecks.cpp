@@ -24,12 +24,15 @@ void draw_title(const Game &g)
     std::map<Key, int> counts;
     auto count = [&](Shape shape, Tint tint)
     {
+        // 写真の空に旧タイトルの太陽を重ねない
+        assert(shape != Shape::Ball || tint != Tint::Gold);
         Key key{shape, tint};
         assert(++counts[key] <= limits.at(key));
     };
     auto valid = [](V v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.s); };
     View view;
-    view.orient(0, 0, 0, 50);
+    TitleSequence{g.intro, g.timer}.orient(view, 50);
+    assert(view.forward.y > 0);
     TitleSequence{g.intro, g.timer}.draw(view,
                                          [&](Shape shape, Tint tint, V p, V size, V rot)
                                          {
