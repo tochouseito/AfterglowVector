@@ -20,6 +20,7 @@ class Director : public cue::Behaviour
     bool m_replay{};
     int m_frame{};
     int m_titleTick{-1};
+    bool m_menuShot{};
     float m_confirmTime{};
 
     // 実機の定点検証専用。ゲーム内の保存、入力、ランキングを一切変更しない
@@ -29,8 +30,8 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
-        // T0000〜T9999 はタイトル演出を1/60秒単位で確認するための定点撮影
-        if (count == 6 && name[0] == 'T')
+        // T は起動、M は開始入力からの遷移を1/60秒単位で確認するための定点撮影
+        if (count == 6 && (name[0] == 'T' || name[0] == 'M'))
         {
             int tick = 0;
             for (int i = 1; i <= 4; ++i)
@@ -40,6 +41,7 @@ class Director : public cue::Behaviour
                 tick = tick * 10 + name[i] - '0';
             }
             m_titleTick = tick;
+            m_menuShot = name[0] == 'M';
             return true;
         }
         if (count != 2)
@@ -130,8 +132,19 @@ class Director : public cue::Behaviour
         float dt = std::clamp(delta_time_seconds(), 0.f, .1f);
         if (m_titleTick >= 0)
         {
-            g.intro = std::min(k_introDuration, m_titleTick / 60.f);
-            g.timer = std::max(0.f, m_titleTick / 60.f - k_introDuration);
+            const float seconds = m_titleTick / 60.f;
+            if (m_menuShot)
+            {
+                // タイトルで1.5秒待ってから開始した場合の構図
+                g.page = Page::MainMenu;
+                g.timer = 1.5f + seconds;
+                g.menuTime = std::min(k_menuDuration, seconds);
+            }
+            else
+            {
+                g.intro = std::min(k_introDuration, seconds);
+                g.timer = std::max(0.f, seconds - k_introDuration);
+            }
         }
         else if (m_replay)
         {

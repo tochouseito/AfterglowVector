@@ -11,7 +11,9 @@ CueEngine の CueRuntime から C++ の飛行、戦闘、画面遷移を動か�
 
 ## 起動
 
-起動時に一度だけ、ツバメと航跡による4.5秒のタイトル演出が入ります。Enter またはゲームパッドの A でスキップできます。メニューでの決定は離してもう一度押してください。
+起動時に一度だけ、ツバメと航跡による4.5秒の演出が入ります。大きなロゴの下に「PRESS START BUTTON」が表示されたら、Enter またはゲームパッドの Start・A でメインメニューに進みます。演出中に押すとスキップでき、離してもう一度押すまでタイトルで待機します。
+
+メインメニューは上下で選択、Enter・A で決定、Esc・B でタイトルに戻ります。機体選択や設定などから戻ると直前の項目を選択した状態で再開します。
 
 Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShell 7.2 以上、Python 3.10 以上を使用します。
 公開版で空を初めて生成する際は [FFmpeg](https://ffmpeg.org/download.html) を PATH に追加してください。制作素材リポジトリに原本がない場合は Poly Haven の CC0 素材を curl.exe で取得します。[素材と変換手順](Docs/Assets.md)を参照してください。
@@ -58,13 +60,14 @@ pwsh -NoProfile -File Tools/Test.ps1
 pwsh -NoProfile -File Tools/TestStorage.ps1
 pwsh -NoProfile -File Tools/Capture.ps1 -Stage 2 -Frames 400
 pwsh -NoProfile -File Tools/Capture.ps1 -TitleTick 210 -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -MenuTick 36 -Frames 4
 ```
 
 基本テストは SDK を必要とせず、実際のゲームと同じヘッダーで飛行、戦闘、画面、セーブ、通しプレイを確認します。
 既定の場所に SDK がある場合は、入力データの変換も検証します。
 保存試験は Build.ps1 実行後、専用の検証領域を使って3プロセスで書込・読込・破損復旧を確認します。
 定点撮影はビルド済みの製品版が必要です。`-Stage 0` は通常起動、1〜7 は各面の固定開始点です。
-`-TitleTick` は起動演出の時刻を1/60秒単位で固定します。0 は開始、270 はメニュー完成、以降は待機演出です。`-Stage` と同時には使用できません。
+`-TitleTick` は起動からの時刻を1/60秒単位で固定します。0 は起動、270 からはタイトルでの入力待ちです。`-MenuTick` はタイトルで1.5秒待ってから開始ボタンを押した時点を 0 とし、36 でメニューが揃います。`-Stage`、`-TitleTick`、`-MenuTick` はいずれか一つを指定してください。
 `Intermediate` に最終描画の PPM とレポートを出力します。グラフィックスパスの GPU 時間には CPU の処理や表示待ちを含みません。
 
 [素材の出所とローカル版](Docs/Assets.md) ・ [実装と検証範囲](Docs/Validation.md) ・ [マイルストーン](https://github.com/tochouseito/AfterglowVector/milestones)

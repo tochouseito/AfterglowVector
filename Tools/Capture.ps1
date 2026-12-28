@@ -1,11 +1,12 @@
 #requires -Version 7.2
 # Windows製品版の検証機能で、同じ入力による定点映像の最終フレームとGPU時間を取得
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Stage')]
 param(
-    [ValidateRange(0,7)][int]$Stage = 2,
+    [Parameter(ParameterSetName='Stage')][ValidateRange(0,7)][int]$Stage = 2,
     [ValidateRange(1,3600)][int]$Frames = 415,
     [switch]$LocalArt,
-    [ValidateRange(-1,9999)][int]$TitleTick = -1
+    [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
+    [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
@@ -14,9 +15,12 @@ $exe=Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
 $base=Join-Path $source "Intermediate/Flight-$Stage-$Frames"
 $mode="$Stage"
 if($TitleTick -ge 0){
-    if($PSBoundParameters.ContainsKey('Stage')){throw 'TitleTick と Stage は同時に指定できません'}
     $mode='T{0:D4}' -f $TitleTick
     $base=Join-Path $source "Intermediate/Title-$TitleTick"
+}
+elseif($PSCmdlet.ParameterSetName -eq 'Menu'){
+    $mode='M{0:D4}' -f $MenuTick
+    $base=Join-Path $source "Intermediate/Menu-$MenuTick"
 }
 $old=$env:AFTERGLOW_REPLAY
 try {
