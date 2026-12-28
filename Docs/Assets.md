@@ -10,14 +10,22 @@
 | 空と材質 | 6面の空のグラデーションと発光色などを生成 | Assets/Content/Textures、Materials |
 | 日本語ロゴ、照準、捕捉枠、警告 | 線分と CueEngine の文字・バーを組み合わせて描画 | Interface.h、StageView.h |
 
-上記はこのゲーム用に実装したコードと、その生成データです。公開版は外部素材サイトからの画像、Tripo原本、変換後の専用モデル、音楽、効果音を含みません。
+公開リポジトリには生成ツールとゲームコードを収録しています。`Assets/Content` はビルド用の生成先です。公開版は外部素材サイトからの画像、Tripo原本、変換後の専用モデル、音楽、効果音を含みません。
 公開用のデータは `python -B Tools/GenerateAssets.py` で再生成できます。手作業でモデルを変更した場合は再生成前に差分を確認してください。
 アプリの文字描画やランタイムには SDK の依存ライブラリを使用します。アプリを配布する場合は SDK の利用条件と同梱される各ライセンスを確認してください。
 
 ## 手元の制作素材
 
-既存の Tripo 機体と Blender 渓谷モデルは元の Art ディレクトリに残します。
-追加の自機、敵、ボスは Tripo Studio で生成し、作業用データは Git の対象外である Intermediate 配下に置きます。原本・変換済みモデルを含むローカル版の公開や配布は、権利と利用条件を確認するまで行いません。
+制作素材は別の非公開リポジトリ `AfterglowVectorAssets` で管理します。ゲーム本体の隣に置き、素材側で `git lfs pull` を実行します。初回移行時の素材コミットは `aa9adf8` です。両方を変更する場合は、ゲーム側の Issue 番号を使い、それぞれの develop から同名の作業ブランチを作成します。
+
+| 素材側の場所 | 内容 |
+|---|---|
+| Art | 制作元のGLB、Blenderファイル、HUD、VFX、検証用の画像と動画 |
+| Art/Prepared | 軽量化した追加機体と艦艇・ボス |
+| Content | 制作素材版のゲームデータ。ゲーム側の `Tools/Build.ps1 -LocalArt` が `Intermediate/LocalArt/Content` に同期 |
+| Public | 生成ツールで再現する仮モデル版の照合用データ |
+
+元の大容量ダウンロード8点はPCだけに残します。制作素材版の公開や再配布は権利と利用条件を確認するまで行いません。
 
 | 名前 | 内容 |
 |---|---|
@@ -28,7 +36,7 @@
 
 ツバメは Art 配下の `PlayerFighter/PlayerFighter_Repaired.glb` を優先して読み込みます。修復版がない場合は従来の `PlayerFighter_Prototype.glb` を使います。初期版では機体に隙間があるため、制作素材版には修復版を推奨します。
 修復版の取込時は、UVの継ぎ目で別々の頂点になっていても同じ座標を共有するものとして、各辺に逆方向の辺が1本ずつあるか検査します。検査に失敗した場合は変換を中止します。
-GLBを差し替えたら `-LocalArt -ArtRoot ../ProjectAfterburn/Art` で素材を再生成してください。
+GLBを差し替えたら `-LocalArt -ArtRoot ../AfterglowVectorAssets/Art` で素材を再生成してください。
 
 `Tools/PrepareModels.py` は追加機体の GLB から三角形を減らします。Blender 5.3 に同梱された meshoptimizer の DLL をローカルで参照します。DLL はリポジトリに含めていません。標準の入力先は `Intermediate/Tripo/Raw/<名前>.glb` です。`--downloads` を指定するとホームディレクトリの `Downloads/Afterglow_<名前>.glb` を直接読み込みます。どちらの場合も出力先は `Intermediate/Tripo/Prepared` です。
 追加8種類はモデルごとに向きを調整し、合計39,797,480三角形から205,862三角形に軽量化しました。
@@ -37,8 +45,9 @@ GLBを差し替えたら `-LocalArt -ArtRoot ../ProjectAfterburn/Art` で素材�
 ```powershell
 # 8種類をまとめて処理。個別に変換する場合は末尾に PlayerB などの名前を指定
 python -B Tools/PrepareModels.py --downloads
-pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../ProjectAfterburn/Art
+# 変更したGLBを素材側の Art/Prepared に反映してから変換
+pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../AfterglowVectorAssets/Art
 ```
 
-`-ArtRoot` を渡すとモデルとテクスチャをゲーム用に変換し、Prepared にない機種は公開版と同じ仮モデルで補います。再ビルド時は変換済みデータがあれば `-LocalArt` のみで起動パッケージを作れます。
+`-ArtRoot` を渡すとモデルとテクスチャを変換します。`Art/Prepared` がなければ旧構成の `Intermediate/Tripo/Prepared` を参照し、含まれない機種には仮モデルを使います。変換結果を検証し、素材側の Content に反映してからコミットします。`-LocalArt` のみで再ビルドすると、素材側の Content を優先し、差し替え前のデータは Intermediate/ContentPrevious-* に残します。
 ローカル版の出力先は `Intermediate/LocalArt/Build/Windows/x64/Release/App` です。

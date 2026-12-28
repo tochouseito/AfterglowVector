@@ -5,7 +5,7 @@
 .EXAMPLE
     pwsh -NoProfile -File Tools/Build.ps1
 .EXAMPLE
-    pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../ProjectAfterburn/Art
+    pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../AfterglowVectorAssets/Art
 .EXAMPLE
     pwsh -NoProfile -File Tools/Build.ps1 -LocalArt
 #>
@@ -46,6 +46,10 @@ $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop | Sel
 
 $source = $root
 $binary = Join-Path $root 'Intermediate/Win'
+if (-not $LocalArt -and -not (Test-Path -LiteralPath (Join-Path $root 'Assets/Content/Scenes/Main.cuescene'))) {
+    & python -B (Join-Path $PSScriptRoot 'GenerateAssets.py')
+    if ($LASTEXITCODE -ne 0) { throw "公開用データの生成に失敗しました ($LASTEXITCODE)。" }
+}
 if ($LocalArt) {
     # 同じ ID の異なるモデルを一つのカタログに混ぜず、ビルド先も分離する。
     $source = Join-Path $root 'Intermediate/LocalArt'
@@ -55,9 +59,18 @@ if ($LocalArt) {
         & python (Join-Path $PSScriptRoot 'GenerateAssets.py') --art $art
         if ($LASTEXITCODE -ne 0) { throw "GLB の変換が失敗しました ($LASTEXITCODE)。" }
     }
+    else {
+        $content = Join-Path $root '../AfterglowVectorAssets/Content'
+        if (Test-Path -LiteralPath $content -PathType Container) {
+            & (Join-Path $PSScriptRoot 'SyncContent.ps1')
+        }
+        elseif (Test-Path -LiteralPath (Join-Path $source 'Content/Scenes/Main.cuescene')) {
+            Write-Warning '隣に素材リポジトリがないため、前回変換した手元のデータを使用します。'
+        }
+    }
     foreach ($asset in 'Scenes/Main.cuescene', 'Materials/LocalPlayer0.cuemat', 'Materials/LocalFighter0.cuemat') {
         if (-not (Test-Path -LiteralPath (Join-Path $source "Content/$asset") -PathType Leaf)) {
-            throw "ローカル素材 $asset が未生成です。-LocalArt -ArtRoot <Art フォルダー> で実行してください。"
+            throw "ローカル素材 $asset がありません。隣に AfterglowVectorAssets を配置するか -ArtRoot を指定してください。"
         }
     }
 

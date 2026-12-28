@@ -11,13 +11,15 @@ CueEngine の CueRuntime から C++ の飛行、戦闘、画面遷移を動か�
 
 ## 起動
 
-Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShell 7.2 以上を使用します。
-CueEngine Hub に `0.1.0-preview.61` をインストールして `AfterglowVector.cueproj` を登録するか、ルートで次を実行してください。
+Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShell 7.2 以上、Python 3.10 以上を使用します。
+CueEngine Hub に `0.1.0-preview.61` をインストールし、ゲームのルートで次を実行してください。初回は仮モデルやシーンを自動生成します。ゲーム単体でビルドでき、非公開素材へのアクセスは不要です。
 
 ```powershell
 pwsh -NoProfile -File Tools/Build.ps1
 & ./Build/Windows/x64/Release/App/AfterglowVector.exe
 ```
+
+Hub で直接開く場合は先に `python -B Tools/GenerateAssets.py` を実行してから `AfterglowVector.cueproj` を登録します。制作素材を利用できる場合は、[素材リポジトリの配置と同期方法](Docs/Assets.md)に従って `-LocalArt` でビルドします。
 
 Hub の既定のインストール先以外を使う場合は `-EngineRoot` に SDK ディレクトリを渡してください。
 起動には App フォルダー内のデータと DLL が必要です。Hub、SDK、生成済みの実行ファイルはリポジトリに含めていません。

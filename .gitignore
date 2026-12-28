@@ -1,5 +1,6 @@
 # CueEngine が再生成するビルド成果物と中間ファイル
 /Build/
+/Assets/Content/
 /Intermediate/
 
 # PC 固有の SDK パスと Visual Studio の設定
@@ -11,7 +12,7 @@
 *.user
 *.suo
 
-# 制作素材の原本とパッケージはローカルでのみ利用
+# 制作素材とパッケージの公開を防ぐ
 *.glb
 *.blend
 *.blend1

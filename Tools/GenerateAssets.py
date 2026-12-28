@@ -494,6 +494,10 @@ def scene(root):
 
 
 def generate(root, art=None):
+    # 素材リポジトリでは、他のPCでも同じ追加機体を取り込む。
+    prepared = art / "Prepared" if art else None
+    if prepared and not prepared.is_dir():
+        prepared = PROJECT / "Intermediate" / "Tripo" / "Prepared"
     for name, value in COLORS.items():
         material(root, name, value)
     for shape, tints in POOLS.items():
@@ -506,9 +510,8 @@ def generate(root, art=None):
             elif shape in ("Ball", "Box"):
                 mesh = ball(tint) if shape == "Ball" else box(tint)
             elif shape in ADDITIONAL:
-                local = PROJECT / "Intermediate" / "Tripo" / "Prepared"
-                if art and (local / (shape + ".glb")).is_file():
-                    mesh = import_glb(root, local, shape)
+                if prepared and (prepared / (shape + ".glb")).is_file():
+                    mesh = import_glb(root, prepared, shape)
                 else:
                     mesh = additional_model(shape)
             elif art:
@@ -525,7 +528,7 @@ def generate(root, art=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--art", type=Path, help="手元の ProjectAfterburn/Art を新規のローカル用出力に適用する")
+    parser.add_argument("--art", type=Path, help="素材リポジトリの Art を新規のローカル用出力に適用する")
     args = parser.parse_args()
     out = (args.output or (LOCAL if args.art else PUBLIC)).resolve()
     if args.art and out.is_relative_to(PROJECT) and out != LOCAL:
