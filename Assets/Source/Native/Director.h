@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Controls.h"
 #include "Interface.h"
 #include "Records.h"
 #include "Session.h"
@@ -39,62 +40,6 @@ class Director : public cue::Behaviour
         s.combat.seek(s.g);
         s.flight.camera(s.g, s.course, 0);
         return true;
-    }
-
-    static Input controls(const cue::GameInputFrame &f)
-    {
-        using K = cue::GameKey;
-        using B = cue::GamepadControlCode;
-        auto key = [&](K k) { return f.was_pressed(k); };
-        auto down = [&](K k) { return f.is_down(k); };
-        Input i;
-        i.x = float(down(K::D)) - down(K::A);
-        i.y = float(down(K::W)) - down(K::S);
-        i.throttle = float(down(K::LeftShift) || down(K::RightShift)) - (down(K::LeftControl) || down(K::RightControl));
-        i.gun = down(K::J);
-        i.missile = key(K::K);
-        i.special = key(K::Space);
-        i.leftRoll = key(K::Q);
-        i.rightRoll = key(K::E);
-        i.up = key(K::Up) || key(K::W);
-        i.down = key(K::Down) || key(K::S);
-        i.left = key(K::Left) || key(K::A);
-        i.right = key(K::Right) || key(K::D);
-        i.pause = i.cancel = key(K::Escape);
-        i.ok = key(K::Enter);
-        i.skip = down(K::Enter);
-        for (auto &pad : f.gamepads)
-        {
-            if (!pad.isConnected)
-                continue;
-            i.pad = true;
-            auto button = [&](B b, unsigned flag = cue::k_inputPressed)
-            { return (pad.buttons[static_cast<unsigned>(b)] & flag) != 0; };
-            const auto &a = pad.axes;
-            float radius = std::hypot(a[0], a[1]);
-            if (radius > .15f)
-            {
-                float scale = std::min(1.f, (radius - .15f) / .85f) / radius;
-                i.x += a[0] * scale;
-                i.y += a[1] * scale;
-            }
-            i.throttle = std::clamp(i.throttle + a[5] - a[4], -1.f, 1.f);
-            i.up |= button(B::Up);
-            i.down |= button(B::Down);
-            i.left |= button(B::Left);
-            i.right |= button(B::Right);
-            i.ok |= button(B::A);
-            i.cancel |= button(B::B);
-            i.skip |= button(B::A, cue::k_inputDown);
-            i.gun |= button(B::X, cue::k_inputDown);
-            i.missile |= button(B::A);
-            i.special |= button(B::Y);
-            i.leftRoll |= button(B::L1);
-            i.rightRoll |= button(B::R1);
-            i.pause |= button(B::Start);
-            break;
-        }
-        return i;
     }
 
     void notice(const char *message)

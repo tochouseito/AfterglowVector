@@ -1,0 +1,59 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "../Assets/Source/Native/Controls.h"
+#include "../Assets/Source/Native/Session.h"
+#include <cassert>
+
+int main()
+{
+    using Key = cue::GameKey;
+    using B = cue::GamepadControlCode;
+    cue::GameInputFrame f{};
+    constexpr auto press = cue::k_inputDown | cue::k_inputPressed;
+    for (Key k : {Key::W, Key::D, Key::J, Key::K, Key::E, Key::Space, Key::LeftShift})
+        f.keys[static_cast<unsigned>(k)] = press;
+    auto i = av::controls(f);
+    assert(i.gun && i.missile && i.special && i.rightRoll && !i.leftRoll && i.throttle == 1 && i.x == 1 && i.y == 1);
+    f.keys[static_cast<unsigned>(Key::K)] = cue::k_inputDown;
+    assert(!av::controls(f).missile);
+    f = {};
+    auto &pad = f.gamepads[1];
+    pad.isConnected = true;
+    av::Session s;
+    auto tap = [&](B b)
+    {
+        pad.buttons[static_cast<unsigned>(b)] = press;
+        s.update(av::controls(f), 1.f / 60);
+        pad.buttons = {};
+        s.update(av::controls(f), 1.f / 60);
+    };
+    tap(B::Down);
+    tap(B::A);
+    tap(B::Right);
+    tap(B::A);
+    tap(B::A);
+    assert(s.g.practice && s.g.craft == 1 && s.g.page == av::Page::Launch);
+    for (int t = 0; t < 245; ++t)
+        s.update(av::controls(f), 1.f / 60);
+    assert(s.g.page == av::Page::Fly);
+    pad.axes = {.1f, .7f, 0, 0, .25f, .75f};
+    auto stick = av::controls(f);
+    assert(stick.x == .1f && stick.y == .7f && stick.throttle == .5f);
+    tap(B::L1);
+    assert(s.g.roll > 0 && s.g.y > 0);
+    pad.axes = {};
+    tap(B::Start);
+    assert(s.g.page == av::Page::Pause);
+    tap(B::B);
+    for (int t = 0; t < 65; ++t)
+        s.update(av::controls(f), 1.f / 60);
+    assert(s.g.page == av::Page::Fly);
+    for (B b : {B::X, B::A, B::Y, B::R1})
+        pad.buttons[static_cast<unsigned>(b)] = press;
+    auto attack = av::controls(f);
+    assert(attack.gun && attack.missile && attack.special && attack.rightRoll);
+    pad.isConnected = false;
+    auto idle = av::controls(f);
+    assert(!idle.gun && !idle.ok && !idle.pad && !idle.special);
+}

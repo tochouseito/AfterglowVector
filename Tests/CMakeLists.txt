@@ -9,3 +9,12 @@ foreach(test IN ITEMS CourseChecks CombatChecks InterfaceChecks RecordsChecks Se
     endif()
     add_test(NAME ${test} COMMAND ${test})
 endforeach()
+
+# SDK が導入されている環境では実際の入力フレーム型も検証する
+if(EXISTS "${CUE_ENGINE_ROOT}/Engine/Source/Foundation/Public/Foundation/GameInput.h")
+    add_executable(InputChecks InputChecks.cpp)
+    target_compile_features(InputChecks PRIVATE cxx_std_20)
+    target_include_directories(InputChecks PRIVATE "${CUE_ENGINE_ROOT}/Engine/Source/Foundation/Public")
+    target_compile_options(InputChecks PRIVATE /utf-8 /W4 /WX /permissive-)
+    add_test(NAME InputChecks COMMAND InputChecks)
+endif()

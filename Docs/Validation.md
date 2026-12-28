@@ -17,10 +17,11 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 
 ## 実施した検証
 
-`Tools/Test.ps1` は Release 構成でもアサーションを有効にした5本のテストを実行します。
+`Tools/Test.ps1` は Release 構成でもアサーションを有効にした基本5本と、既定の場所に SDK がある場合の入力試験を実行します。
 
 | テスト | 確認した動作 |
 |---|---|
+| InputChecks | SDK の GameInputFrame でキーボード、パッド、接続解除、機体選択、ロール、ポーズと再開。Windows 側のスティック補正をそのまま使用 |
 | CourseChecks | 全7面と右岸の65・100・145 m/s。右岸では30・60・120 Hzを検査。中央飛行時の翼端余裕は左右各2.47 m |
 | CombatChecks | 全7面と3速度。6枠と12枠、残弾不足、遮蔽、締切境界、護衛、任務の失敗、再出撃 |
 | InterfaceChecks | 19画面の座標と描画数。760条件で最大61ウィジェット、上限64 |
