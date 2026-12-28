@@ -1,0 +1,181 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstdio>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../Assets/Source/Native/Interface.h"
+
+namespace
+{
+/// @brief 描画の提出だけを記録し、エンジンの固定上限と正規化座標を検証する
+struct Frame
+{
+    std::vector<std::string> captions;
+    std::array<int, 1 + static_cast<std::size_t>(av::Tint::Purple)> lines{};
+    int widgets{};
+
+    /// @brief 画面表示から期待する文言を検索する
+    bool contains(std::string_view a_text) const
+    {
+        return std::any_of(captions.begin(), captions.end(),
+                           [&](const auto &a_value) { return a_value.find(a_text) != std::string::npos; });
+    }
+
+    /// @brief メニューの全項目や捕捉枠を表示してもバッファ内に収まることを検査する
+    explicit Frame(const av::Game &a_game)
+    {
+        const auto rectangle = [&](float a_x, float a_y, float a_width, float a_height)
+        {
+            assert(a_x >= 0 && a_y >= 0 && a_width > 0 && a_height > 0);
+            assert(a_x + a_width <= 1 && a_y + a_height <= 1);
+            ++widgets;
+        };
+        const auto label = [&](float a_x, float a_y, float a_width, float a_height, std::string_view a_text)
+        {
+            rectangle(a_x, a_y, a_width, a_height);
+            assert(!a_text.empty() && a_text.size() <= 1024);
+            captions.emplace_back(a_text);
+        };
+        const auto bar = [&](float a_x, float a_y, float a_width, float a_height, float a_value)
+        {
+            rectangle(a_x, a_y, a_width, a_height);
+            assert(a_value >= 0 && a_value <= 1);
+        };
+        const auto line = [&](float a_x, float a_y, float a_endX, float a_endY, float a_width, av::Tint a_tint)
+        {
+            assert(a_x >= 0 && a_x <= 1 && a_y >= 0 && a_y <= 1 && a_width > 0);
+            assert(a_endX >= 0 && a_endX <= 1 && a_endY >= 0 && a_endY <= 1);
+            ++lines[static_cast<std::size_t>(a_tint)];
+        };
+        av::Interface{}.draw(a_game, label, bar, line);
+        assert(widgets <= 64 && !captions.empty());
+        assert(lines[static_cast<int>(av::Tint::Cyan)] <= 50);
+        assert(lines[static_cast<int>(av::Tint::White)] <= 20);
+        assert(lines[static_cast<int>(av::Tint::Gold)] <= 52);
+        assert(lines[static_cast<int>(av::Tint::Red)] <= 20);
+        assert(lines[static_cast<int>(av::Tint::Orange)] <= 12);
+    }
+};
+
+/// @brief 切り替え時だけ表示される確認・再開・捕捉表示も調べる
+void transitions()
+{
+    av::Game game;
+    assert(Frame(game).contains("Alt+F4"));
+    game.page = av::Page::Settings;
+    game.confirming = true;
+    game.timer = 3.5f;
+    assert(Frame(game).contains("11.5s"));
+    game.page = av::Page::Pause;
+    game.resume = 0.6f;
+    const Frame resume(game);
+    assert(resume.contains("0.6s") && resume.captions.size() == 1);
+    game.page = av::Page::Fly;
+    game.enemies.emplace_back();
+    auto &enemy = game.enemies.back();
+    enemy.locked = enemy.tracking = true;
+    enemy.hp = 100;
+    enemy.screen = {0.5f, 0.5f, 300};
+    const int gold = static_cast<int>(av::Tint::Gold);
+    assert(Frame(game).lines[gold] == 4);
+    enemy.screen.x = 1.2f;
+    assert(Frame(game).lines[gold] == 2);
+    enemy.hp = 0;
+    assert(Frame(game).lines[gold] == 0);
+    game.practice = true;
+    assert(!Frame(game).contains("BEST"));
+    game.stage = 6;
+    game.s = 5600;
+    assert(Frame(game).contains("隔壁"));
+    game.s = 6000;
+    assert(!Frame(game).contains("隔壁"));
+    game.stage = 2;
+    game.s = 1980;
+    game.mission = 1;
+    game.missionTime = 0.6f;
+    assert(Frame(game).contains("前方に三機"));
+    game.mission = 2;
+    game.radioTime = 3;
+    game.radio = "輸送機より先導機へ　光環を３つ通って航路を示せ";
+    const Frame radio(game);
+    assert(radio.contains("輸送機より先導機へ") && radio.contains("航路を示せ") && !radio.contains("　"));
+    game.page = av::Page::Branch;
+    game.practice = false;
+    game.cursor = 1;
+    game.mission = 2;
+    game.rank = 2;
+    const auto automatic = [](const Frame &a_frame, char a_route)
+    {
+        return std::any_of(a_frame.captions.begin(), a_frame.captions.end(), [&](const auto &a_caption)
+                           { return a_caption[0] == a_route && a_caption.find("自動選択予定") != std::string::npos; });
+    };
+    assert(automatic(Frame(game), 'A'));
+    game.rank = 3;
+    assert(automatic(Frame(game), 'B'));
+    game.rank = 0;
+    game.mission = 3;
+    assert(automatic(Frame(game), 'B'));
+}
+} // namespace
+
+/// @brief 全ページに対し複数の入力機器、ステージ、警報、成績、各種設定を組み合わせる
+int main()
+{
+    transitions();
+    av::Game game;
+    for (int i = 0; i < 20; ++i)
+        game.records.push_back({i, i % 3, 1 + i % 2, i % 5, "2026-01-01 12:34", 80});
+    game.enemies.resize(15);
+    for (int i = 0; i < 15; ++i)
+    {
+        auto &enemy = game.enemies[i];
+        enemy.hp = 20;
+        enemy.locked = i < 12;
+        enemy.tracking = i < 6;
+        enemy.warning = i >= 12;
+        enemy.screen = {0.1f + i * 0.05f, 0.5f, 30};
+    }
+    int frames = 0;
+    int peak = 0;
+    for (int page = 0; page <= static_cast<int>(av::Page::Failed); ++page)
+    {
+        game.page = static_cast<av::Page>(page);
+        for (int i = 0; i < 40; ++i)
+        {
+            game.stage = i % 7 + 1;
+            game.goal = game.progress = game.stage == 6 ? 1500 : 100;
+            game.enemies[0].kind = game.stage == 7 ? av::Kind::Core : av::Kind::Fighter;
+            game.enemies[1].kind = game.stage == 7 && i % 2 == 0 ? av::Kind::Vent : av::Kind::Fighter;
+            game.craft = i % 3;
+            game.pad = i % 2 != 0;
+            game.route = i % 3;
+            game.practice = i % 5 == 0;
+            game.cursor = i % (game.page == av::Page::Title ? 5 : 8);
+            game.gauge = i % 2 == 0 ? 100.0f : 18.0f;
+            game.hp = i % 2 == 0 ? 2 : 100;
+            game.invincible = static_cast<float>(i % 3);
+            game.combo = i;
+            game.mission = (i / 2) % 4;
+            game.deadline = 6;
+            game.special = i % 3 == 0;
+            game.terrainWarning = static_cast<float>(i % 2);
+            game.warning = static_cast<float>(i % 4);
+            game.timer = i * 0.2f;
+            game.settings.resolution = game.settings.quality = game.settings.shake = i % 3;
+            game.notice = "任務成功";
+            game.radio = "管制";
+            game.noticeTime = game.radioTime = i % 2 == 0 ? 0.0f : 1.0f;
+            const Frame frame(game);
+            peak = std::max(peak, frame.widgets);
+            ++frames;
+        }
+    }
+    std::printf("Interface: %d frames passed, peak %d widgets\n", frames, peak);
+    return 0;
+}
