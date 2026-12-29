@@ -58,17 +58,22 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 ## 空母の格納庫
 
-素材側の `Art/Hangar/Bay02.png` は本作用に生成した無人の格納庫です。機体・車輪・UI は含みません。奥の板に自己発光テクスチャとして表示し、手前に飛行用のツバメと専用の脚を置きます。接地影と橙色灯は既存の発光板の色と透明度を使います。撮影範囲に合わせた背景のため、カメラの横移動は中心から左右0.23 mに制限しています。
+両構成で `Tools/CarrierBay.py` の立体形状を使います。甲板は30 m × 24 m、天井高は7 mです。構造材、通路、照明、整備棚、開口部と海面を `Hangar_White.cuemodel` にまとめます。甲板の鋼板と照り返しは手続き的に作った静的な床材です。空には既存のスカイボックスを使います。
 
-専用データのみ再生成する場合はゲームのルートで次のコマンドを実行します。
+制作素材版は Tripo Studio の車両を全長3 mに調整して組み込みます。元の GLB はローカルで保管します。軽量版を再作成する場合は `python -B Tools/PrepareModels.py --downloads Tug` の出力を素材側の `Art/Prepared/Tug.glb` に置きます。
+
+格納庫のみを更新するにはゲームのルートで次のコマンドを実行します。`--art` は制作素材版にのみ指定します。
 
 ```powershell
-foreach ($target in 'Content', 'Public') {
-    python -B Tools/GenerateAssets.py --hangar-only --art ../AfterglowVectorAssets/Art --output "../AfterglowVectorAssets/$target"
-}
+python -B Tools/GenerateAssets.py --hangar-only --art ../AfterglowVectorAssets/Art --output ../AfterglowVectorAssets/Content
+python -B Tools/GenerateAssets.py --hangar-only --output ../AfterglowVectorAssets/Public
 ```
 
-制作素材のない環境での新規生成では床と梁の簡易モデルに切り替わります。
+編集用の `Art/Hangar/Bay02.blend` は同じ手順で形状を組み立てた部位別のデータです。Blender 5.3 で再出力する場合は以下のように新しい名前を指定します。ゲーム側で読むのは生成した CUEMODL2 なので、Blender での手直しは自動反映されません。
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python Tools/ExportCarrierBay.py -- ../AfterglowVectorAssets/Art/Hangar/Bay02-new.blend
+```
 
 ## 手元の制作素材
 
