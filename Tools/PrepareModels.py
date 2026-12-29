@@ -20,7 +20,7 @@ ROOT = PROJECT / "Intermediate" / "Tripo"
 TARGET = {
     "PlayerB": (42000, 0), "PlayerC": (42000, 180), "Boss": (42000, 0),
     "Bomber": (18000, 180), "Ace": (16000, 180), "Drone": (9000, -77),
-    "Heli": (19000, 180), "Ship": (18000, 180), "Tug": (12000, 0)
+    "Heli": (19000, 180), "Ship": (18000, 180), "Tug": (12000, 0), "Island": (24000, 0)
 }
 
 

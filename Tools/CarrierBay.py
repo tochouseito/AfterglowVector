@@ -33,6 +33,15 @@ def tug_pose(center, size):
              TUG_Z-scale*(.6*z-.8*x)), scale, atan2(.8, .6))
 
 
+def island_pose(center, size):
+    """上甲板の外舷側に艦橋を接地する。水平の長辺は滑走方向に合わせる。"""
+    x, y, z = center
+    scale = min(22/size[1], 19/max(size[0], size[2]), 13/min(size[0], size[2]))
+    angle = atan2(.8, -.6) if size[2] > size[0] else atan2(.6, .8)
+    c, s = cos(angle), sin(angle)
+    return ((-10.9-scale*(c*x+s*z), 7.94-scale*(y-size[1]/2), -21.2-scale*(c*z-s*x)), scale, angle)
+
+
 def deck_finish(has_tug):
     """鋼板の粒子、灯火と開口部からの照り返しを甲板の局所 UV に焼き込む。"""
     width, height = 1280, 1024
@@ -100,6 +109,22 @@ def build_bay(model, section="Hangar"):
             return points
         prism(mat, rim(-length/2), rim(length/2))
 
+    if section == "Island":
+        group("19 Bridge")
+        box("Beam", -8, 7.5, 12.6, 12, 7, 9.2)
+        for h in (15.8, 18.6):
+            box("Silver", -8, 7.5, h, 14, 9.2, 1.3)
+            box("Void", -8, 7.5, h+.96, 14.3, 9.3, .87)
+            box("Edge", -8, 7.5, h+1.52, 14.6, 9.6, .36)
+            for i in range(11):
+                box("Beam", -14+i*1.2, 2.81, h+.96, .11, .13, .91)
+        cylinder("Edge", -7, 7.5, 24, .25, 9)
+        cylinder("Mark", -10, 6, 21.4, 1.1, 2.5)
+        for h in (23, 25, 27):
+            box("Beam", -7, 7.5, h, 5.6, .28, .24)
+        box("Beacon", -7, 7.5, 28.6, .25, .25, .26)
+        return
+
     if section == "Lift":
         group("15 Aircraft elevator")
         box("Beam", 14.7, -9, -.39, 17, 17, .78)
@@ -137,6 +162,20 @@ def build_bay(model, section="Hangar"):
                 box("Void", x, y, 2.4, .62, .39, 11)
                 cylinder("Silver", x, y+(.23 if y < -9 else -.23), 2, .068, 11.8)
         group("17 Catapult track")
+        for i in range(6):
+            box("Mark", -50+16*i, 5, 8.006, .15, 12, .012)
+        for i in range(16):
+            x = -30+3*i
+            box("Beam", x, 18, 8.48, 2.6, 1.4, .96)
+            box("Yellow", x, 17.26, 8.5, .38, .05, .7)
+        for x in (-51, -35, 9):
+            for y in (12, 14):
+                cylinder("Safety", x, y, 9, .54, 2)
+                cylinder("Mark", x, y, 9.42, .56, .28)
+        for x in (-26, -17, -3):
+            for y in (1.2, 2.3):
+                cylinder("Void", x, y, 8.4, .28, .8)
+                cylinder("Yellow", x, y, 8.8, .29, .18)
         for y in (-15, -3):
             box("Mark", -46, y, 8.009, 103, .14, .018)
             box("Yellow", -46, y+(.38 if y < -9 else -.38), 8.011, 103, .11, .022)

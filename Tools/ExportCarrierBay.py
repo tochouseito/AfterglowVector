@@ -6,7 +6,7 @@ import sys
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from CarrierBay import PALETTE, build_bay, tug_pose
+from CarrierBay import PALETTE, build_bay, island_pose, tug_pose
 
 
 class Assembly:
@@ -70,16 +70,21 @@ def save(path):
     build_bay(assembly)
     build_bay(assembly, "FlightDeck")
     build_bay(assembly, "Lift")
+    prepared = path.parents[1]/"Prepared"
+    if not (prepared/"Island.glb").is_file():
+        build_bay(assembly, "Island")
     assembly.create(materials)
-    tug = path.parents[1]/"Prepared/Tug.glb"
-    if tug.is_file():
-        bpy.ops.import_scene.gltf(filepath=str(tug))
+    for name, label, pose in (("Tug", "14 Deck tractor", tug_pose), ("Island", "19 Bridge", island_pose)):
+        model = prepared/(name+".glb")
+        if not model.is_file():
+            continue
+        bpy.ops.import_scene.gltf(filepath=str(model))
         obj, = [o for o in bpy.context.selected_objects if o.type == "MESH"]
-        obj.name = "14 Deck tractor"
+        obj.name = label
         # GLB 読込後は Z-up。ゲームと共通の接地位置、縮尺、方位を使う。
         bounds = list(zip(*obj.bound_box))
         center = [(min(v)+max(v))/2 for v in bounds]
-        (x, y, z), size, yaw = tug_pose((center[0], center[2], -center[1]),
+        (x, y, z), size, yaw = pose((center[0], center[2], -center[1]),
                                         tuple(obj.dimensions[i] for i in (0, 2, 1)))
         obj.location = x, -z, y
         obj.scale = (size,)*3

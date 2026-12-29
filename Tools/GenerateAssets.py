@@ -10,7 +10,7 @@ import struct
 import subprocess
 import uuid
 
-from CarrierBay import PALETTE, build_bay, deck_finish, tug_pose
+from CarrierBay import PALETTE, build_bay, deck_finish, island_pose, tug_pose
 from TitleMaterials import face_graph, light_graph
 
 
@@ -688,17 +688,17 @@ def landing_gear(root):
     model.write(root, "Gear_White", ((0, 0, 0), (8, 6, 12)))
 
 
-def add_tug(root, art, bay):
-    # 素材版だけに車両を結合する。公開版は Tripo のデータに依存しない。
-    tug = import_glb(root, art / "Prepared", "Tug")
-    (px, py, pz), scale, yaw = tug_pose(*tug.bounds())
+def add_prop(root, art, bay, name, pose):
+    # 素材版だけに制作モデルを結合する
+    prop = import_glb(root, art / "Prepared", name)
+    (px, py, pz), scale, yaw = pose(*prop.bounds())
     c, s = math.cos(yaw), math.sin(yaw)
     base = len(bay.points)
-    for x, y, z in tug.points:
+    for x, y, z in prop.points:
         bay.points.append((px+scale*(c*x+s*z), py+scale*y, pz+scale*(c*z-s*x)))
-    bay.normals.extend((c*x+s*z, y, c*z-s*x) for x, y, z in tug.normals)
-    bay.uv.extend(tug.uv)
-    for mat, indices in tug.faces.items():
+    bay.normals.extend((c*x+s*z, y, c*z-s*x) for x, y, z in prop.normals)
+    bay.uv.extend(prop.uv)
+    for mat, indices in prop.faces.items():
         bay.faces[mat] = [base+i for i in indices]
 
 
@@ -711,7 +711,7 @@ def hangar(root, art):
     source = art or PROJECT.parent / "AfterglowVectorAssets/Art"
     has_tug = (root / "Materials/LocalPlayer0.cuemat").is_file() and (source / "Prepared/Tug.glb").is_file()
     if has_tug:
-        add_tug(root, source, bay)
+        add_prop(root, source, bay, "Tug", tug_pose)
     deck = root / "Textures/BayDeck.png"
     tid = asset_id("texture/BayDeck")
     put(deck, deck_finish(has_tug))
@@ -724,6 +724,11 @@ def hangar(root, art):
     for section in ("FlightDeck", "Lift"):
         part = Model()
         build_bay(part, section)
+        if section == "FlightDeck":
+            if (root / "Materials/LocalPlayer0.cuemat").is_file() and (source / "Prepared/Island.glb").is_file():
+                add_prop(root, source, part, "Island", island_pose)
+            else:
+                build_bay(part, "Island")
         part.write(root, section+"_White", ((0, 0, 0), (128, 128, 128)))
         models.append(section+"_White")
     for name in models:
