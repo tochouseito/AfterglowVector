@@ -514,13 +514,36 @@ def scene(root):
     text.extend(["camera.projection=perspective", "camera.fovYRadians=1.012291", "camera.near=0.08", "camera.far=3500"])
     obj("Sun", "0,60,0", "-0.46193977,0.33141357,0.19134172,0.80010315")
     text.extend(["directionalLight.color=1,0.905,0.79", "directionalLight.intensity=1.75"])
-    for shape, tints in POOLS.items():
-        for tint, count in tints.items():
-            name = shape + "_" + tint
-            for i in range(count):
-                obj(name + "_" + str(i), "0,0,4000")
-                text.append("mesh.assetId=" + asset_id("mesh/" + name))
-    put(root / "Scenes" / "Main.cuescene", "\n".join(text) + "\n")
+    def save(name, groups, shared=False):
+        entries = text.copy() if shared else [
+            "formatVersion=18", "sceneId=" + asset_id("scene/"+name), "name=" + name]
+        for shape, counts in groups.items():
+            for tint, count in counts.items():
+                mesh = shape + ("_" + tint if tint else "")
+                for i in range(count):
+                    label = f"{mesh}_{i}"
+                    uid = asset_id("object/" + ("" if shared else name + "/") + label)
+                    entries.extend(["", f"[object {uid}]", "name=" + label, "active=true",
+                                    "transform.position=0,0,4000", "transform.rotation=0,0,0,1",
+                                    "transform.scale=1,1,1", "mesh.assetId=" + asset_id("mesh/" + mesh)])
+        put(root / "Scenes" / (name + ".cuescene"), "\n".join(entries) + "\n")
+
+    # 同じ名前の描画枠も Scene ごとに別実体。先読み中に使用中の機体を動かさない。
+    save("Main", {k: POOLS[k] for k in ("Player", "PlayerB", "PlayerC", "Line")}, True)
+    save("Title", {"Box": POOLS["Box"], "Ball": POOLS["Ball"]})
+    save("Carrier", {"Box": {"Steel": 5, "Gold": 6}, "Ball": {"Orange": 2, "White": 2},
+                     "TitleLight": {"": 12}, "Fighter": {"White": 4}})
+    areas = {
+        "Stage01_Sea": ("Bomber", "Ship"),
+        "Stage02_Canyon": ("Floor", "WallA", "WallB", "Pillar", "Overhang", "Drone", "Heli"),
+        "Stage03_City": ("Ace",),
+        "Stage04_Cloud": ("Drone",),
+        "Stage05_Industry": ("Heli",),
+        "Stage06_Tunnel": ("Drone",),
+        "Stage07_Final": ("Bomber", "Ace", "Boss", "Drone")
+    }
+    for area, shapes in areas.items():
+        save(area, {k: POOLS[k] for k in ("Box", "Ball", "Fighter", *shapes)})
 
 
 def shadow_mask(png):
@@ -573,7 +596,7 @@ def logo_plate(mat):
 
 
 def title_lights(root):
-    scene_path = root / "Scenes/Main.cuescene"
+    scene_path = root / "Scenes/Title.cuescene"
     text = scene_path.read_text(encoding="utf-8")
     # 発光板とは別の加算 Sprite に背景の屈折差分だけを描かせる。
     refraction = asset_id("effect/TitleRefraction")
@@ -706,7 +729,7 @@ def add_prop(root, art, bay, name, pose):
 
 
 def hangar(root, art):
-    path = root / "Scenes/Main.cuescene"
+    path = root / "Scenes/Carrier.cuescene"
     scene_text = path.read_text(encoding="utf-8")
     landing_gear(root)
     bay = Model()
@@ -752,6 +775,7 @@ def hangar(root, art):
 
 
 def title_logo(root, art=None):
+    scene(root)
     hangar(root, art)
     title_lights(root)
     # 原画をそのまま格納する。素材を持たない単体ビルドは線画のロゴに戻せる。
@@ -762,7 +786,7 @@ def title_logo(root, art=None):
     if (not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 33
             or data[25] != 6 or struct.unpack_from(">II", data, 16) != (2172, 724)):
         raise ValueError(f"ロゴの RGBA 原画を確認してください。Git LFS の取得が必要です: {png}")
-    scene_path = root / "Scenes/Main.cuescene"
+    scene_path = root / "Scenes/Title.cuescene"
     text = scene_path.read_text(encoding="utf-8")
     shadow = shadow_mask(png)
     texture = asset_id("texture/TitleLogo")
@@ -812,14 +836,13 @@ def generate(root, art=None):
                 mesh = canyon(shape)
             mesh.write(root, name)
     skybox(root, art)
-    scene(root)
     title_logo(root, art)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--hangar-only", action="store_true", help="立体格納庫と脚だけを登録する")
+    modes.add_argument("--hangar-only", action="store_true", help="格納庫と分割シーンの登録を更新する")
     modes.add_argument("--logo-only", action="store_true", help="既存のシーンにタイトル画像を登録する")
     modes.add_argument("--sky-only", action="store_true", help="既存のモデルを変更せず空を変換する")
     parser.add_argument("--output", type=Path)
@@ -829,7 +852,7 @@ if __name__ == "__main__":
     if args.art and out.is_relative_to(PROJECT) and out != LOCAL:
         parser.error("非公開の素材は公開用ディレクトリとは別の場所へ出力してください")
     if args.hangar_only:
-        hangar(out, args.art)
+        title_logo(out, args.art)
     elif args.logo_only:
         title_logo(out, args.art)
     elif args.sky_only:

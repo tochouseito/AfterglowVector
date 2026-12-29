@@ -1,10 +1,12 @@
 #pragma once
 
 #include "Hangar.h"
+#include "SceneStream.h"
 #include "Session.h"
 #include "Sortie.h"
 #include "TitleLighting.h"
 #include <Script/Behaviour.h>
+#include <map>
 
 namespace av
 {
@@ -17,7 +19,9 @@ class StageView
         std::size_t used{}, visible{};
         bool full{};
     };
-    Pool m_pools[static_cast<size_t>(Shape::Gear) + 1][static_cast<size_t>(Tint::Purple) + 1];
+    std::array<std::map<std::pair<Shape, Tint>, Pool>, ScenePlan::k_count> m_pools;
+    SceneStream m_stream;
+    int m_layer{};
     View m_view;
     float m_fov{};
     using Object = cue::GameObject;
@@ -41,14 +45,18 @@ class StageView
                                          "LaunchBay", "Gate",       "Tug",       "Rolling", "Gear"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
-        auto &pool = m_pools[int(shape)][int(tint)];
+        const bool persistent =
+            shape == Shape::Line || shape == Shape::Player || shape == Shape::PlayerB || shape == Shape::PlayerC;
+        const int layer = persistent ? ScenePlan::k_main : m_layer;
+        auto &pool = m_pools[layer][{shape, tint}];
         if (pool.used == pool.objects.size())
         {
             if (pool.full)
                 return;
             std::string name = std::string(names[int(shape)]) + "_" +
                                (a_light ? "" : std::string(colors[int(tint)]) + "_") + std::to_string(pool.used);
-            auto object = root.find_by_name(name);
+            auto object = layer == ScenePlan::k_main ? root.find_by_name(name)
+                                                     : root.find_by_name(m_stream.instance(layer), name);
             if (!object.has_value())
             {
                 pool.full = true;
@@ -101,7 +109,7 @@ class StageView
                                                         {light.w * scale, light.h * scale, .0001f}, rotation, &light);
                                               });
         // ロゴのない公開版と飛来中は材質に触れない
-        const auto &pool = m_pools[int(Shape::Logo)][int(Tint::White)];
+        const auto &pool = m_pools[ScenePlan::k_title][{Shape::Logo, Tint::White}];
         if (!pool.used)
             return;
         auto logo = cue::script::require(root.resolve(pool.objects.front()));
@@ -197,6 +205,18 @@ class StageView
     }
 
   public:
+    SceneStream::State prepare(Object root, Game &g, bool retry)
+    {
+        const ScenePlan plan(g);
+        auto state = m_stream.sync(root, plan, retry, [&](int n) { m_pools[n].clear(); });
+        if (state == SceneStream::State::Ready)
+        {
+            m_layer = plan.current;
+            if (m_layer == ScenePlan::k_title)
+                g.imageLogo = root.find_by_name(m_stream.instance(m_layer), "Logo_White_0").has_value();
+        }
+        return state;
+    }
     void line(Object root, float x, float y, float u, float v, float width, Tint color)
     {
         const float dx = (u - x) * k_aspect, dy = y - v, length = std::hypot(dx, dy), scale = 2 * m_view.tangent;
@@ -329,7 +349,7 @@ class StageView
     void finish(Object root)
     {
         for (auto &group : m_pools)
-            for (auto &p : group)
+            for (auto &[key, p] : group)
             {
                 for (size_t i = p.used; i < p.visible; ++i)
                 {

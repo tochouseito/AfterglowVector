@@ -20,6 +20,7 @@ class Director : public cue::Behaviour
     StageView m_view;
     Records m_records;
     bool m_started{};
+    SceneStream::State m_sceneState{SceneStream::State::Ready};
     bool m_replay{};
     int m_frame{};
     bool m_screenShot{};
@@ -205,88 +206,103 @@ class Director : public cue::Behaviour
                 restore();
                 m_session.start_intro();
             }
-            m_session.g.imageLogo = game_object().find_by_name("Logo_White_0").has_value();
             m_started = true;
         }
         auto &s = m_session;
         auto &g = s.g;
         float dt = std::clamp(delta_time_seconds(), 0.f, .1f);
-        if (m_titleTick >= 0)
+        const bool waiting = m_sceneState != SceneStream::State::Ready;
+        if (!waiting)
         {
-            const float seconds = m_titleTick / 60.f;
-            if (m_selectionShot)
+            if (m_titleTick >= 0)
             {
-                s.page(m_returnShot ? Page::MainMenu : Page::Select, m_returnShot ? 0 : m_menuCursor);
-                g.craft = m_menuCursor;
-                g.timer = 3.5f + seconds + (m_returnShot ? k_hangarDuration : 0.f);
-                g.hangarRemaining = std::max(0.f, k_hangarDuration - seconds);
-            }
-            else if (m_menuShot)
-            {
-                // タイトルで1.5秒待ってから開始した場合の構図
-                g.page = Page::MainMenu;
-                g.cursor = m_menuCursor;
-                g.pad = m_menuPad;
-                g.timer = 1.5f + seconds;
-                g.menuTime = std::min(k_menuDuration, seconds);
-            }
-            else
-            {
-                g.intro = std::min(k_introDuration, seconds);
-                g.timer = std::max(0.f, seconds - k_introDuration);
-            }
-        }
-        else if (m_replay && !m_screenShot)
-        {
-            Input demo{};
-            demo.gun = m_frame >= 470;
-            demo.missile = m_frame >= 455 && m_frame % 45 == 5;
-            demo.rightRoll = m_frame >= 500 && m_frame % 210 == 157;
-            demo.leftRoll = m_frame >= 500 && m_frame % 210 == 52;
-            ++m_frame;
-            s.update(demo, 1.f / 60);
-        }
-        else if (!m_replay)
-        {
-            auto i = controls(cue::script::require(input()));
-            // 製品の解像度確認中は WindowsGame が Enter/Esc を消費する。
-            // 確認期限と描画設定の反映を待ち、実効値の一致した場合だけ保存する。
-            if (g.confirming && g.settings.resolution != s.original.resolution)
-            {
-                i = {};
-                m_confirmTime += dt;
-                if (m_confirmTime >= 16.f)
+                const float seconds = m_titleTick / 60.f;
+                if (m_selectionShot)
                 {
-                    auto result = game_object().display_settings();
-                    constexpr unsigned heights[] = {1080, 720, 1440};
-                    i.ok = result.has_value() && result.try_value()->height == heights[g.settings.resolution];
-                    i.cancel = !i.ok;
-                    g.timer = 0;
+                    s.page(m_returnShot ? Page::MainMenu : Page::Select, m_returnShot ? 0 : m_menuCursor);
+                    g.craft = m_menuCursor;
+                    g.timer = 3.5f + seconds + (m_returnShot ? k_hangarDuration : 0.f);
+                    g.hangarRemaining = std::max(0.f, k_hangarDuration - seconds);
+                }
+                else if (m_menuShot)
+                {
+                    // タイトルで1.5秒待ってから開始した場合の構図
+                    g.page = Page::MainMenu;
+                    g.cursor = m_menuCursor;
+                    g.pad = m_menuPad;
+                    g.timer = 1.5f + seconds;
+                    g.menuTime = std::min(k_menuDuration, seconds);
                 }
                 else
                 {
-                    g.timer = std::min(14.99f, m_confirmTime);
-                    dt = 0;
+                    g.intro = std::min(k_introDuration, seconds);
+                    g.timer = std::max(0.f, seconds - k_introDuration);
                 }
             }
-            else
-                m_confirmTime = 0;
-            s.update(i, dt);
-        }
-        if (s.display)
-            display();
-        if (!m_replay && s.insert)
-            m_records.insert(g);
-        if (!m_replay && s.save)
-        {
-            auto bytes = m_records.encode(g);
-            if (!game_object().save_slot(m_records.slot(), bytes).has_value())
+            else if (m_replay && !m_screenShot)
             {
-                m_records.failed();
-                notice("記録を保存できませんでした");
+                Input demo{};
+                demo.gun = m_frame >= 470;
+                demo.missile = m_frame >= 455 && m_frame % 45 == 5;
+                demo.rightRoll = m_frame >= 500 && m_frame % 210 == 157;
+                demo.leftRoll = m_frame >= 500 && m_frame % 210 == 52;
+                ++m_frame;
+                s.update(demo, 1.f / 60);
             }
+            else if (!m_replay)
+            {
+                auto i = controls(cue::script::require(input()));
+                // 製品の解像度確認中は WindowsGame が Enter/Esc を消費する。
+                // 確認期限と描画設定の反映を待ち、実効値の一致した場合だけ保存する。
+                if (g.confirming && g.settings.resolution != s.original.resolution)
+                {
+                    i = {};
+                    m_confirmTime += dt;
+                    if (m_confirmTime >= 16.f)
+                    {
+                        auto result = game_object().display_settings();
+                        constexpr unsigned heights[] = {1080, 720, 1440};
+                        i.ok = result.has_value() && result.try_value()->height == heights[g.settings.resolution];
+                        i.cancel = !i.ok;
+                        g.timer = 0;
+                    }
+                    else
+                    {
+                        g.timer = std::min(14.99f, m_confirmTime);
+                        dt = 0;
+                    }
+                }
+                else
+                    m_confirmTime = 0;
+                s.update(i, dt);
+            }
+            if (s.display)
+                display();
+            if (!m_replay && s.insert)
+                m_records.insert(g);
+            if (!m_replay && s.save)
+            {
+                auto bytes = m_records.encode(g);
+                if (!game_object().save_slot(m_records.slot(), bytes).has_value())
+                {
+                    m_records.failed();
+                    notice("記録を保存できませんでした");
+                }
+            }
+            g.best = Records::best(g);
         }
-        g.best = Records::best(g);
+        const bool retry = m_sceneState == SceneStream::State::Failed && controls(cue::script::require(input())).ok;
+        m_sceneState = m_view.prepare(game_object(), g, retry);
+        if (m_sceneState != SceneStream::State::Ready)
+        {
+            const bool failed = m_sceneState == SceneStream::State::Failed;
+            ui_rect({0, 0, 1, 1}, {.01f, .035f, .08f, 1});
+            cue::UIStyle style{};
+            style.text = {.5f, .95f, 1, 1};
+            ui_label({.3f, .47f, .6f, .08f}, failed ? "読込失敗    Enter / A で再試行" : "LOADING    /    空域を準備中",
+                     style);
+            return;
+        }
         m_view.draw(game_object(), s);
         Interface{}.draw(
             g,

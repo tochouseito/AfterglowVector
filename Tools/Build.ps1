@@ -117,8 +117,11 @@ if ($LocalArt) {
 # 旧データと新しい Script が混在したまま START で失敗するのを防ぐ。
 $dataRoot = if ($LocalArt) { Join-Path $source 'Content' } else { Join-Path $source 'Assets/Content' }
 if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Materials/BayDeck.cuemat')) -or
-    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Main.cuescene') -Pattern '^name=LaunchBay_White_0$' -Quiet)){
-    throw '格納庫のデータが古いため、素材側の #23 を同期するか --hangar-only で再生成してください。'
+    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Carrier.cuescene') -Pattern '^name=LaunchBay_White_0$' -Quiet)){
+    throw '格納庫のデータが古いため、素材側の #33 を同期するか --hangar-only で再生成してください。'
+}
+foreach ($scene in 'Title','Carrier','Stage01_Sea','Stage02_Canyon','Stage03_City','Stage04_Cloud','Stage05_Industry','Stage06_Tunnel','Stage07_Final') {
+    if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Scenes/$scene.cuescene"))) { throw "追加シーンがありません。$scene" }
 }
 $logo = Join-Path $dataRoot 'Materials/TitleLogo.cuemat'
 if (-not (Test-Path (Join-Path $dataRoot 'Effects/TitleRefraction.cuefx')) -or

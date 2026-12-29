@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "../Assets/Source/Native/ScenePlan.h"
 #include "../Assets/Source/Native/Session.h"
 
 namespace
@@ -487,6 +488,42 @@ void canyon_timing()
 }
 } // namespace
 
+/// @brief 先読みと必須シーンを区別し、分岐確定まで両方の候補を保持する
+void check_streaming()
+{
+    using Plan = av::ScenePlan;
+    av::Game g;
+    assert(Plan(g).required[Plan::k_title] && Plan(g).wanted[Plan::k_carrier]);
+    g.page = Page::Select;
+    assert(Plan(g).wanted[Plan::area(1)] && !Plan(g).required[Plan::area(1)]);
+    g.page = Page::Launch;
+    g.stage = 1;
+    assert(Plan(g).required[Plan::area(1)] && Plan(g).required[Plan::k_carrier]);
+    for (int n = 1; n <= 7; ++n)
+    {
+        g.page = Page::Fly;
+        g.stage = n;
+        g.length = av::k_length[n];
+        g.s = 1550;
+        Plan active(g);
+        assert(active.current == Plan::area(n) && !active.wanted[Plan::k_carrier]);
+        assert(std::count(active.wanted.begin(), active.wanted.end(), true) == 1);
+        g.s = g.length - 100;
+        Plan last(g);
+        if (n == 2)
+        {
+            assert(last.wanted[Plan::area(3)] && last.wanted[Plan::area(4)]);
+            g.page = Page::Branch;
+            assert(Plan(g).wanted == last.wanted);
+        }
+        else if (n < 7)
+            assert(last.wanted[Plan::area(n == 1 ? 2 : n < 5 ? n + 2 : 7)]);
+    }
+    g.practice = true;
+    g.page = Page::Select;
+    assert(Plan(g).wanted[Plan::area(2)]);
+}
+
 /// @brief 作戦、分岐、敗北、練習を画面操作から検証する
 int main()
 {
@@ -497,6 +534,7 @@ int main()
         campaign(craft, 2, craft == 0, craft == 0);
     }
     campaign(2, 1, false, false, true);
+    check_streaming();
     guidance_points();
     canyon_timing();
     practice_retry();
