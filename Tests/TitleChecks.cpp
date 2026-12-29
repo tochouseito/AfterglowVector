@@ -146,7 +146,16 @@ void draw_title(const Game &g)
             skip |= text.find("スキップ") != std::string_view::npos;
         },
         [&](float x, float y, float w, float h, float) { rectangle(x, y, w, h); },
-        [&](float, float, float, float, float, Tint tint) { count(Shape::Line, tint); });
+        [&](float, float, float, float, float, Tint tint) { count(Shape::Line, tint); },
+        [&](const MenuElement &e)
+        {
+            assert(g.page == Page::MainMenu && g.menuTime >= .39f);
+            if (!e.text.empty())
+            {
+                rectangle(e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540);
+                start |= e.text == "作戦開始";
+            }
+        });
     assert(widgets <= 64);
     if (g.intro >= 2.3f)
         assert(logo.size() == (g.imageLogo ? 3u : 0u));

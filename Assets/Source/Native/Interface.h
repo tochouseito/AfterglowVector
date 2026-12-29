@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ArcadeMenu.h"
 #include "Course.h"
 #include "GameTypes.h"
 #include "TitleSequence.h"
@@ -15,12 +16,13 @@ namespace av
 class Interface final
 {
     /// @brief UI の固定キャンバスに合わせた座標系で描き、提出時に正規化する
-    template <class Label, class Bar, class Line> struct Canvas final
+    template <class Label, class Bar, class Line, class Menu> struct Canvas final
     {
         const Game &game;
         Label &label;
         Bar &bar;
         Line &line;
+        Menu &menu;
 
         /// @brief 連番や得点をゼロ埋め表示する
         static std::string digits(int a_value, int a_width = 0)
@@ -222,38 +224,6 @@ class Interface final
                 stroke(x, 400, x + side * 9, 409, 3, Tint::Gold);
                 stroke(x + side * 16, 400, x + side * 71, 400, 2, Tint::White);
             }
-        }
-
-        /// @brief 画面右半分を機体の展示に空ける
-        void main_menu() const
-        {
-            fallback_logo();
-            constexpr const char *k_menu[] = {"作戦開始", "大渓谷練習", "設定", "ランキング", "終了    Alt+F4"};
-            constexpr const char *k_tip[] = {"救援航空隊の先導機となり、５つの戦場を飛び抜けろ。",
-                                             "大渓谷を単独飛行。練習のスコアは記録されません。",
-                                             "画面と操縦の設定を変更します。",
-                                             "市街救援と雲上突破、それぞれの最高記録を表示します。",
-                                             "Alt+F4 またはウィンドウ右上の × で終了します。"};
-            for (int i = 0; i < 5; ++i)
-            {
-                const float t = game.menuTime;
-                const float start = .39f + i * .025f;
-                if (t < start)
-                    break;
-                float offset = 38 * (1 - TitleSequence::ease(t, start, start + .11f));
-                option(i, 64 - offset, 219 + i * 45.0f, 256, k_menu[i]);
-            }
-            if (game.menuTime < k_menuDuration)
-                return;
-
-            // 既存の選択枠の外側に光の両端を伸縮させる
-            float y = 219 + game.cursor * 45.f;
-            float spread = 16 + 10 * std::sin(3.2f * game.timer);
-            stroke(62, y - 4, 62 + spread, y - 4, 1.8f, Tint::Cyan);
-            stroke(322 - spread, y + 38, 322, y + 38, 1.8f, Tint::Cyan);
-            const bool notice = game.noticeTime > 0 && !game.notice.empty();
-            text(48, 478, 601, notice ? game.notice : k_tip[std::clamp(game.cursor, 0, 4)], 32);
-            text(664, 478, 248, game.pad ? "十字キー 選択   A 決定" : "↑ ↓  選択   Enter  決定", 32);
         }
 
         /// @brief 機体選択と発艦前の最終確認は同じ能力表を共有する
@@ -743,7 +713,8 @@ class Interface final
                 title();
                 break;
             case Page::MainMenu:
-                main_menu();
+                fallback_logo();
+                ArcadeMenu<Menu>{game, menu}.draw();
                 break;
             case Page::Select:
             case Page::Confirm:
@@ -816,10 +787,10 @@ class Interface final
 
   public:
     /// @brief Update 中に左上原点の正規化座標で文字・バー・線を描く。引数はこの呼出中だけ借用する
-    template <class Label, class Bar, class Line>
-    void draw(const Game &a_game, Label &&a_label, Bar &&a_bar, Line &&a_line) const
+    template <class Label, class Bar, class Line, class Menu>
+    void draw(const Game &a_game, Label &&a_label, Bar &&a_bar, Line &&a_line, Menu &&a_menu) const
     {
-        Canvas<Label, Bar, Line>{a_game, a_label, a_bar, a_line}.paint();
+        Canvas<Label, Bar, Line, Menu>{a_game, a_label, a_bar, a_line, a_menu}.paint();
     }
 };
 } // namespace av

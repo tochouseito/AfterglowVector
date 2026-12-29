@@ -18,7 +18,7 @@ struct Frame
 {
     std::vector<std::string> captions;
     std::array<int, 1 + static_cast<std::size_t>(av::Tint::Purple)> lines{};
-    int widgets{};
+    int widgets{}, decorations{}, arrows{};
 
     /// @brief 画面表示から期待する文言を検索する
     bool contains(std::string_view a_text) const
@@ -53,7 +53,29 @@ struct Frame
             assert(a_endX >= 0 && a_endX <= 1 && a_endY >= 0 && a_endY <= 1);
             ++lines[static_cast<std::size_t>(a_tint)];
         };
-        av::Interface{}.draw(a_game, label, bar, line);
+        const auto menu = [&](const av::MenuElement &e)
+        {
+            assert(a_game.page == av::Page::MainMenu && e.alpha > 0 && e.alpha <= 1);
+            if (!e.text.empty())
+            {
+                label(e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540, e.text);
+                return;
+            }
+            assert(e.count >= 2 && e.count <= 16 && (e.count > 2 || e.thickness > 0));
+            for (int i = 0; i < e.count; ++i)
+            {
+                assert(e.points[i].x >= 0 && e.points[i].x <= 960);
+                assert(e.points[i].y >= 0 && e.points[i].y <= 540);
+            }
+            if (e.count == 6 && e.rgb == 0xffae15)
+            {
+                ++arrows;
+                assert(std::abs(e.points[2].y - (234.5f + 47 * a_game.cursor)) < .01f);
+            }
+            ++decorations;
+        };
+        av::Interface{}.draw(a_game, label, bar, line, menu);
+        assert(decorations <= 4096);
         assert(widgets <= 64 && !captions.empty());
         assert(lines[static_cast<int>(av::Tint::Cyan)] <= 50);
         assert(lines[static_cast<int>(av::Tint::White)] <= 20);
@@ -69,7 +91,28 @@ void transitions()
     av::Game game;
     assert(Frame(game).contains("PRESS START BUTTON") && !Frame(game).contains("作戦開始"));
     game.page = av::Page::MainMenu;
-    assert(Frame(game).contains("Alt+F4") && !Frame(game).contains("PRESS START BUTTON"));
+    for (int choice = 0; choice < 5; ++choice)
+    {
+        game.cursor = choice;
+        for (bool pad : {false, true})
+        {
+            game.pad = pad;
+            game.timer = pad ? .9f : 0.f;
+            const Frame menu(game);
+            assert(menu.arrows == 1 && menu.contains("Alt+F4") && !menu.contains("PRESS START BUTTON"));
+            assert(menu.contains(pad ? "十字キー" : "Enter") && menu.contains("戻る"));
+            assert(!menu.contains(pad ? "Esc" : "十字キー"));
+            constexpr const char *tips[]{"救援航空隊", "単独飛行", "画面と操縦", "ハイスコア", "ウィンドウ"};
+            assert(menu.contains(tips[choice]));
+            for (auto name : {"作戦開始", "大渓谷練習", "設定", "ランキング", "終了"})
+                assert(menu.contains(name));
+        }
+    }
+    game.notice = "記録を保存できませんでした";
+    game.noticeTime = 2;
+    const Frame warning(game);
+    assert(warning.contains(game.notice) && !warning.contains("ウィンドウ") && warning.contains("戻る"));
+    game = {};
     game.page = av::Page::Settings;
     game.confirming = true;
     game.timer = 3.5f;

@@ -6,7 +6,9 @@
 #include "Session.h"
 #include "StageView.h"
 #include <Script/Behaviour.h>
+#include <array>
 #include <cstdlib>
+#include <span>
 
 namespace av
 {
@@ -21,6 +23,8 @@ class Director : public cue::Behaviour
     int m_frame{};
     int m_titleTick{-1};
     bool m_menuShot{};
+    int m_menuCursor{};
+    bool m_menuPad{};
     float m_confirmTime{};
 
     // 実機の定点検証専用。ゲーム内の保存、入力、ランキングを一切変更しない
@@ -30,8 +34,9 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
-        // T は起動、M は開始入力からの遷移を1/60秒単位で確認するための定点撮影
-        if (count == 6 && (name[0] == 'T' || name[0] == 'M'))
+        // T は起動、M と P は開始後の定点撮影。時刻の後ろの1桁で選択行を指定する
+        if ((count == 6 && (name[0] == 'T' || name[0] == 'M')) ||
+            (count == 7 && (name[0] == 'M' || name[0] == 'P') && name[5] >= '0' && name[5] <= '4'))
         {
             int tick = 0;
             for (int i = 1; i <= 4; ++i)
@@ -41,7 +46,9 @@ class Director : public cue::Behaviour
                 tick = tick * 10 + name[i] - '0';
             }
             m_titleTick = tick;
-            m_menuShot = name[0] == 'M';
+            m_menuShot = name[0] != 'T';
+            m_menuPad = name[0] == 'P';
+            m_menuCursor = count == 7 ? name[5] - '0' : 0;
             return true;
         }
         if (count != 2)
@@ -103,6 +110,30 @@ class Director : public cue::Behaviour
         display();
     }
 
+    /// @brief メニューの装飾と背景を持たない文字を同じ出力解像度で描く
+    void draw_menu(const MenuElement &e)
+    {
+        const cue::UIColor color{((e.rgb >> 16) & 255) / 255.f, ((e.rgb >> 8) & 255) / 255.f, (e.rgb & 255) / 255.f,
+                                 e.alpha};
+        if (!e.text.empty())
+        {
+            cue::UIStyle style{};
+            style.text = color;
+            style.background.a = 0;
+            style.padding = 0;
+            ui_label({e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540}, e.text,
+                     style);
+            return;
+        }
+        std::array<cue::math::float2, 16> points{};
+        for (int i = 0; i < e.count; ++i)
+            points[i] = {e.points[i].x / 960, e.points[i].y / 540};
+        if (e.count == 2)
+            ui_draw_line(points[0], points[1], color, e.thickness);
+        else
+            ui_polygon(std::span(points).first(e.count), color);
+    }
+
   public:
     void update() override = 0;
     void on_application_focus(bool a_focused) override
@@ -137,6 +168,8 @@ class Director : public cue::Behaviour
             {
                 // タイトルで1.5秒待ってから開始した場合の構図
                 g.page = Page::MainMenu;
+                g.cursor = m_menuCursor;
+                g.pad = m_menuPad;
                 g.timer = 1.5f + seconds;
                 g.menuTime = std::min(k_menuDuration, seconds);
             }
@@ -202,7 +235,8 @@ class Director : public cue::Behaviour
             g, [&](float x, float y, float w, float h, std::string_view text) { ui_label({x, y, w, h}, text); },
             [&](float x, float y, float w, float h, float value) { ui_bar({x, y, w, h}, value); },
             [&](float x, float y, float u, float v, float w, Tint color)
-            { m_view.line(game_object(), x, y, u, v, w, color); });
+            { m_view.line(game_object(), x, y, u, v, w, color); },
+            [&](const MenuElement &element) { draw_menu(element); });
         m_view.finish(game_object());
     }
 };
