@@ -33,7 +33,7 @@ int main()
     f.keys[static_cast<unsigned>(Key::Enter)] = press;
     s.update(av::controls(f), 1.f / 60);
     f.keys[static_cast<unsigned>(Key::Enter)] = cue::k_inputDown;
-    for (int t = 0; t < 60; ++t)
+    for (int t = 0; t < 115; ++t)
         s.update(av::controls(f), 1.f / 60);
     assert(s.g.page == av::Page::MainMenu && s.g.cursor == 0);
     f = {};
@@ -55,6 +55,8 @@ int main()
     };
     tap(B::A);
     assert(s.g.page == av::Page::MainMenu);
+    for (int tick = 0; tick < 110; ++tick)
+        s.update(av::controls(f), 1.f / 60);
     tap(B::B);
     assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration);
     s.start_intro();
@@ -62,6 +64,8 @@ int main()
     assert(s.g.page == av::Page::Title && s.g.intro == av::k_introDuration);
     tap(B::Start);
     assert(s.g.page == av::Page::MainMenu);
+    for (int tick = 0; tick < 110; ++tick)
+        s.update(av::controls(f), 1.f / 60);
     tap(B::Down);
     tap(B::A);
     tap(B::Right);

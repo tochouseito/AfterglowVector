@@ -245,11 +245,11 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
     {
         for (int i = 0; i < 5; ++i)
         {
-            const float start = .39f + i * .025f;
+            const float start = k_menuStart + i * .065f;
             if (game.menuTime < start)
                 return;
-            const float slide = 38 * (1 - TitleSequence::ease(game.menuTime, start, start + .11f));
-            row(i, 58.f + (game.cursor == i ? 12 : 0) - slide, 215 + i * 47.f);
+            const float slide = 26 * (1 - TitleSequence::ease(game.menuTime, start, start + .24f));
+            row(i, 40.f + (game.cursor == i ? 12 : 0) - slide, 166 + i * 47.f);
         }
         if (game.menuTime < k_menuDuration)
             return;

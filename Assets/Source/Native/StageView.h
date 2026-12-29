@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Hangar.h"
 #include "Session.h"
 #include "TitleLighting.h"
 #include <Script/Behaviour.h>
@@ -15,10 +16,9 @@ class StageView
         std::size_t used{}, visible{};
         bool full{};
     };
-    Pool m_pools[static_cast<size_t>(Shape::TitleWave) + 1][static_cast<size_t>(Tint::Purple) + 1];
+    Pool m_pools[static_cast<size_t>(Shape::Gear) + 1][static_cast<size_t>(Tint::Purple) + 1];
     View m_view;
     float m_fov{};
-    bool m_refracting{};
     using Object = cue::GameObject;
 
     static cue::math::floatTransform transform(V p, V size, V angles)
@@ -33,9 +33,10 @@ class StageView
     }
     void place(Object root, Shape shape, Tint tint, V p, V size, V angles = {}, const TitleLight *a_light = nullptr)
     {
-        constexpr const char *names[] = {"Box",    "Ball",    "Floor", "WallA",   "WallB",   "Pillar",     "Overhang",
-                                         "Player", "Fighter", "Line",  "PlayerB", "PlayerC", "Bomber",     "Boss",
-                                         "Heli",   "Drone",   "Ace",   "Ship",    "Logo",    "TitleLight", "TitleWave"};
+        constexpr const char *names[] = {"Box",      "Ball",       "Floor",     "WallA",  "WallB",   "Pillar",
+                                         "Overhang", "Player",     "Fighter",   "Line",   "PlayerB", "PlayerC",
+                                         "Bomber",   "Boss",       "Heli",      "Drone",  "Ace",     "Ship",
+                                         "Logo",     "TitleLight", "TitleWave", "Hangar", "Gear"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         auto &pool = m_pools[int(shape)][int(tint)];
@@ -64,30 +65,17 @@ class StageView
         }
     }
 
-    /// @brief START の外周波に背景の屈折を合わせる。メニューを即決した場合も必ず停止する
-    void refraction(Object root, const Game &g)
+    /// @brief ゲーム内の同一シーンで格納庫専用の描画プールに切り替える
+    void draw_hangar(Object root, const Game &g)
     {
-        const bool active = g.page == Page::MainMenu && g.menuTime < .52f;
-        if (!active && !m_refracting)
-            return;
-        auto obj = cue::script::require(root.find_by_name("TitleRefraction"));
-        if (!active)
-        {
-            cue::script::require(obj.stop_effect());
-            m_refracting = false;
-            return;
-        }
-        if (!m_refracting)
-        {
-            cue::script::require(obj.play_effect());
-            cue::script::require(obj.set_effect_speed(0));
-            m_refracting = true;
-        }
-        // Sprite の屈折量は中心から半径の約45%で最大になる
-        constexpr float z = 1.42f;
-        const float span = TitleLighting::diameter(g.menuTime / .52f, 610) * 2 * z * m_view.tangent / 540;
-        cue::script::require(obj.set_transform(transform(m_view.point(.5f, 212.f / 540, z), {span, span, span}, {})));
-        cue::script::require(obj.seek_effect(g.menuTime));
+        Hangar::draw(
+            g.timer, g.hangarImage,
+            [&](Shape shape, Tint tint, V pos, V size, V rot) { place(root, shape, tint, pos, size, rot); },
+            [&](V pos, V size, V rot, float alpha, V rgb)
+            {
+                TitleLight light{0, 0, 0, 0, 0, alpha, rgb};
+                place(root, Shape::TitleLight, Tint::White, pos, size, rot, &light);
+            });
     }
 
     /// @brief カメラに正対する光と波面を投影し、表面の発光だけを個別に制御する
@@ -223,11 +211,17 @@ class StageView
                            ((g.page == Page::Settings || g.page == Page::Quit) && g.previous == Page::MainMenu);
         m_view = s.flight.view;
         m_fov = g.fov;
-        if (front)
+        const bool hangar = g.page == Page::MainMenu && g.menuTime >= k_blackStart;
+        if (hangar)
+        {
+            m_fov = Hangar::k_fov;
+            Hangar::camera(m_view, g.timer);
+        }
+        else if (front)
         {
             m_fov = 50;
             m_view.eye = {0, 0, 0};
-            // 機体選択と設定にもメインメニューと同じ青空を使う
+            // 機体選択と設定にはタイトルと同じ青空を使う
             TitleSequence::from(g).orient(m_view, m_fov);
         }
         else if (g.page == Page::Launch || g.page == Page::Clear || g.page == Page::Transit)
@@ -247,7 +241,11 @@ class StageView
         cue::script::require(camera.set_transform(transform(m_view.eye, {1, 1, 1}, angles())));
         cue::script::require(camera.set_camera({m_fov * k_rad, .08f, 3500}));
         cue::script::require(camera.set_main_camera());
-        refraction(root, g);
+        if (hangar)
+        {
+            draw_hangar(root, g);
+            return;
+        }
         if (front)
         {
             if (title)

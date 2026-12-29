@@ -41,7 +41,9 @@ struct TitleLighting
         TitleLighting fx;
         if (seq.time < 2.86f)
             return fx;
-        const bool title = g.page == Page::Title;
+        const bool title = g.page == Page::Title || g.page == Page::MainMenu;
+        if (g.page == Page::MainMenu && g.menuTime >= k_blackStart)
+            return fx;
         const bool intro = seq.time < k_introDuration;
         const float t = seq.idle;
         const auto ease = TitleSequence::ease;
@@ -60,18 +62,6 @@ struct TitleLighting
             if (alpha > .003f)
                 draw(TitleLight{480, 212, d, d, 0, alpha, {}, true});
         };
-
-        // 開始時は二重の波面をその場に残し、前面の白い光だけを急速に減衰させる
-        if (!title && g.menuTime < k_menuDuration)
-        {
-            const float age = g.menuTime;
-            fx.flash = (1 - ease(age, .028f, .17f)) * 1.45f;
-            light(480, 212, 1260, 505, 0, .48f * (1 - ease(age, 0, .22f)), {1.45f, 1.8f, 2});
-            light(480, 212, 1620, 23, 0, .92f * (1 - ease(age, .015f, .23f)), {2, 2, 2});
-            wave(age, .52f, 610, 1);
-            wave(age - .065f, .51f, 492, .62f);
-            return fx;
-        }
 
         const float cycle = std::fmod(t, 7.2f);
         if (title)

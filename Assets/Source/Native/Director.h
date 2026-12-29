@@ -156,7 +156,11 @@ class Director : public cue::Behaviour
         std::array<cue::math::float2, 16> points{};
         for (int i = 0; i < e.count; ++i)
             points[i] = {e.points[i].x / 960, e.points[i].y / 540};
-        if (e.count == 2)
+        // 暗転幕は四辺の補間が画面内に入らないよう、描画領域の外側まで広げる
+        if (e.rgb == 0 && e.count == 4 && points[0].x == 0 && points[0].y == 0 && points[1].x == 1 &&
+            points[1].y == 0 && points[2].x == 1 && points[2].y == 1 && points[3].x == 0 && points[3].y == 1)
+            ui_rect({-.01f, -.01f, 1.02f, 1.02f}, color);
+        else if (e.count == 2)
             ui_draw_line(points[0], points[1], color, e.thickness);
         else
             ui_polygon(std::span(points).first(e.count), color);
@@ -184,6 +188,7 @@ class Director : public cue::Behaviour
                 m_session.start_intro();
             }
             m_session.g.imageLogo = game_object().find_by_name("Logo_White_0").has_value();
+            m_session.g.hangarImage = game_object().find_by_name("Hangar_White_0").has_value();
             m_started = true;
         }
         auto &s = m_session;

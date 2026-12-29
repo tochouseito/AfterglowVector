@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 
+#include "../Assets/Source/Native/Hangar.h"
 #include "../Assets/Source/Native/Interface.h"
 #include "../Assets/Source/Native/Session.h"
 #include "../Assets/Source/Native/TitleLighting.h"
@@ -65,45 +66,63 @@ void draw_title(const Game &g)
                 assert(fx.sweep > 0 && fx.sweep < 1);
         }
     }
+    const bool hangar = g.page == Page::MainMenu && g.menuTime >= k_blackStart;
+    if (hangar)
+    {
+        assert(lights == 0 && waves == 0 && fx.flash == 0);
+        Hangar::camera(view, g.timer);
+        int planes = 0, gear = 0, backdrops = 0;
+        Hangar::draw(
+            g.timer, g.hangarImage,
+            [&](Shape shape, Tint, V p, V size, V rot)
+            {
+                assert(valid(p) && valid(size) && valid(rot));
+                if (shape == Shape::Player || shape == Shape::Gear)
+                {
+                    assert(p.x == Hangar::k_position.x && rot.y == Hangar::k_yaw);
+                    planes += shape == Shape::Player;
+                    gear += shape == Shape::Gear;
+                }
+                backdrops += shape == Shape::Hangar;
+            },
+            [&](V p, V size, V rot, float alpha, V color)
+            {
+                assert(valid(p) && valid(size) && valid(rot) && valid(color) && alpha > 0 && alpha <= 1);
+                ++lights;
+            });
+        assert(planes == 1 && gear == 1 && backdrops == int(g.hangarImage) && lights <= 12);
+    }
     else
     {
-        if (g.menuTime == 0)
-            assert(fx.flash >= 1 && lights == 2);
-        if (g.menuTime > .09f && g.menuTime < .2f)
-            assert(waves == 2);
-        if (g.menuTime >= .17f)
-            assert(fx.flash == 0);
-        if (g.menuTime >= k_menuDuration)
-            assert(waves == 0 && fx.trail == -1);
-    }
-    sequence.orient(view, 50);
-    assert(view.forward.y > 0);
-    sequence.draw(
-        view,
-        [&](Shape shape, Tint tint, V p, V size, V rot)
-        {
-            assert(valid(p) && valid(rot) && valid(size) && size.x > 0 && size.y > 0 && size.s > 0);
-            if (shape == Shape::Logo)
+        sequence.orient(view, 50);
+        assert(view.forward.y > 0);
+        sequence.draw(
+            view,
+            [&](Shape shape, Tint tint, V p, V size, V rot)
             {
-                assert(g.imageLogo && g.intro > TitleSequence::k_writeStart);
-                const float aspect = tint == Tint::White ? 3.f : (tint == Tint::Steel ? 436.f / 149 : 480.f / 192);
-                assert(std::abs(size.x / size.y - aspect) < .001f);
-                logo[tint] = view.project(p);
-                const auto upper = view.project(offset(offset(p, view.right, -size.x / 2), view.up, size.y / 2));
-                const auto lower = view.project(offset(offset(p, view.right, size.x / 2), view.up, -size.y / 2));
-                widths[tint] = (lower.x - upper.x) * 960;
-                assert(upper.x > 0 && upper.y > 0 && lower.x < 1 && lower.y < 1);
-                if (g.page == Page::Title && g.intro == k_introDuration)
+                assert(valid(p) && valid(rot) && valid(size) && size.x > 0 && size.y > 0 && size.s > 0);
+                if (shape == Shape::Logo)
                 {
-                    // 影マスクの余白は4σ。外側の1σを除き、3σまでが開始案内の上に収まることを調べる
-                    const float margin = tint == Tint::Dark ? 6 * scale : 0;
-                    assert(lower.y * 540 - margin < 380);
+                    assert(g.imageLogo && g.intro > TitleSequence::k_writeStart);
+                    const float aspect = tint == Tint::White ? 3.f : (tint == Tint::Steel ? 436.f / 149 : 480.f / 192);
+                    assert(std::abs(size.x / size.y - aspect) < .001f);
+                    logo[tint] = view.project(p);
+                    const auto upper = view.project(offset(offset(p, view.right, -size.x / 2), view.up, size.y / 2));
+                    const auto lower = view.project(offset(offset(p, view.right, size.x / 2), view.up, -size.y / 2));
+                    widths[tint] = (lower.x - upper.x) * 960;
+                    assert(upper.x > 0 && upper.y > 0 && lower.x < 1 && lower.y < 1);
+                    if (g.page == Page::Title && g.intro == k_introDuration)
+                    {
+                        // 影マスクの余白は4σ。外側の1σを除き、3σまでが開始案内の上に収まることを調べる
+                        const float margin = tint == Tint::Dark ? 6 * scale : 0;
+                        assert(lower.y * 540 - margin < 380);
+                    }
+                    if (sequence.menu == 1)
+                        assert(lower.x < .54f && lower.y < 219.f / 540);
                 }
-                if (sequence.menu == 1)
-                    assert(lower.x < .54f && lower.y < 219.f / 540);
-            }
-            count(shape, tint);
-        });
+                count(shape, tint);
+            });
+    }
     if (!logo.empty())
     {
         assert(logo.size() == 3);
@@ -127,6 +146,7 @@ void draw_title(const Game &g)
                    std::abs(540 * (edge.y - face.y) - 2.5f * scale) < .01f);
         }
     }
+    float black = 0;
     int widgets = 0;
     bool start = false, skip = false, prompt = false;
     auto rectangle = [&](float x, float y, float w, float h)
@@ -138,6 +158,8 @@ void draw_title(const Game &g)
         g, [&](float, float, float, float, float, Tint tint) { count(Shape::Line, tint); },
         [&](const MenuElement &e)
         {
+            if (e.rgb == 0 && e.count == 4)
+                black = e.alpha;
             if (e.text.empty())
                 return;
             rectangle(e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540);
@@ -145,7 +167,7 @@ void draw_title(const Game &g)
                 assert(e.text.find("A F T E R") == std::string_view::npos);
             if (e.text == "作戦開始")
             {
-                assert(g.page == Page::MainMenu && g.menuTime >= .39f);
+                assert(g.page == Page::MainMenu && g.menuTime >= k_menuStart);
                 start = true;
             }
             prompt |= e.text == "PRESS START BUTTON";
@@ -153,7 +175,7 @@ void draw_title(const Game &g)
         });
     assert(widgets <= 64);
     if (g.intro >= 2.3f)
-        assert(logo.size() == (g.imageLogo ? 3u : 0u));
+        assert(logo.size() == (g.imageLogo && !hangar ? 3u : 0u));
     if (g.intro < 1.5f)
         assert(skip && !start);
     assert(prompt == (g.page == Page::Title && g.intro == k_introDuration));
@@ -163,20 +185,46 @@ void draw_title(const Game &g)
         assert((counts[{Shape::Player, Tint::White}] == int(sequence.menu > 0)));
         if (g.page == Page::Title)
             assert(!start);
-        if (sequence.menu == 1)
-            assert(start);
+        if (g.page == Page::MainMenu)
+        {
+            assert(start == (g.menuTime >= k_menuStart));
+            assert(black == TitleSequence::blackout(g.menuTime));
+            if (g.menuTime >= k_blackStart && g.menuTime <= k_hangarReveal)
+                assert(black == 1);
+            if (g.menuTime >= k_hangarVisible)
+                assert(black == 0);
+        }
     }
 }
 } // namespace
 
+/// @brief カメラの左右端で機首が選択行の右端、前輪が操作案内の上端を越えないことを確認する
+static void hangar_clearance()
+{
+    av::View craft;
+    craft.orient(-av::Hangar::k_yaw * av::k_rad, 0, 0, 50);
+    const auto nose = av::offset(av::Hangar::k_position, craft.forward, 6);
+    auto wheel = av::offset(av::Hangar::k_position, craft.forward, 3.24f);
+    wheel.y += av::Hangar::k_floor;
+    for (int i = 0; i < 600; ++i)
+    {
+        av::View camera;
+        av::Hangar::camera(camera, i * .1f);
+        assert(camera.project(nose).x * 960 > 375);
+        assert(camera.project(wheel).y * 540 < 475);
+    }
+}
+
 /// @brief 更新頻度、決定とキャンセル、演出中の入力遮断、復帰時の再生抑止を確認する
 int main()
 {
+    hangar_clearance();
     for (bool image : {false, true})
         for (int hz : {30, 60, 120})
         {
             Session s;
             s.g.imageLogo = image;
+            s.g.hangarImage = image;
             s.start_intro();
             float dt = 1.f / hz;
             Input input{};
@@ -198,10 +246,13 @@ int main()
             input.ok = true;
             s.update(input, dt);
             assert(s.g.page == Page::MainMenu && s.g.menuTime == 0);
-            for (int i = 0; i <= hz; ++i)
+            for (int i = 0; i <= hz * 2; ++i)
             {
                 draw_title(s.g);
-                s.update({}, dt);
+                Input repeat{};
+                repeat.ok = repeat.down = repeat.cancel = s.g.menuTime < k_menuDuration;
+                s.update(repeat, dt);
+                assert(s.g.page == Page::MainMenu && s.g.cursor == 0);
             }
             assert(s.g.menuTime == k_menuDuration);
             s.update(input, dt);

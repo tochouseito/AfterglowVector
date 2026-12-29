@@ -66,7 +66,7 @@ struct Frame
             if (a_game.page == av::Page::MainMenu && e.count == 6 && e.rgb == 0xffae15)
             {
                 ++arrows;
-                assert(std::abs(e.points[2].y - (234.5f + 47 * a_game.cursor)) < .01f);
+                assert(std::abs(e.points[2].y - (185.5f + 47 * a_game.cursor)) < .01f);
             }
             ++decorations;
         };

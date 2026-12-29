@@ -45,6 +45,9 @@ struct Pilot
         in.*a_button = true;
         step(in);
         step();
+        for (int tick = 0; g.page == Page::MainMenu && g.menuTime < av::k_menuDuration && tick < 110; ++tick)
+            step();
+        assert(g.page != Page::MainMenu || g.menuTime == av::k_menuDuration);
     }
 
     /// @brief 画面遷移が止まったときにテストを終了できるよう上限を設ける

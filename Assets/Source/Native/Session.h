@@ -241,7 +241,7 @@ struct Session
         case Page::Title:
             if (i.ok || i.start)
             {
-                // 空と光点の時間を引き継ぎ、ロゴと機体だけを移動する
+                // 暗転中も空と光点の時刻を維持する
                 const float idle = g.timer;
                 page(Page::MainMenu);
                 g.timer = idle;
@@ -249,7 +249,14 @@ struct Session
             }
             break;
         case Page::MainMenu:
-            g.menuTime = v ? k_menuDuration : std::min(k_menuDuration, g.menuTime + dt);
+            if (g.menuTime < k_menuDuration)
+            {
+                // 暗転中の連打で出撃や終了が確定しないよう、表示後の新しい入力だけを受け付ける
+                g.menuTime = std::min(k_menuDuration, g.menuTime + dt);
+                if (k_menuDuration - g.menuTime < .0001f)
+                    g.menuTime = k_menuDuration;
+                break;
+            }
             select(5, v);
             g.previous = Page::MainMenu;
             if (i.cancel)

@@ -200,7 +200,7 @@ class Interface final
             const float underline = TitleSequence::ease(game.intro, 2.24f, 3.33f);
             if (underline > .01f)
                 strip(64 + 110 * large, 148 + 137 * large, 306 * (1 + large) * underline, 3);
-            if ((game.page == Page::MainMenu || game.page == Page::Credits) && game.menuTime >= k_menuDuration)
+            if (game.page == Page::Credits && game.menuTime >= k_menuDuration)
                 text(64, 154, 306, "A F T E R G L O W    V E C T O R", 34);
         }
 
@@ -781,7 +781,10 @@ class Interface final
                 title();
                 break;
             case Page::MainMenu:
-                fallback_logo();
+                if (game.menuTime < k_blackStart)
+                    fallback_logo();
+                if (game.menuTime < k_hangarVisible)
+                    ui.path(0, TitleSequence::blackout(game.menuTime), {{0, 0}, {960, 0}, {960, 540}, {0, 540}});
                 ui.draw();
                 break;
             case Page::Select:

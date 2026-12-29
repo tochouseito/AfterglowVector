@@ -24,9 +24,14 @@ struct TitleSequence
     /// @brief 立体ロゴと線画で同じ移動曲線を使う
     static TitleSequence from(const Game &g)
     {
-        const float progress =
-            g.page == Page::Credits ? 1.f : (g.page == Page::MainMenu ? ease(g.menuTime, .065f, .56f) : 0.f);
+        const float progress = g.page == Page::Credits ? 1.f : 0.f;
         return {g.intro, g.timer, g.imageLogo, progress};
+    }
+
+    /// @brief 完全な黒の間に格納庫へ切り替え、裏側の交換を見せない
+    static float blackout(float time)
+    {
+        return ease(time, 0, k_blackStart) * (1 - ease(time, k_hangarReveal, k_hangarVisible));
     }
 
     /// @brief 中央にせり出したロゴを着地させ、開始入力で左上に収める

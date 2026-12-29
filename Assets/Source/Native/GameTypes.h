@@ -53,7 +53,9 @@ enum class Shape
     Ship,
     Logo,
     TitleLight,
-    TitleWave
+    TitleWave,
+    Hangar,
+    Gear
 };
 enum class Tint
 {
@@ -143,13 +145,14 @@ struct Settings
     bool vsync{true}, invert{}, bank{true}, rumble{true};
 };
 inline constexpr float k_introDuration = 4.5f;
-inline constexpr float k_menuDuration = .6f;
+inline constexpr float k_blackStart = .5f, k_hangarReveal = .8f, k_hangarVisible = 1.6f;
+inline constexpr float k_menuStart = 1.3f, k_menuDuration = 1.8f;
 struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
     float intro = k_introDuration;
     float menuTime = k_menuDuration;
-    bool imageLogo{};
+    bool imageLogo{}, hangarImage{};
     Page page{Page::Title}, previous{Page::Title};
     int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, stageBaseline{},
         best{};
