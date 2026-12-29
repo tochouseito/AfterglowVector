@@ -56,17 +56,20 @@ def put(path, data):
         tmp.replace(path)
 
 
-def material(root, name, value, texture=None, metal_map=None, factors=None):
+def material(root, name, value, texture=None, metal_map=None, factors=None, emission_map=None):
     r, g, b, glow = value
     metal = .28 if name in ("Steel", "Navy", "Hull", "Canopy") else .02
     rough = .27 if name in ("Glass", "Canopy", "Sea") else .67
     if factors:
         metal, rough = factors
+    er, eg, eb = (1, 1, 1) if emission_map else (r*glow, g*glow, b*glow)
     text = (f"version=5\nassetId={asset_id('mat/' + name)}\ntype=Material\n"
             f"baseColor={r},{g},{b},1\nmetallic={metal}\nroughness={rough}\n"
             "alphaMode=opaque\nalphaCutoff=0.5\n"
-            f"emissiveR={r*glow:.5f}\nemissiveG={g*glow:.5f}\nemissiveB={b*glow:.5f}\n"
+            f"emissiveR={er:.5f}\nemissiveG={eg:.5f}\nemissiveB={eb:.5f}\n"
             "normalScale=1\nocclusionStrength=1\nanisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n")
+    if emission_map:
+        text += f"emissiveTexture={emission_map}\n"
     if texture:
         text += f"baseColorTexture={texture}\n"
     if metal_map:
@@ -114,9 +117,9 @@ class Model:
             raise ValueError("厚みがないメッシュ")
         return center, size
 
-    def write(self, root, name):
+    def write(self, root, name, frame=None):
         # CueEngine CUEMODL2。各スロットの三角形を連続させ、属性は SoA で出力
-        center, size = self.bounds()
+        center, size = frame or self.bounds()
         pos = [tuple((p-c)/w for p, c, w in zip(v, center, size)) for v in self.points]
         normals = [unit(tuple(n*w for n, w in zip(v, size))) for v in self.normals]
         slots, parts, indices = bytearray(), bytearray(), []
@@ -623,7 +626,95 @@ budget=0,0,0,0,0"""
     put(scene_path, text)
 
 
+def landing_gear(root):
+    # ツバメの機体中心を共通原点とする。ローカル -Z が機首、床面は -2.46 m。
+    model = Model()
+    material(root, "WheelRubber", (.008, .011, .017, 0))
+    material(root, "Strut", (.52, .57, .62, .05), factors=(.63, .32))
+
+    material(root, "Chock", (.79, .38, .014, .03))
+
+    def axle(x, y, z, profile, vertical=False, rake=0):
+        prev = None
+        for t, radius, mat in profile:
+            ring = []
+            for i in range(24):
+                a = i * math.pi / 12
+                u, v = radius * math.cos(a), radius * math.sin(a)
+                ring.append((x+v, y+t, z+u+t*rake) if vertical else (x+t, y+u, z+v))
+            if prev:
+                join_rings(model, prev, ring, mat)
+            else:
+                model.face(mat, *reversed(ring))
+            prev = ring
+        model.face(mat, *ring)
+
+    for x, z in ((0, -3.24), (-.86, 1.42), (.86, 1.42)):
+        front = x == 0
+        radius = .235 if front else .322
+        y = -2.46 + radius
+        axle(x, y, z, [(0, .062, "Steel"), (.29, .062, "Strut"), (.30, .082, "Steel"),
+                        (.42, .082, "Strut"), (.43, .045, "Steel"), (.63, .045, "White"),
+                        (.64, .079, "Steel"), (1.47, .079, "Strut")], True)
+        axle(x, y, z, [(-.19, .055, "Steel"), (.19, .055, "Strut")])
+        # 斜めの支えと緩衝器のカラー
+        axle(x, y+.33, z, [(0, .029, "Steel"), (.32, .029, "Strut"), (.33, .043, "Steel"),
+                            (1.05, .043, "Strut")], True, .58 if front else -.54)
+        for height in (.31, .4, .65, .78):
+            axle(x, y+height, z, [(0, .095, "Steel"), (.035, .095, "Steel")], True)
+        if front:
+            axle(x, y+.71, z, [(-.25, .04, "Steel"), (.25, .04, "Steel")])
+            for side in (-.21, .21):
+                axle(x+side, y+.71, z, [(-.052, .087, "Steel"), (.052, .087, "Strut")])
+        for offset in ((-.135, .135) if front else (0,)):
+            h = .078 if front else .124
+            axle(x+offset, y, z, [
+                (-h*1.08, radius*.41, "Strut"), (-h, radius*.51, "Steel"),
+                (-h, radius*.86, "WheelRubber"), (-h*.72, radius, "WheelRubber"),
+                (h*.72, radius, "WheelRubber"), (h, radius*.86, "WheelRubber"),
+                (h, radius*.51, "WheelRubber"), (h*1.08, radius*.41, "Steel"),
+                (h*1.08, radius*.21, "Strut"), (h*1.15, radius*.2, "Steel")])
+            for i in range(8):
+                theta = math.pi*i/4
+                axle(x+offset, y+.32*radius*math.cos(theta), z+.32*radius*math.sin(theta),
+                     [(-1.13*h, .011, "WheelRubber"), (1.13*h, .011, "WheelRubber")])
+        for side in (-1, 1):
+            chock = box("Chock")
+            width = .28 if front else .19
+            for i in range(0, len(chock.points), 4):
+                model.face("Chock", *((x+u*width, -2.40+v*.06, z+side*(radius+.03)+w*(.084-.025*v))
+                                     for u,v,w in chock.points[i:i+4]))
+    model.write(root, "Gear_White", ((0, 0, 0), (8, 6, 12)))
+
+
+def hangar(root, art):
+    # 機体とメニューを含まない専用背景。非公開素材がない環境では空と幾何形状で代替する。
+    path = root / "Scenes/Main.cuescene"
+    scene_text = path.read_text(encoding="utf-8")
+    landing_gear(root)
+    models = ["Gear_White"]
+    source = (art or PROJECT.parent / "AfterglowVectorAssets/Art") / "Hangar/Bay02.png"
+    if source.is_file():
+        payload = source.read_bytes()
+        if not payload.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("格納庫の背景が未取得です。素材リポジトリで git lfs pull を実行してください。")
+        tid = asset_id("texture/Bay02")
+        put(root / "Textures/Bay02.png", payload)
+        put(root / "Textures/Bay02.png.cuemeta", f"version=1\nassetId={tid}\ntype=Texture\ncolorSpace=sRGB\n")
+        material(root, "Bay02", (0, 0, 0, 0), emission_map=tid)
+        logo_plate("Bay02").write(root, "Hangar_White")
+        models.append("Hangar_White")
+    for name in models:
+        label = name + "_0"
+        if f"\nname={label}\n" not in scene_text:
+            scene_text += (f"\n[object {asset_id('object/' + label)}]\nname={label}\nactive=true\n"
+                           "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
+                           f"mesh.assetId={asset_id('mesh/' + name)}\n")
+    put(path, scene_text)
+
+
 def title_logo(root, art=None):
+    hangar(root, art)
     title_lights(root)
     # 原画をそのまま格納する。素材を持たない単体ビルドは線画のロゴに戻せる。
     png = (art or PROJECT.parent / "AfterglowVectorAssets" / "Art") / "HUD/AfterglowVectorLogo.png"
@@ -690,6 +781,7 @@ def generate(root, art=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--hangar-only", action="store_true", help="格納庫の背景と脚だけを登録する")
     modes.add_argument("--logo-only", action="store_true", help="既存のシーンにタイトル画像を登録する")
     modes.add_argument("--sky-only", action="store_true", help="既存のモデルを変更せず空を変換する")
     parser.add_argument("--output", type=Path)
@@ -698,7 +790,9 @@ if __name__ == "__main__":
     out = (args.output or (LOCAL if args.art else PUBLIC)).resolve()
     if args.art and out.is_relative_to(PROJECT) and out != LOCAL:
         parser.error("非公開の素材は公開用ディレクトリとは別の場所へ出力してください")
-    if args.logo_only:
+    if args.hangar_only:
+        hangar(out, args.art)
+    elif args.logo_only:
         title_logo(out, args.art)
     elif args.sky_only:
         skybox(out, args.art)
