@@ -597,6 +597,58 @@ class Interface final
                 hint("Enter   長押しでスキップ", "A   長押しでスキップ");
         }
 
+        /// @brief 出撃前には両経路を走査し、分岐後は決定した列だけに色を残す
+        void route_map() const
+        {
+            const bool preview = game.page == Page::Launch, branching = game.page == Page::Branch;
+            const int route = branching ? game.cursor + 1 : game.stage <= 2 ? 0 : game.route;
+            const float scan = preview ? TitleSequence::ease(game.timer, 10.2f, 13.6f) : 1.f;
+            const float y = preview ? 397.f : 410.f;
+            auto map = ui;
+            if (preview)
+                map.opacity = TitleSequence::ease(game.timer, 10, 10.4f) - TitleSequence::ease(game.timer, 15.5f, 16);
+            map.plate(31, y - 54, 898, 108, k_ink, .93f);
+            map.band(33, y - 55, 893, 2, k_cyan);
+            constexpr float x[] = {0, 52, 212, 390, 390, 569, 569, 757};
+            const auto lane = [](int n) { return n == 3 || n == 5 ? 1 : n == 4 || n == 6 ? 2 : 0; };
+            const auto row = [&](int n) { return y + (lane(n) == 1 ? -23.f : lane(n) == 2 ? 23.f : 0); };
+            const auto active = [&](int n) { return !route || !lane(n) || route == lane(n); };
+            const auto link = [&](int a, int b)
+            {
+                const float x0 = x[a] + 124, x1 = x[b] + 6;
+                float y0 = row(a), y1 = row(b);
+                map.path(k_pale, .32f, {{x0, y0}, {x1, y1}}, 2);
+                const float t = std::clamp((52 + 705 * scan - x0) / (x1 - x0), 0.f, 1.f);
+                if (t > 0 && active(a) && active(b))
+                    map.path(k_cyan, 1, {{x0, y0}, {x0 + (x1 - x0) * t, y0 + (y1 - y0) * t}}, 3);
+            };
+            link(1, 2);
+            for (int i : {3, 4})
+            {
+                link(2, i);
+                link(i, i + 2);
+                link(i + 2, 7);
+            }
+            for (int n = 1; n <= 7; ++n)
+            {
+                const bool here = n == game.stage;
+                const bool on = active(n) && 52 + 705 * scan >= x[n];
+                const float top = row(n) - 17;
+                const unsigned c = here ? k_amber : on ? k_cyan : k_pale;
+                map.band(x[n], top, 125, 34, c, here ? 1 : on ? .88f : .21f);
+                if (!here)
+                    map.band(x[n] + 2, top + 2, 121, 30, 0x092140, .97f);
+                map.caption(x[n] + 11, top, 117, digits(n, 2) + " " + k_stage[n], here ? k_ink : c, here);
+            }
+            if (preview)
+            {
+                map.band(40, y - 93, 434, 35, k_cyan);
+                map.caption(60, y - 93, 408, "FLIGHT PLAN    /    全５区間    64 km", k_ink, true);
+                map.band(504, y - 93, 408, 35, k_ink, .96f);
+                map.caption(533, y - 93, 376, "大渓谷の先で２つの航路に分岐", k_white);
+            }
+        }
+
         /// @brief 右岸に入る前に操作の要点を予告する
         void launch() const
         {
@@ -639,6 +691,7 @@ class Interface final
                     ui.caption(x + 61, y, 314, label, step == 2 ? k_pale : k_white);
                 }
             }
+            route_map();
             advance(4, false);
             hint("← →   進路変更     /     Enter   決定", "十字キー左右   進路変更     /     A   決定");
         }
@@ -830,7 +883,9 @@ class Interface final
                 break;
             case Page::Clear:
                 header("STAGE CLEAR", stage());
-                text(48, 384, 327, "SCORE    " + digits(game.points, 8), 42, k_amber, true);
+                text(48, 290, 327, "SCORE    " + digits(game.points, 8), 42, k_amber, true);
+                if (!game.practice)
+                    route_map();
                 advance(2, true);
                 break;
             case Page::Grade:
@@ -843,6 +898,7 @@ class Interface final
                 break;
             case Page::Transit:
                 header("次の空域へ", stage());
+                route_map();
                 advance(2, false);
                 break;
             case Page::Ending:
