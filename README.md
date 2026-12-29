@@ -19,7 +19,7 @@ Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShel
 公開版で空を初めて生成する際は [FFmpeg](https://ffmpeg.org/download.html) を PATH に追加してください。制作素材リポジトリに原本がない場合は Poly Haven の CC0 素材を curl.exe で取得します。[素材と変換手順](Docs/Assets.md)を参照してください。
 CueEngine Hub に `0.1.0-preview.63` をインストールし、ゲームのルートで次を実行してください。初回は仮モデルやシーンを自動生成します。ゲーム単体でビルドでき、非公開素材へのアクセスは不要です。
 
-ロゴ原画のある環境では、文字の光沢、シアンの発光、矢印の噴射と残光を表示します。原画のない環境では線画で表示します。START 入力時のフラッシュと衝撃波は共通です。既存の制作素材版を使う場合は、素材側も #19 のデータに更新してください。
+ロゴ原画のある環境では、文字の光沢、シアンの発光、矢印の噴射と残光を表示します。原画のない環境では線画で表示します。START で暗転し、空母格納庫で駐機中のツバメと左側のメニューを表示します。操作受付は1.8秒後です。機体選択には従来の青空を使います。制作素材版では素材側も #22 のデータに更新してください。格納庫の背景原画がない新規ビルドでは簡易格納庫を表示します。
 
 ```powershell
 pwsh -NoProfile -File Tools/Build.ps1
@@ -62,7 +62,7 @@ pwsh -NoProfile -File Tools/Test.ps1
 pwsh -NoProfile -File Tools/TestStorage.ps1
 pwsh -NoProfile -File Tools/Capture.ps1 -Stage 2 -Frames 400
 pwsh -NoProfile -File Tools/Capture.ps1 -TitleTick 210 -Frames 4
-pwsh -NoProfile -File Tools/Capture.ps1 -MenuTick 36 -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -MenuTick 120 -Frames 4
 pwsh -NoProfile -File Tools/Capture.ps1 -Screen 2 -Frames 4
 ```
 
@@ -70,7 +70,7 @@ pwsh -NoProfile -File Tools/Capture.ps1 -Screen 2 -Frames 4
 既定の場所に SDK がある場合は、入力データの変換も検証します。
 保存試験は Build.ps1 実行後、専用の検証領域を使って3プロセスで書込・読込・破損復旧を確認します。
 定点撮影はビルド済みの製品版が必要です。`-Stage 0` は通常起動、1〜7 は各面の固定開始点です。
-`-TitleTick` は起動からの時刻を1/60秒単位で固定します。0 は起動、270 からはタイトルでの入力待ちです。`-MenuTick` はタイトルで1.5秒待ってから開始ボタンを押した時点を 0 とし、36 でメニューが揃います。`-MenuCursor 0` から `4` で上から順に選択行を指定し、`-MenuPad` を付けるとゲームパッド用の案内を表示します。`-Screen` では [画面番号の一覧](Docs/Validation.md) から固定画面を選べます。`-ScreenPad` を付けるとパッド向けの表示になります。`-Stage`、`-TitleTick`、`-MenuTick`、`-Screen` はいずれか一つを指定してください。
+`-TitleTick` は起動からの時刻を1/60秒単位で固定します。0 は起動、270 からはタイトルでの入力待ちです。`-MenuTick` はタイトルで1.5秒待ってから開始ボタンを押した時点を 0 とし、30～48 が暗転、78 で項目が現れ始め、108 でメニューが揃います。`-MenuCursor 0` から `4` で上から順に選択行を指定し、`-MenuPad` を付けるとゲームパッド用の案内を表示します。`-Screen` では [画面番号の一覧](Docs/Validation.md) から固定画面を選べます。`-ScreenPad` を付けるとパッド向けの表示になります。`-Stage`、`-TitleTick`、`-MenuTick`、`-Screen` はいずれか一つを指定してください。
 `Intermediate` に最終描画の PPM とレポートを出力します。グラフィックスパスの GPU 時間には CPU の処理や表示待ちを含みません。
 
 [素材の出所とローカル版](Docs/Assets.md) ・ [実装と検証範囲](Docs/Validation.md) ・ [マイルストーン](https://github.com/tochouseito/AfterglowVector/milestones)

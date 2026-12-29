@@ -54,7 +54,21 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 `Tools/TitleMaterials.py` が Preview 63 の Material Graph を生成します。正面のグラフは32命令です。原画の赤と青の差から橙の矢印とシアンの文字を分け、光沢位置、残光位置、発光色、フラッシュを個別に変えます。ロゴを差し替える際は `TitleLighting.h` の矢印の高さと先端位置も合わせます。
 
-光芒は `TitleLight` を最大12枚、波面は `TitleWave` を最大2枚使います。いずれもカメラ正面の板で、透明度をグラフで計算します。開始時のみ `TitleRefraction.cuefx` で背後の空を屈折させます。ロゴを再生成すると、この3種類もシーンへ登録されます。
+光芒は `TitleLight` を最大12枚、波面は `TitleWave` を最大2枚使います。いずれもカメラ正面の板で、透明度をグラフで計算します。START 後は黒いフェードで格納庫に切り替えます。従来の `TitleRefraction.cuefx` は既存データとの互換性のため登録のみ行います。
+
+## 空母の格納庫
+
+素材側の `Art/Hangar/Bay02.png` は本作用に生成した無人の格納庫です。機体・車輪・UI は含みません。奥の板に自己発光テクスチャとして表示し、手前に飛行用のツバメと専用の脚を置きます。接地影と橙色灯は既存の発光板の色と透明度を使います。撮影範囲に合わせた背景のため、カメラの横移動は中心から左右0.23 mに制限しています。
+
+専用データのみ再生成する場合はゲームのルートで次のコマンドを実行します。
+
+```powershell
+foreach ($target in 'Content', 'Public') {
+    python -B Tools/GenerateAssets.py --hangar-only --art ../AfterglowVectorAssets/Art --output "../AfterglowVectorAssets/$target"
+}
+```
+
+制作素材のない環境での新規生成では床と梁の簡易モデルに切り替わります。
 
 ## 手元の制作素材
 
