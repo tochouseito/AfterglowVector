@@ -607,20 +607,29 @@ class Interface final
             auto map = ui;
             if (preview)
                 map.opacity = TitleSequence::ease(game.timer, 10, 10.4f) - TitleSequence::ease(game.timer, 15.5f, 16);
+            if (map.opacity <= 0)
+                return;
             map.plate(31, y - 54, 898, 108, k_ink, .93f);
             map.band(33, y - 55, 893, 2, k_cyan);
-            constexpr float x[] = {0, 52, 212, 390, 390, 569, 569, 757};
+            constexpr float x[] = {0, 52, 207, 372, 372, 538, 538, 757};
+            const auto width = [](int n) { return n == 5 || n == 6 ? 168.f : 125.f; };
             const auto lane = [](int n) { return n == 3 || n == 5 ? 1 : n == 4 || n == 6 ? 2 : 0; };
             const auto row = [&](int n) { return y + (lane(n) == 1 ? -23.f : lane(n) == 2 ? 23.f : 0); };
             const auto active = [&](int n) { return !route || !lane(n) || route == lane(n); };
             const auto link = [&](int a, int b)
             {
-                const float x0 = x[a] + 124, x1 = x[b] + 6;
+                const float x0 = x[a] + width(a) + 6, x1 = x[b] + 6;
                 float y0 = row(a), y1 = row(b);
                 map.path(k_pale, .32f, {{x0, y0}, {x1, y1}}, 2);
                 const float t = std::clamp((52 + 705 * scan - x0) / (x1 - x0), 0.f, 1.f);
                 if (t > 0 && active(a) && active(b))
                     map.path(k_cyan, 1, {{x0, y0}, {x0 + (x1 - x0) * t, y0 + (y1 - y0) * t}}, 3);
+                if (game.page == Page::Transit && b == game.stage && active(a))
+                {
+                    const float u = TitleSequence::ease(game.timer, .1f, 2.3f);
+                    const float px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u;
+                    map.path(k_amber, 1, {{px - 7, py - 7}, {px + 9, py}, {px - 7, py + 7}, {px - 3, py}});
+                }
             };
             link(1, 2);
             for (int i : {3, 4})
@@ -635,10 +644,10 @@ class Interface final
                 const bool on = active(n) && 52 + 705 * scan >= x[n];
                 const float top = row(n) - 17;
                 const unsigned c = here ? k_amber : on ? k_cyan : k_pale;
-                map.band(x[n], top, 125, 34, c, here ? 1 : on ? .88f : .21f);
+                map.band(x[n], top, width(n), 34, c, here ? 1 : on ? .88f : .21f);
                 if (!here)
-                    map.band(x[n] + 2, top + 2, 121, 30, 0x092140, .97f);
-                map.caption(x[n] + 11, top, 117, digits(n, 2) + " " + k_stage[n], here ? k_ink : c, here);
+                    map.band(x[n] + 2, top + 2, width(n) - 4, 30, 0x092140, .97f);
+                map.caption(x[n] + 11, top, width(n) - 8, digits(n, 2) + " " + k_stage[n], here ? k_ink : c, here);
             }
             if (preview)
             {
@@ -657,6 +666,8 @@ class Interface final
                                             "装甲を生かし正面から突破せよ"};
             auto panel = ui;
             panel.opacity = TitleSequence::ease(game.timer, 3, 3.5f) - TitleSequence::ease(game.timer, 9.5f, 10);
+            if (panel.opacity <= 0)
+                return;
             const float x = 36 + 18 * (1 - panel.opacity);
             panel.plate(x, 120, 310, 280, k_ink, .94f);
             panel.band(x, 90, 292, 44, k_cyan);
@@ -923,9 +934,14 @@ class Interface final
                 break;
             case Page::Launch:
                 launch();
+                if (game.timer > 24.86f)
+                    ui.path(k_white, TitleSequence::ease(game.timer, 24.86f, k_sortieEnd),
+                            {{0, 0}, {960, 0}, {960, 540}, {0, 540}});
                 break;
             case Page::Fly:
                 flight();
+                if (game.launchFlash > 0)
+                    ui.path(k_white, game.launchFlash / .18f, {{0, 0}, {960, 0}, {960, 540}, {0, 540}});
                 break;
             case Page::Pause:
                 pause();
@@ -959,7 +975,7 @@ class Interface final
             case Page::Transit:
                 header("次の空域へ", stage());
                 route_map();
-                advance(2, false);
+                advance(k_transit, false);
                 break;
             case Page::Ending:
             {

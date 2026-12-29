@@ -17,7 +17,7 @@ inline bool preview_screen(Session &a_session, int a_number, bool a_pad)
     if (a_number < 0 || a_number >= static_cast<int>(k_pages.size()))
         return false;
     auto &g = a_session.g;
-    a_session.stage(2);
+    a_session.stage(k_pages[a_number] == Page::Launch ? 1 : 2);
     a_session.page(k_pages[a_number]);
     g.pad = a_pad;
     g.timer = .8f;

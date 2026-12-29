@@ -1,5 +1,20 @@
 # 実装と検証範囲
 
+## 空母からの発艦
+
+機体選択からの移動は `Sortie.h` が担当します。通常は0〜3秒で牽引開始、3〜10秒で機体紹介と昇降、10〜16秒で全航路、16〜21秒で先導任務、21〜23秒で射出準備、最後の2秒で発艦します。射出時は短い白いフラッシュで飛行中の視点に切り替えます。練習は20秒地点、再挑戦は23秒地点から始まります。飛行前はスコア、戦闘と任務の時計を進めません。
+
+`-LaunchTick` は演出の時刻を60分の1秒単位で指定します。`-Craft` は0がツバメ、1がミサゴ、2がイヌワシです。公開モデルの確認時は `-LocalArt` を外します。
+
+```powershell
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 395 -Craft 1 -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 830 -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 1320 -Practice -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 1430 -Craft 2 -Frames 4
+```
+
+`TitleChecks` は毎秒60回の標本で昇降機の開口、機体中心の投影、脚と甲板の描画、ライト上限を確認します。`InterfaceChecks` は同じ間隔で表示範囲と全7空域の表示を検査します。`SessionChecks` は機体決定の押しっぱなし、離してからの長押し、通常・練習・再挑戦・次の空域への移動を確認します。
+
 ## 実行の仕組み
 
 CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼び出します。

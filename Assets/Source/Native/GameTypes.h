@@ -154,6 +154,7 @@ inline constexpr float k_introDuration = 4.5f;
 inline constexpr float k_blackStart = .5f, k_hangarReveal = .8f, k_hangarVisible = 1.6f;
 inline constexpr float k_menuStart = 1.3f, k_menuDuration = 1.8f;
 inline constexpr float k_hangarDuration = 1.1f;
+inline constexpr float k_sortieEnd = 25, k_shoot = 23, k_transit = 5;
 struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
@@ -173,7 +174,7 @@ struct Game
         noticeTime{};
     bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
     bool confirming{}, changingSize{};
-    float resume{}, sortieIdle{}, skipProgress{};
+    float resume{}, sortieIdle{}, skipProgress{}, launchFlash{};
     int terrainDamage{};
     std::string notice{}, radio{};
     float radioTime{};

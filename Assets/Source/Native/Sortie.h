@@ -9,8 +9,8 @@ struct Sortie
 {
     static constexpr float k_heading = 126.8699f;
     static constexpr float k_floor = Hangar::k_position.y + Hangar::k_floor;
-    static constexpr float k_launch = 23.f;
-    static constexpr float k_end = 25.f;
+    static constexpr float k_launch = k_shoot;
+    static constexpr float k_end = k_sortieEnd;
     float time{}, tow{}, lift{}, taxi{}, along{}, across{}, yaw{}, run{}, air{};
 
     static V bay(float x, float z, float h)
@@ -42,12 +42,12 @@ struct Sortie
     {
         const float f0 = Hangar::camera(view, a_idle + time, 1);
         const float enter = TitleSequence::ease(time, 0, 1.65f);
-        const float emerge = TitleSequence::ease(time, 7.9f, 11.8f);
-        const float profile = TitleSequence::ease(time, 2, 4) - TitleSequence::ease(time, 8.5f, 10.5f);
+        const float emerge = TitleSequence::ease(time, 7.8f, 11.2f);
+        const float profile = TitleSequence::ease(time, 1.8f, 3.4f) - TitleSequence::ease(time, 8.5f, 10.5f);
         const float wide = TitleSequence::ease(time, 9, 12) - TitleSequence::ease(time, 15.5f, 17);
         const float tail = TitleSequence::ease(time, 15.5f, 21.8f);
-        const float turn = -1.02f + .95f * TitleSequence::ease(time, 3.2f, 10) + 1.6407963f * tail;
-        const float radius = 10.3f - 2.5f * TitleSequence::ease(time, 1.6f, 3.6f) + 8.4f * emerge + 1.8f * tail;
+        const float turn = -1.02f + .95f * TitleSequence::ease(time, 5.2f, 12.3f) + 1.6407963f * tail;
+        const float radius = 10.3f - 1.15f * TitleSequence::ease(time, 1.6f, 3.6f) + 7.05f * emerge + 1.8f * tail;
         const V p = position();
         const float dx = radius * std::sin(turn), dz = -radius * std::cos(turn);
         const V eye = offset(p, {.8f * dx - .6f * dz, 1.18f + 3.6f * emerge - .78f * tail, .6f * dx + .8f * dz});
@@ -56,9 +56,10 @@ struct Sortie
         view.eye = offset(view.eye, {std::sin(113 * time), std::cos(82 * time), 0}, .036f * a_shake * impulse);
         const V d = offset(p, view.eye, -1);
         const float pitch = std::atan2(d.y, std::hypot(d.x, d.s)) - .13f * wide;
-        const float fov = std::lerp(f0, 58.f + 7.f * profile - 14.f * wide, enter) + 11 * impulse;
-        view.orient(std::lerp(view.yaw, std::atan2(d.x, d.s) - .24f * profile, enter),
-                    std::lerp(view.pitch, pitch, enter) + .24f * tail, 0, fov);
+        const float fov = std::lerp(f0, 58.f + 21.f * profile - 14.f * wide, enter) + 11 * impulse;
+        view.orient(std::lerp(view.yaw,
+                              std::atan2(d.x, d.s) - (.44f - .14f * TitleSequence::ease(time, 5, 9)) * profile, enter),
+                    std::lerp(view.pitch, pitch, enter) + .135f * tail + .105f * air, 0, fov);
         return fov;
     }
     template <class Place, class Light> void draw(Shape a_craft, Place &&place, Light &&light) const
@@ -71,6 +72,9 @@ struct Sortie
             const float gate = TitleSequence::ease(time, 0, .6f);
             if (gate < 1)
                 place(Shape::Gate, Tint::White, {0, k_floor - gate, 8}, {64, 64, 64}, {});
+        }
+        if (time < 4)
+        {
             const float flash = .25f + .72f * std::pow(.5f + .5f * std::sin(12 * time), 3.f);
             for (float x : {-3.f, -1.f, 1.f})
                 light(bay(x, -1.52f, .15f), {1.4f, 1.2f, .001f}, {}, flash, {1.5f, .29f, .018f});
@@ -80,17 +84,29 @@ struct Sortie
         }
 
         // 車体原点は格納庫と共通。前脚へ寄せてから一緒に後退し、上甲板で退避する
-        const float join = TitleSequence::ease(time, 0, 1.35f);
+        const float join = TitleSequence::ease(time, 0, .95f);
         const float exit = TitleSequence::ease(time, 10, 12.3f);
-        const float x = std::lerp(-3.612f, along + run + 36.7f * taxi - 5.3f, join);
-        const float z = std::lerp(-3.066f, across, join) + 9.8f * exit;
-        const V delta = offset(bay(x, z, lift), bay(-3.612f, -3.066f, 0), -1);
-        place(Shape::Tug, Tint::White, offset({0, k_floor, 8}, delta), {64, 64, 64}, {});
+        const float heading = (yaw - k_heading) * k_rad;
+        const float x = std::lerp(-3.612f, along + run + 36.7f * taxi - 5.58f * std::cos(heading), join);
+        const float z = std::lerp(-3.066f, across - 5.58f * std::sin(heading), join) + 9.8f * exit;
+        const float turn = (yaw - 53.13f) * join - 90 * TitleSequence::ease(time, 10, 10.85f);
+        View pivot;
+        pivot.orient(-turn * k_rad, 0, 0, 58);
+        const V base = bay(x, z, lift);
+        const V tractor = offset(offset(base, pivot.right, 1.05f), pivot.forward, -7.38f);
+        place(Shape::Tug, Tint::White, tractor, {64, 64, 64}, {0, turn, 0});
+        if (time >= 4)
+            light(bay(x, z, lift + .045f), {3, 5, .002f}, {-90, turn + 53.13f, 0}, .94f, {.002f, .005f, .014f});
+        if (time >= .95f && time < 10)
+            place(Shape::Box, Tint::Gold,
+                  bay(along - 3.91f * std::cos(heading), across - 3.91f * std::sin(heading), lift + .31f),
+                  {.11f, .11f, 1.45f}, {0, yaw, 0});
         for (int i = 0; i < 4; ++i)
         {
             const float row = -23.f - i * 10.f;
             place(Shape::Fighter, Tint::White, bay(row, 9, 9.24f), {7, 2.56f, 10}, {0, 42, 0});
-            light(bay(row, 9, 8.06f), {9, 15, .002f}, {-90, 42, 0}, .8f, {.01f, .02f, .04f});
+            if (time >= 4)
+                light(bay(row, 9, 8.06f), {9, 15, .002f}, {-90, 42, 0}, .8f, {.01f, .02f, .04f});
         }
 
         const auto p = position();

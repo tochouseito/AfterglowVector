@@ -58,6 +58,12 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 ## 空母の格納庫
 
+発艦用の編集データは素材リポジトリの `Art/Hangar/Sortie.blend` です。格納庫、格納庫側の可動柵、17 m四方の昇降機、8 m上の飛行甲板、艦橋、牽引車を同一座標系に配置しています。Blenderの再出力には `Tools/ExportCarrierBay.py` と未使用の出力名を使います。元の `Bay02.blend` はそのまま残しています。
+
+制作素材版の艦橋は Tripo Studio から取得した GLB を1,966,162三角形から23,634三角形に削減しています。原本を使う場合は `python -B Tools/PrepareModels.py --downloads Island` の出力を素材側の `Art/Prepared/Island.glb` に配置します。公開版では `Tools/CarrierBay.py` の簡易艦橋と牽引車を使用します。公開版には制作モデルとそのテクスチャを含めません。
+
+格納庫の表示には `Hangar` を使います。出撃時は固定部分の `LaunchBay`、安全柵の `Gate`、牽引車の `Tug`、飛行甲板の `FlightDeck`、昇降機の `Lift` に切り替えます。車輪止めを外すときは `Gear` から `Rolling` に切り替えます。
+
 両構成で `Tools/CarrierBay.py` の立体形状を使います。甲板は30 m × 24 m、天井高は7 mです。構造材、通路、照明、整備棚、開口部と海面を `Hangar_White.cuemodel` にまとめます。甲板の鋼板と照り返しは手続き的に作った静的な床材です。空には既存のスカイボックスを使います。
 
 制作素材版は Tripo Studio の車両を全長3 mに調整して組み込みます。元の GLB はローカルで保管します。軽量版を再作成する場合は `python -B Tools/PrepareModels.py --downloads Tug` の出力を素材側の `Art/Prepared/Tug.glb` に置きます。
@@ -104,8 +110,8 @@ GLBを差し替えたら `-LocalArt -ArtRoot ../AfterglowVectorAssets/Art` で�
 変換元によって軸、マテリアル、頂点の形式が異なるため、このプロジェクトの生成データ専用です。
 
 ```powershell
-# 8種類をまとめて処理。個別に変換する場合は末尾に PlayerB などの名前を指定
-python -B Tools/PrepareModels.py --downloads
+# 変換する機種名を指定。全原本がある場合は機種名を省略できる
+python -B Tools/PrepareModels.py --downloads PlayerB
 # 変更したGLBを素材側の Art/Prepared に反映してから変換
 pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../AfterglowVectorAssets/Art
 ```

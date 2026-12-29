@@ -213,6 +213,17 @@ int main()
         enemy.warning = i >= 12;
         enemy.screen = {0.1f + i * 0.05f, 0.5f, 30};
     }
+    game.page = av::Page::Launch;
+    game.stage = 1;
+    for (int n = 0; n <= 1500; ++n)
+    {
+        game.timer = n / 60.f;
+        const Frame frame(game);
+        if (n == 840)
+            for (int i = 1; i <= 7; ++i)
+                assert(std::any_of(frame.captions.begin(), frame.captions.end(), [&](const std::string &title)
+                                   { return title.find(av::k_stage[i]) != std::string::npos; }));
+    }
     int frames = 0;
     int peak = 0;
     for (int page = 0; page <= static_cast<int>(av::Page::Failed); ++page)

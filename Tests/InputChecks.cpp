@@ -77,7 +77,7 @@ int main()
     tap(B::A);
     tap(B::A);
     assert(s.g.practice && s.g.craft == 1 && s.g.page == av::Page::Launch);
-    for (int t = 0; t < 245; ++t)
+    for (int t = 0; t < 305; ++t)
         s.update(av::controls(f), 1.f / 60);
     assert(s.g.page == av::Page::Fly);
     pad.axes = {.1f, .7f, 0, 0, .25f, .75f};

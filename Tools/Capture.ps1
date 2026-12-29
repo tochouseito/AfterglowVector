@@ -10,7 +10,9 @@ param(
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,4)][int]$MenuCursor = 0,
     [Parameter(ParameterSetName='Menu')][switch]$MenuPad,
     [Parameter(ParameterSetName='Selection',Mandatory)][ValidateRange(0,9999)][int]$SelectionTick,
-    [Parameter(ParameterSetName='Selection')][ValidateRange(0,2)][int]$Craft = 0,
+    [Parameter(ParameterSetName='Launch',Mandatory)][ValidateRange(0,1499)][int]$LaunchTick,
+    [Parameter(ParameterSetName='Launch')][switch]$Practice,
+    [Parameter(ParameterSetName='Launch')][Parameter(ParameterSetName='Selection')][ValidateRange(0,2)][int]$Craft = 0,
     [Parameter(ParameterSetName='Selection')][switch]$ReturnToMenu,
     [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,27)][int]$Screen,
     [Parameter(ParameterSetName='Screen')][switch]$ScreenPad
@@ -38,6 +40,12 @@ elseif($PSCmdlet.ParameterSetName -eq 'Selection'){
     $prefix=if($ReturnToMenu){'R'}else{'S'}
     $mode='{0}{1:D4}{2}' -f $prefix,$SelectionTick,$Craft
     $base=Join-Path $source "Intermediate/Selection-$mode"
+}
+elseif($PSCmdlet.ParameterSetName -eq 'Launch'){
+    if($Practice -and $LaunchTick -lt 1200){throw '練習時の撮影範囲は1200～1499です。'}
+    $prefix=if($Practice){'Q'}else{'L'}
+    $mode='{0}{1:D4}{2}' -f $prefix,$LaunchTick,$Craft
+    $base=Join-Path $source "Intermediate/Sortie-$mode"
 }
 elseif($PSCmdlet.ParameterSetName -eq 'Screen'){
     $prefix=if($ScreenPad){'V'}else{'U'}

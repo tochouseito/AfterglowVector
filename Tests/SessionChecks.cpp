@@ -81,8 +81,9 @@ struct Pilot
         press(&Input::ok);
         assert(g.page == Page::Launch);
         const int begin = frames;
-        await_page(Page::Fly, 245);
-        assert(frames - begin >= 237);
+        const int duration = a_practice ? 300 : 1500;
+        await_page(Page::Fly, duration + 3);
+        assert(frames - begin >= duration - 3);
         fresh(a_craft, a_practice);
     }
 
@@ -208,7 +209,9 @@ void campaign(int a_craft, int a_route, bool a_automatic, bool a_skipMission = f
         }
         else
             p.await_page(Page::Transit, 245);
-        p.await_page(Page::Fly, 125);
+        const int entering = p.frames;
+        p.await_page(Page::Fly, 303);
+        assert(p.frames - entering >= 297);
         assert(g.points == score && g.lives == lives && g.hp == healed && g.gauge == gauge);
     }
     if (a_skipBoss)
@@ -237,7 +240,7 @@ void practice_retry()
     Pilot p;
     const auto &g = p.g;
     p.start(1, true);
-    while (g.s < 1950 && p.frames < 2000)
+    while (g.s < 1950 && p.frames < 3360)
         p.fly();
     assert(g.mission == 1);
     p.press(&Input::pause);
@@ -261,13 +264,15 @@ void practice_retry()
     assert(g.page == Page::Retry && g.cursor == 0);
     p.press(&Input::down);
     p.press(&Input::ok);
-    p.await_page(Page::Fly, 250);
+    assert(g.page == Page::Launch && g.timer >= 23);
+    p.await_page(Page::Fly, 123);
     p.fresh(1, true);
     p.clear(false, false);
     p.await_page(Page::Result, 245);
     assert(!p.registration && g.records.empty());
     p.press(&Input::ok);
-    p.await_page(Page::Fly, 250);
+    assert(g.page == Page::Launch && g.timer >= 23);
+    p.await_page(Page::Fly, 123);
     p.fresh(1, true);
 }
 
@@ -297,6 +302,12 @@ void game_over()
     }
     assert(g.page == Page::Failed && g.lives == 0 && respawns == 2);
     assert(!p.registration && g.records.empty());
+    p.press(&Input::ok);
+    assert(g.page == Page::Select);
+    p.press(&Input::ok);
+    p.press(&Input::ok);
+    assert(g.page == Page::Launch && g.timer >= 23);
+    p.await_page(Page::Fly, 123);
 }
 
 /// @brief 開始待ち、各項目からの復帰、タイトルへの戻りを確かめる
@@ -366,6 +377,17 @@ void display_options()
 /// @brief 発艦時の長押しと誤射防止、最高速度、閃航中の中断・復帰を調べる
 void special_and_skip()
 {
+    // 決定からの押しっぱなしではスキップしない
+    Pilot held;
+    for (int i = 0; i < 3; ++i)
+        held.press(&Input::ok);
+    Input button{};
+    button.ok = button.skip = true;
+    held.step(button);
+    button.ok = false;
+    for (int i = 0; i < 60; ++i)
+        held.step(button);
+    assert(held.g.page == Page::Launch && held.g.timer < 1.1f && held.g.skipProgress == 0);
     Pilot p;
     const auto &g = p.g;
     p.press(&Input::ok);
@@ -378,7 +400,9 @@ void special_and_skip()
     for (int i = 0; i < 29; ++i)
         p.step(hold);
     assert(g.page == Page::Launch);
-    for (int i = 0; i < 12; ++i)
+    p.step(hold);
+    assert(g.page == Page::Launch && g.timer >= 23 && g.timer < 23.1f);
+    for (int i = 0; i < 122; ++i)
         p.step(hold);
     assert(g.page == Page::Fly && g.shots.empty());
     p.step();
@@ -443,10 +467,10 @@ void canyon_timing()
     pilot.start(0, true);
     const auto &g = pilot.g;
     // 300 m の前衛だけ先に処理し、右岸進入前から手を離す
-    while (g.s < 1100 && pilot.frames < 1400)
+    while (g.s < 1100 && pilot.frames < 2760)
         pilot.fly();
     assert(g.hp == 100 && g.kills == 3);
-    while (g.s < 1920 && pilot.frames < 2000)
+    while (g.s < 1920 && pilot.frames < 3360)
         pilot.step();
     assert(g.hp == 100 && g.mission == 1);
     int ticks = 0;
@@ -456,7 +480,7 @@ void canyon_timing()
         pilot.step();
     }
     assert(ticks < 120);
-    while (g.page == Page::Fly && pilot.frames < 8200)
+    while (g.page == Page::Fly && pilot.frames < 9560)
         pilot.fly();
     assert(g.page == Page::Clear && std::abs(g.elapsed - 120.f) < .1f);
     std::printf("Canyon lock %d ticks, duration %.3f s\n", ticks, g.elapsed);

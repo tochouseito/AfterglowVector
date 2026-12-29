@@ -13,7 +13,7 @@ struct Session
     Flight flight;
     Guidance guidance;
     Settings original;
-    bool save{}, insert{}, display{}, holdFire{};
+    bool save{}, insert{}, display{}, holdFire{}, skipReady{}, restart{};
     float hold{}, sum{};
     int routeAtFinish{};
 
@@ -31,7 +31,9 @@ struct Session
         g.menuTime = k_menuDuration;
         g.hangarRemaining = 0;
         g.cursor = a_cursor;
-        g.timer = hold = 0;
+        g.timer = hold = g.skipProgress = g.launchFlash = 0;
+        if (a_page == Page::MainMenu)
+            restart = false;
         if (a_page == Page::Fly)
             holdFire = true;
     }
@@ -68,7 +70,7 @@ struct Session
         flight.camera(g, course, 0);
         page(a_number == 1 || g.practice ? Page::Launch : Page::Transit);
     }
-    void begin()
+    void begin(bool a_retry = false)
     {
         g.sortieIdle = g.timer;
         g.points = g.successes = g.totalGrade = g.route = 0;
@@ -77,6 +79,8 @@ struct Session
         g.armor = g.hp = k_armor[g.craft];
         g.special = g.lost = false;
         stage(g.practice ? 2 : 1);
+        g.timer = a_retry || restart ? k_shoot : g.practice ? k_sortieEnd - 5 : 0;
+        restart = skipReady = false;
     }
     static int rank(float v)
     {
@@ -325,11 +329,26 @@ struct Session
                 begin();
             break;
         case Page::Launch:
+            // 機体決定時の押しっぱなしをスキップとして数えない
+            if (!i.skip)
+                skipReady = true;
+            if (!skipReady)
+                hold = 0;
+            g.skipProgress = std::clamp(hold * 2, 0.f, 1.f);
+            if (hold >= .5f && g.timer < k_shoot)
+                g.timer = k_shoot;
+            if (g.timer >= k_sortieEnd - .0003f)
+            {
+                page(Page::Fly);
+                g.launchFlash = .18f;
+            }
+            break;
         case Page::Transit:
-            if (g.timer >= (g.page == Page::Launch ? 4.f : 2.f) || (hold >= .5f && g.page == Page::Launch))
+            if (g.timer >= k_transit - .0001f)
                 page(Page::Fly);
             break;
         case Page::Fly:
+            g.launchFlash = std::max(0.f, g.launchFlash - dt);
             fly(i, dt);
             break;
         case Page::Pause:
@@ -368,7 +387,7 @@ struct Session
             else if (i.ok)
             {
                 if (g.page == Page::Retry)
-                    begin();
+                    begin(true);
                 else
                     page(Page::Title);
             }
@@ -462,9 +481,12 @@ struct Session
             else if (i.ok)
             {
                 if (g.practice)
-                    begin();
+                    begin(true);
                 else
+                {
+                    restart = true;
                     page(Page::Select, g.craft);
+                }
             }
             break;
         }

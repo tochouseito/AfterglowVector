@@ -45,7 +45,8 @@ class Director : public cue::Behaviour
         }
         // S と R は格納庫の往路と復路。時刻の後ろの1桁で機体を指定する
         const bool selection = count == 7 && (name[0] == 'S' || name[0] == 'R') && name[5] >= '0' && name[5] <= '2';
-        if ((count == 6 && (name[0] == 'T' || name[0] == 'M')) || selection ||
+        const bool launch = count == 7 && (name[0] == 'L' || name[0] == 'Q') && name[5] >= '0' && name[5] <= '2';
+        if (launch || (count == 6 && (name[0] == 'T' || name[0] == 'M')) || selection ||
             (count == 7 && (name[0] == 'M' || name[0] == 'P') && name[5] >= '0' && name[5] <= '4'))
         {
             int tick = 0;
@@ -54,6 +55,19 @@ class Director : public cue::Behaviour
                 if (name[i] < '0' || name[i] > '9')
                     return false;
                 tick = tick * 10 + name[i] - '0';
+            }
+            if (launch)
+            {
+                if (tick > 1500)
+                    return false;
+                auto &g = m_session.g;
+                g.practice = name[0] == 'Q';
+                g.craft = name[5] - '0';
+                g.timer = 4.6f;
+                m_session.begin();
+                g.timer = tick / 60.f;
+                m_screenShot = true;
+                return true;
             }
             m_titleTick = tick;
             m_selectionShot = selection;

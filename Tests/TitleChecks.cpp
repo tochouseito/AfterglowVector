@@ -5,6 +5,7 @@
 #include "../Assets/Source/Native/Hangar.h"
 #include "../Assets/Source/Native/Interface.h"
 #include "../Assets/Source/Native/Session.h"
+#include "../Assets/Source/Native/Sortie.h"
 #include "../Assets/Source/Native/TitleLighting.h"
 #include <cassert>
 #include <map>
@@ -301,8 +302,55 @@ static void selection_trip(int a_hz, bool a_practice)
 }
 
 /// @brief 更新頻度、決定とキャンセル、演出中の入力遮断、復帰時の再生抑止を確認する
+/// @brief レンズが上甲板を横切る瞬間に開口内にあることと、機体の接地と射出を確認する
+void check_sortie()
+{
+    using namespace av;
+    View initial;
+    Hangar::camera(initial, 4.6f, 1);
+    for (int i = 0; i <= 1500; ++i)
+    {
+        const Sortie pose(i / 60.f);
+        View view;
+        const float fov = pose.camera(view, 4.6f, 0);
+        const auto d = offset(view.eye, initial.eye, -1);
+        if (i == 0)
+        {
+            assert(dot(d, d) < .0001f && std::abs(view.yaw - initial.yaw) < .0001f);
+            const auto distance = offset(pose.position(), Hangar::k_position, -1);
+            assert(dot(distance, distance) < .00001f);
+        }
+        const auto point = view.project(pose.position());
+        assert(fov > 30 && fov < 90 && point.x > .25f && point.x < .85f && point.y > .2f && point.y < .85f);
+        const auto local = offset(view.eye, Sortie::bay(0, 0, 0), -1);
+        if (local.y > 7.16f && local.y < 8.1f)
+        {
+            const float x = .8f * local.x + .6f * local.s, z = -.6f * local.x + .8f * local.s;
+            assert(x > 6.26f && x < 23.16f && z > -17.46f && z < -.54f);
+        }
+        if (pose.lift > 0 && pose.lift < 8)
+            assert(pose.along > 14.69f && pose.along < 14.71f && pose.across == -9);
+        int gears = 0, deck = 0, jet = 0, lights = 0;
+        pose.draw(
+            Shape::Player,
+            [&](Shape type, Tint, V p, V size, V)
+            {
+                if (type == Shape::Rolling || type == Shape::Gear)
+                    ++gears;
+                if (type == Shape::FlightDeck)
+                    ++deck;
+                if (type == Shape::Player)
+                    ++jet;
+                assert(std::isfinite(p.x + p.y + p.s) && size.x > 0 && size.y > 0 && size.s > 0);
+            },
+            [&](V, V, V, float, V) { ++lights; });
+        assert(lights <= 12);
+        assert(jet == 1 && deck == 1 && gears == (pose.air < .94f ? 1 : 0));
+    }
+}
 int main()
 {
+    check_sortie();
     hangar_clearance();
     for (bool practice : {false, true})
         for (int hz : {30, 60, 120})
