@@ -66,7 +66,7 @@ def deck_finish(has_tug):
             +chunk(b"IEND", b""))
 
 
-def build_bay(model):
+def build_bay(model, section="Hangar"):
     def group(name):
         # 編集用のオブジェクトを分割し、実行時には材質ごとにまとめる。
         if hasattr(model, "part"):
@@ -99,6 +99,69 @@ def build_bay(model):
                 points.append((x+dx, y+dy, h+dz))
             return points
         prism(mat, rim(-length/2), rim(length/2))
+
+    if section == "Lift":
+        group("15 Aircraft elevator")
+        box("Beam", 14.7, -9, -.39, 17, 17, .78)
+        for i in range(16):
+            box("Panel", 14.7, -16.97+i*1.06, -.82, 17, .24, .56)
+        for x in (6.56, 22.84):
+            box("Yellow", x, -9, .006, .15, 16.46, .012)
+        for y in (-17.12, -.88):
+            box("Yellow", 14.7, y, .006, 16.1, .15, .012)
+            for i in range(22):
+                box("Void", 6.9+i*.74, y, .016, .37, .163, .012)
+                box("Edge", 6.9+i*.74, y+.26, .004, .62, .18, .008)
+        for i in range(8):
+            for j in range(8):
+                cylinder("Void", 7.7+i*2, -16+j*2, .005, .082, .01, sides=8)
+        for y in (-14, -4):
+            box("Mark", 14.7, y, .008, 15, .09, .016)
+        for i in range(11):
+            box("Yellow", 7.4+i*1.45, -9, .01, .88, .16, .02)
+        return
+
+    if section == "FlightDeck":
+        group("16 Weather deck")
+        # 甲板高8m。右舷の昇降機を囲む三辺に縁を設ける
+        box("Panel", -30, -2, 7.63, 72.32, 48, .74)
+        box("Panel", 20.58, -21.78, 7.63, 28.84, 8.44, .74)
+        box("Panel", 20.58, 10.78, 7.63, 28.84, 22.44, .74)
+        box("Panel", 29.14, -9, 7.63, 11.72, 17.12, .74)
+        box("Panel", -82.08, -2, 7.63, 31.84, 37, .74)
+        box("Void", -62, -2, 2, 70, 35, 10)
+        box("Beam", -9, 8, 2, 36, 15.6, 10)
+        box("Beam", 1, -25, 2, 55, 1.5, 10)
+        for y in (-17.84, -.16):
+            for x in (6.63, 22.8):
+                box("Void", x, y, 2.4, .62, .39, 11)
+                cylinder("Silver", x, y+(.23 if y < -9 else -.23), 2, .068, 11.8)
+        group("17 Catapult track")
+        for y in (-15, -3):
+            box("Mark", -46, y, 8.009, 103, .14, .018)
+            box("Yellow", -46, y+(.38 if y < -9 else -.38), 8.011, 103, .11, .022)
+        box("Void", -58, -9, 8.009, 79, .61, .018)
+        for y in (-9.23, -8.77):
+            box("Silver", -58, y, 8.021, 79, .085, .015)
+        for i in range(29):
+            x = -96+i*3.5
+            for y in (-15.52, -2.48):
+                box("Tube", x, y, 8.03, .5, .087, .06)
+                box("Mark", x, y, 8.008, .26, .76, .016)
+            box("Edge", x, -9, 8.003, .021, 21, .006)
+        for i in range(12):
+            box("Mark", -94, -14.4+i*.98, 8.013, 5, .46, .026)
+        for y in (-19, 15):
+            box("Yellow", -32, y, 8.004, 130, .1, .008)
+            for i in range(24):
+                box("Beacon", -96+i*5.6, y, 8.06, .19, .19, .12)
+        for i in range(13):
+            box("Yellow", -18+1.86*i, -9, 8.013, 1.14, .14, .026)
+        group("18 Open sea")
+        box("Water", 0, 0, -8.5, 2800, 2800, 1)
+        for i in range(550):
+            box("Foam", -168+i*79 % 269, -145+i*41 % 293, -7.99, .11+i%5*.12, .56+i%8*.42, .02)
+        return
 
     group("01 Deck")
     box("Deck", -9, -12, -.17, 30, 24, .34)

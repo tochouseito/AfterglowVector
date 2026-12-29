@@ -721,6 +721,11 @@ def hangar(root, art):
     # Hangar.h と共通の固定フレーム。甲板の高さをゼロに保つ。
     bay.write(root, "Hangar_White", ((0, 0, -8), (64, 64, 64)))
     models = ["Gear_White", "Hangar_White"]
+    for section in ("FlightDeck", "Lift"):
+        part = Model()
+        build_bay(part, section)
+        part.write(root, section+"_White", ((0, 0, 0), (128, 128, 128)))
+        models.append(section+"_White")
     for name in models:
         label = name + "_0"
         if f"\nname={label}\n" not in scene_text:

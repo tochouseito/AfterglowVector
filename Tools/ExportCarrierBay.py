@@ -68,6 +68,8 @@ def save(path):
             mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
     assembly = Assembly()
     build_bay(assembly)
+    build_bay(assembly, "FlightDeck")
+    build_bay(assembly, "Lift")
     assembly.create(materials)
     tug = path.parents[1]/"Prepared/Tug.glb"
     if tug.is_file():
