@@ -52,6 +52,20 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 | `-MenuTick 120` と `800` | 機首と支柱「02」の相対位置が変わる。牽引車は制作素材版のみ。前輪と輪止めは床に接し、機首は選択行と重ならない |
 | `-MenuTick 120 -MenuCursor 1 -MenuPad` | 大渓谷練習だけが水色に光り、下部に練習の説明と十字キー・A・B の案内が収まる |
 
+### 格納庫から機体選択への移動（#24）
+
+`Tools/Capture.ps1` に `-Frames 4` と以下の引数を渡します。制作素材版には `-LocalArt` を付けます。時刻の単位は1/60秒です。
+
+| 引数 | 確認内容 |
+|---|---|
+| `-SelectionTick 0` | `-MenuTick 120` と同じ駐機位置、カメラ、警告灯、作戦開始の選択行 |
+| `-SelectionTick 33` | 移動の中央でUIが消え、駐機中の機体と格納庫が連続して見える |
+| `-SelectionTick 66 -Craft 0` | 0～2の各機種で見出しと性能表の間に翼端と脚が収まる |
+| `-SelectionTick 33 -Craft 2 -ReturnToMenu` | 復路でイヌワシを維持する。66で左のメニューが再表示される |
+| `-Screen 3 -ScreenPad` | 出撃確認も同じ格納庫で、AとBの案内を表示する |
+
+実際の入力経路は `TitleChecks` で30、60、120 Hzの往復と途中取消、`InputChecks` でゲームパッドの連打、`SessionChecks` で出撃後の進行まで検査します。リザルトから機体を選び直すときは選択位置から開始します。
+
 ## 青空の検証（#15）
 
 - `python -B Tests/SkyChecks.py` でDDSヘッダー、各面2048×2048、12辺の向きと連続性、前方の青空を検査します。隣り合う辺の色差はRGBの絶対差平均で最大0.314（8ビット）でした。

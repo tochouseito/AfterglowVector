@@ -25,6 +25,7 @@ class Director : public cue::Behaviour
     bool m_screenShot{};
     int m_titleTick{-1};
     bool m_menuShot{};
+    bool m_selectionShot{}, m_returnShot{};
     int m_menuCursor{};
     bool m_menuPad{};
     float m_confirmTime{};
@@ -42,8 +43,9 @@ class Director : public cue::Behaviour
             m_screenShot = preview_screen(m_session, (name[1] - '0') * 10 + name[2] - '0', name[0] == 'V');
             return m_screenShot;
         }
-        // T は起動、M と P は開始後の定点撮影。時刻の後ろの1桁で選択行を指定する
-        if ((count == 6 && (name[0] == 'T' || name[0] == 'M')) ||
+        // S と R は格納庫の往路と復路。時刻の後ろの1桁で機体を指定する
+        const bool selection = count == 7 && (name[0] == 'S' || name[0] == 'R') && name[5] >= '0' && name[5] <= '2';
+        if ((count == 6 && (name[0] == 'T' || name[0] == 'M')) || selection ||
             (count == 7 && (name[0] == 'M' || name[0] == 'P') && name[5] >= '0' && name[5] <= '4'))
         {
             int tick = 0;
@@ -54,6 +56,8 @@ class Director : public cue::Behaviour
                 tick = tick * 10 + name[i] - '0';
             }
             m_titleTick = tick;
+            m_selectionShot = selection;
+            m_returnShot = name[0] == 'R';
             m_menuShot = name[0] != 'T';
             m_menuPad = name[0] == 'P';
             m_menuCursor = count == 7 ? name[5] - '0' : 0;
@@ -196,7 +200,14 @@ class Director : public cue::Behaviour
         if (m_titleTick >= 0)
         {
             const float seconds = m_titleTick / 60.f;
-            if (m_menuShot)
+            if (m_selectionShot)
+            {
+                s.page(m_returnShot ? Page::MainMenu : Page::Select, m_returnShot ? 0 : m_menuCursor);
+                g.craft = m_menuCursor;
+                g.timer = 3.5f + seconds + (m_returnShot ? k_hangarDuration : 0.f);
+                g.hangarRemaining = std::max(0.f, k_hangarDuration - seconds);
+            }
+            else if (m_menuShot)
             {
                 // タイトルで1.5秒待ってから開始した場合の構図
                 g.page = Page::MainMenu;
