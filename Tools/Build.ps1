@@ -117,7 +117,7 @@ if ($LocalArt) {
 # 旧データと新しい Script が混在したまま START で失敗するのを防ぐ。
 $dataRoot = if ($LocalArt) { Join-Path $source 'Content' } else { Join-Path $source 'Assets/Content' }
 if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Materials/BayDeck.cuemat')) -or
-    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Main.cuescene') -Pattern '^name=Gear_White_0$' -Quiet)){
+    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Main.cuescene') -Pattern '^name=LaunchBay_White_0$' -Quiet)){
     throw '格納庫のデータが古いため、素材側の #23 を同期するか --hangar-only で再生成してください。'
 }
 $logo = Join-Path $dataRoot 'Materials/TitleLogo.cuemat'

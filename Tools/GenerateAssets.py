@@ -685,7 +685,10 @@ def landing_gear(root):
             for i in range(0, len(chock.points), 4):
                 model.face("Chock", *((x+u*width, -2.40+v*.06, z+side*(radius+.03)+w*(.084-.025*v))
                                      for u,v,w in chock.points[i:i+4]))
-    model.write(root, "Gear_White", ((0, 0, 0), (8, 6, 12)))
+    frame = ((0, 0, 0), (8, 6, 12))
+    model.write(root, "Gear_White", frame)
+    del model.faces["Chock"]
+    model.write(root, "Rolling_White", frame)
 
 
 def add_prop(root, art, bay, name, pose):
@@ -720,7 +723,15 @@ def hangar(root, art):
         material(root, "Bay"+mat, rgba, texture=tid if mat == "Deck" else None, factors=(.19, .47))
     # Hangar.h と共通の固定フレーム。甲板の高さをゼロに保つ。
     bay.write(root, "Hangar_White", ((0, 0, -8), (64, 64, 64)))
-    models = ["Gear_White", "Hangar_White"]
+    models = ["Gear_White", "Hangar_White", "Rolling_White"]
+    for section in ("Gate", "LaunchBay", "Tug"):
+        part = Model()
+        if section == "Tug" and has_tug:
+            add_prop(root, source, part, "Tug", tug_pose)
+        else:
+            build_bay(part, section)
+        part.write(root, section+"_White", ((0, 0, -8), (64, 64, 64)))
+        models.append(section+"_White")
     for section in ("FlightDeck", "Lift"):
         part = Model()
         build_bay(part, section)

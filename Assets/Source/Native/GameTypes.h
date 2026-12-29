@@ -55,6 +55,12 @@ enum class Shape
     TitleLight,
     TitleWave,
     Hangar,
+    FlightDeck,
+    Lift,
+    LaunchBay,
+    Gate,
+    Tug,
+    Rolling,
     Gear
 };
 enum class Tint

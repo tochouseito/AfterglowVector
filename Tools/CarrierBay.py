@@ -109,6 +109,24 @@ def build_bay(model, section="Hangar"):
             return points
         prism(mat, rim(-length/2), rim(length/2))
 
+    if section == "Gate":
+        group("20 Safety gate")
+        box("Beam", 5.65, -10, .037, .7, 15.15, .074)
+        for h in (.42, .81):
+            cylinder("Edge", 5.88, -10, h, .023, 15.6, 1)
+        for i in range(16):
+            y = -2.5-i
+            box("Beam", 5.86, y, .44, .048, .046, .88)
+            box("Beacon", 5.48, y, .112, .18, .11, .075)
+        return
+    if section == "Tug":
+        group("14 Deck tractor")
+        box("Yellow", -3.612, -3.066, .6, 1.4, 3, .66)
+        box("Void", -3.612, -3.05, 1.12, 1.31, 1.14, .47)
+        for x in (-4.24, -2.98):
+            for y in (-4, -2.2):
+                cylinder("Void", x, y, .32, .32, .23, 0)
+        return
     if section == "Island":
         group("19 Bridge")
         box("Beam", -8, 7.5, 12.6, 12, 7, 9.2)
@@ -322,13 +340,8 @@ def build_bay(model, section="Hangar"):
             y = -10+side*(7.68+.093*j)
             box(mat, x, y, 2.63, .22, .26, 5.26)
             box(mat, x, y-side*.48, 4.69+.093*j, .22, .36, 1.03, drift=-side)
-    box("Beam", 5.65, -10, .037, .7, 15.15, .074)
-    for h in (.42, .81):
-        cylinder("Edge", 5.88, -10, h, .023, 15.6, 1)
-    for i in range(16):
-        y = -2.5-i
-        box("Beam", 5.86, y, .44, .048, .046, .88)
-        box("Beacon", 5.48, y, .112, .18, .11, .075)
+    if section == "Hangar":
+        build_bay(model, "Gate")
     for i in range(15):
         box("Void", 5-2*i, -1.31, .126, .29, .22, .252)
         box("Beacon", 5-2*i, -1.44, .149, .15, .055, .116)
@@ -349,6 +362,8 @@ def build_bay(model, section="Hangar"):
         for j in range(7):
             cylinder("Void", x-.234+j*.078, -1.18, 1.32, .289, .022, 0)
 
+    if section == "LaunchBay":
+        return
     group("13 Ocean")
     box("Water", 15, -10, -1.4, 20, 38, .4)
     for i in range(170):
