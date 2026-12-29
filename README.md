@@ -69,7 +69,7 @@ pwsh -NoProfile -File Tools/Capture.ps1 -MenuTick 36 -Frames 4
 既定の場所に SDK がある場合は、入力データの変換も検証します。
 保存試験は Build.ps1 実行後、専用の検証領域を使って3プロセスで書込・読込・破損復旧を確認します。
 定点撮影はビルド済みの製品版が必要です。`-Stage 0` は通常起動、1〜7 は各面の固定開始点です。
-`-TitleTick` は起動からの時刻を1/60秒単位で固定します。0 は起動、270 からはタイトルでの入力待ちです。`-MenuTick` はタイトルで1.5秒待ってから開始ボタンを押した時点を 0 とし、36 でメニューが揃います。`-Stage`、`-TitleTick`、`-MenuTick` はいずれか一つを指定してください。
+`-TitleTick` は起動からの時刻を1/60秒単位で固定します。0 は起動、270 からはタイトルでの入力待ちです。`-MenuTick` はタイトルで1.5秒待ってから開始ボタンを押した時点を 0 とし、36 でメニューが揃います。`-MenuCursor 0` から `4` で上から順に選択行を指定し、`-MenuPad` を付けるとゲームパッド用の案内を表示します。`-Stage`、`-TitleTick`、`-MenuTick` はいずれか一つを指定してください。
 `Intermediate` に最終描画の PPM とレポートを出力します。グラフィックスパスの GPU 時間には CPU の処理や表示待ちを含みません。
 
 [素材の出所とローカル版](Docs/Assets.md) ・ [実装と検証範囲](Docs/Validation.md) ・ [マイルストーン](https://github.com/tochouseito/AfterglowVector/milestones)

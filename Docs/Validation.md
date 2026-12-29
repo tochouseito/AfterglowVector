@@ -15,6 +15,7 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 | StageView.h、Interface.h | 3Dオブジェクトの割り当て、カメラと照準の同期、日本語HUD |
 | TitleSequence.h | ツバメの接近と残光、中央のロゴ、メニューへの移動と待機時の機体・噴射光 |
 | TitleLighting.h | 光沢、発光、矢印上の光点、噴射、開始時のフラッシュと二重の波面 |
+| ArcadeMenu.h | 5項目のアイコンと太字、選択行の発光と矢印、操作案内と説明文 |
 | Records.h | 記録の版、2世代の保存、破損検知、経路別の同点処理 |
 
 ### タイトル演出の確認（#19）
@@ -27,6 +28,7 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 | `-TitleTick 285`、`310`、`333` | 左下の噴射、矢印上の残光、先端の輝きの順に進む |
 | `-MenuTick 0`、`9`、`13` | 白いフラッシュが減衰し、波面が二重になり、背後の雲に屈折がかかる |
 | `-MenuTick 36`、`85` | 波面と屈折が消え、機体とメニューの表示に戻る |
+| `-MenuTick 85 -MenuCursor 1 -MenuPad` | 大渓谷練習だけが水色に光り、下部に練習の説明と十字キー・A・B の案内が収まる |
 
 ## 青空の検証（#15）
 

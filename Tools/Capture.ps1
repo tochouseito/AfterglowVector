@@ -6,7 +6,9 @@ param(
     [ValidateRange(1,3600)][int]$Frames = 415,
     [switch]$LocalArt,
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
-    [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick
+    [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick,
+    [Parameter(ParameterSetName='Menu')][ValidateRange(0,4)][int]$MenuCursor = 0,
+    [Parameter(ParameterSetName='Menu')][switch]$MenuPad
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
@@ -21,6 +23,11 @@ if($TitleTick -ge 0){
 elseif($PSCmdlet.ParameterSetName -eq 'Menu'){
     $mode='M{0:D4}' -f $MenuTick
     $base=Join-Path $source "Intermediate/Menu-$MenuTick"
+    if($MenuPad -or $PSBoundParameters.ContainsKey('MenuCursor')){
+        $prefix=if($MenuPad){'P'}else{'M'}
+        $mode='{0}{1:D4}{2}' -f $prefix,$MenuTick,$MenuCursor
+        $base+="-$prefix$MenuCursor"
+    }
 }
 $old=$env:AFTERGLOW_REPLAY
 try {
