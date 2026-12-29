@@ -2,6 +2,7 @@
 
 #include "Hangar.h"
 #include "Session.h"
+#include "Sortie.h"
 #include "TitleLighting.h"
 #include <Script/Behaviour.h>
 
@@ -69,14 +70,17 @@ class StageView
     /// @brief ゲーム内の同一シーンで格納庫専用の描画プールに切り替える
     void draw_hangar(Object root, const Game &g)
     {
-        Hangar::draw(
-            g.timer, craft(g.craft),
-            [&](Shape shape, Tint tint, V pos, V size, V rot) { place(root, shape, tint, pos, size, rot); },
-            [&](V pos, V size, V rot, float alpha, V rgb)
-            {
-                TitleLight light{0, 0, 0, 0, 0, alpha, rgb};
-                place(root, Shape::TitleLight, Tint::White, pos, size, rot, &light);
-            });
+        const auto model = [&](Shape shape, Tint tint, V pos, V size, V rot)
+        { place(root, shape, tint, pos, size, rot); };
+        const auto glow = [&](V pos, V size, V rot, float alpha, V rgb)
+        {
+            TitleLight light{0, 0, 0, 0, 0, alpha, rgb};
+            place(root, Shape::TitleLight, Tint::White, pos, size, rot, &light);
+        };
+        if (g.page == Page::Launch)
+            Sortie(g.timer).draw(craft(g.craft), model, glow);
+        else
+            Hangar::draw(g.timer, craft(g.craft), model, glow);
     }
 
     /// @brief カメラに正対する光と波面を投影し、表面の発光だけを個別に制御する
@@ -224,13 +228,16 @@ class StageView
             // 設定などの背景にはタイトルと同じ青空を使う
             TitleSequence::from(g).orient(m_view, m_fov);
         }
-        else if (g.page == Page::Launch || g.page == Page::Clear || g.page == Page::Transit)
+        else if (g.page == Page::Launch)
         {
-            float t = g.page == Page::Launch ? std::clamp((4 - g.timer) * 2, 0.f, 1.f) : 0;
-            float end = g.page == Page::Clear ? std::min(1.f, g.timer * .5f) : 0;
-            m_fov += 4 * end - 8 * t;
-            m_view.eye = offset(m_view.eye, {9 * t, 4 * t + 7 * end, -4 * t - 8 * end});
-            m_view.orient(m_view.yaw - .38f * t, m_view.pitch - .18f * t - .21f * end, 0, m_fov);
+            m_fov = Sortie(g.timer).camera(m_view, g.sortieIdle);
+        }
+        else if (g.page == Page::Clear)
+        {
+            float end = std::min(1.f, g.timer * .5f);
+            m_fov += 4 * end;
+            m_view.eye = offset(m_view.eye, {0, 7 * end, -8 * end});
+            m_view.orient(m_view.yaw, m_view.pitch - .21f * end, 0, m_fov);
         }
         if (g.page == Page::Fly && g.damageTime > .18f)
         {
@@ -241,7 +248,7 @@ class StageView
         cue::script::require(camera.set_transform(transform(m_view.eye, {1, 1, 1}, angles())));
         cue::script::require(camera.set_camera({m_fov * k_rad, .08f, 3500}));
         cue::script::require(camera.set_main_camera());
-        if (hangar)
+        if (hangar || g.page == Page::Launch)
         {
             draw_hangar(root, g);
             return;

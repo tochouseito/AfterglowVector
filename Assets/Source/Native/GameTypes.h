@@ -173,7 +173,7 @@ struct Game
         noticeTime{};
     bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
     bool confirming{}, changingSize{};
-    float resume{};
+    float resume{}, sortieIdle{};
     int terrainDamage{};
     std::string notice{}, radio{};
     float radioTime{};

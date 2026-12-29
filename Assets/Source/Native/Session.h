@@ -70,6 +70,7 @@ struct Session
     }
     void begin()
     {
+        g.sortieIdle = g.timer;
         g.points = g.successes = g.totalGrade = g.route = 0;
         g.lives = 3;
         g.gauge = g.elapsed = sum = 0;

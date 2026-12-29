@@ -33,6 +33,28 @@ struct Sortie
         return bay(along, across, lift - Hangar::k_floor);
     }
 
+    /// @brief 昇降中はレンズも開口内に収め、甲板を越えてから機尾へ回り込む
+    float camera(View &view, float a_idle) const
+    {
+        const float f0 = Hangar::camera(view, a_idle + time, 1);
+        const float enter = TitleSequence::ease(time, 0, 1.65f);
+        const float emerge = TitleSequence::ease(time, 7.9f, 11.8f);
+        const float profile = TitleSequence::ease(time, 2, 4) - TitleSequence::ease(time, 8.5f, 10.5f);
+        const float wide = TitleSequence::ease(time, 9, 12) - TitleSequence::ease(time, 15.5f, 17);
+        const float tail = TitleSequence::ease(time, 15.5f, 21.8f);
+        const float turn = -1.02f + .95f * TitleSequence::ease(time, 3.2f, 10) + 1.6407963f * tail;
+        const float radius = 10.3f - 2.5f * TitleSequence::ease(time, 1.6f, 3.6f) + 8.4f * emerge + 1.8f * tail;
+        const V p = position();
+        const float dx = radius * std::sin(turn), dz = -radius * std::cos(turn);
+        const V eye = offset(p, {.8f * dx - .6f * dz, 1.18f + 3.6f * emerge - .78f * tail, .6f * dx + .8f * dz});
+        view.eye = offset(view.eye, offset(eye, view.eye, -1), enter);
+        const V d = offset(p, view.eye, -1);
+        const float pitch = std::atan2(d.y, std::hypot(d.x, d.s)) - .13f * wide;
+        const float fov = std::lerp(f0, 58.f + 7.f * profile - 14.f * wide, enter);
+        view.orient(std::lerp(view.yaw, std::atan2(d.x, d.s) - .24f * profile, enter),
+                    std::lerp(view.pitch, pitch, enter) + .24f * tail, 0, fov);
+        return fov;
+    }
     template <class Place, class Light> void draw(Shape a_craft, Place &&place, Light &&light) const
     {
         place(Shape::FlightDeck, Tint::White, {0, k_floor, 0}, {128, 128, 128}, {});
