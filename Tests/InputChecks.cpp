@@ -70,6 +70,11 @@ int main()
     tap(B::A);
     tap(B::Right);
     tap(B::A);
+    assert(s.g.page == av::Page::Select && s.g.hangarRemaining > 0 && s.g.craft == 0);
+    for (int tick = 0; tick < 66; ++tick)
+        s.update(av::controls(f), 1.f / 60);
+    tap(B::Right);
+    tap(B::A);
     tap(B::A);
     assert(s.g.practice && s.g.craft == 1 && s.g.page == av::Page::Launch);
     for (int t = 0; t < 245; ++t)

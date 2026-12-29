@@ -69,7 +69,7 @@ class StageView
     void draw_hangar(Object root, const Game &g)
     {
         Hangar::draw(
-            g.timer,
+            g.timer, craft(g.craft),
             [&](Shape shape, Tint tint, V pos, V size, V rot) { place(root, shape, tint, pos, size, rot); },
             [&](V pos, V size, V rot, float alpha, V rgb)
             {
@@ -211,17 +211,16 @@ class StageView
                            ((g.page == Page::Settings || g.page == Page::Quit) && g.previous == Page::MainMenu);
         m_view = s.flight.view;
         m_fov = g.fov;
-        const bool hangar = g.page == Page::MainMenu && g.menuTime >= k_blackStart;
+        const bool hangar = select || (g.page == Page::MainMenu && g.menuTime >= k_blackStart);
         if (hangar)
         {
-            m_fov = Hangar::k_fov;
-            Hangar::camera(m_view, g.timer);
+            m_fov = Hangar::camera(m_view, g.timer, g.selection_progress());
         }
         else if (front)
         {
             m_fov = 50;
             m_view.eye = {0, 0, 0};
-            // 機体選択と設定にはタイトルと同じ青空を使う
+            // 設定などの背景にはタイトルと同じ青空を使う
             TitleSequence::from(g).orient(m_view, m_fov);
         }
         else if (g.page == Page::Launch || g.page == Page::Clear || g.page == Page::Transit)
@@ -249,17 +248,7 @@ class StageView
         if (front)
         {
             if (title)
-            {
                 draw_title(root, g);
-                return;
-            }
-            if (select)
-            {
-                float t = g.timer;
-                place(
-                    root, craft(g.craft), Tint::White, m_view.point(.5f, .325f, 30.f), {7.97f, 2.8f, 12},
-                    TitleSequence::aircraft(m_view, {-14.f, 56 + std::sin(t * .49f) * 12, 12 + std::cos(t * .5f) * 6}));
-            }
             return;
         }
         auto draw = [&](Shape type, Tint color, V pos, V size, V rot = V{})

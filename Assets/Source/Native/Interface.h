@@ -230,20 +230,21 @@ class Interface final
             {
                 const float x = 65 + i * 290.0f;
                 const int lateral = 24 - 3 * i;
-                const bool on = i == (confirm ? game.craft : game.cursor);
-                ui.plate(x, 285, 250, 171, on ? 0x103263 : k_ink, .98f);
-                ui.button(x, 270, 235, on);
-                ui.caption(x + 21, 272, 186, std::string(k_craft[i]) + "  /  " + k_types[i], on ? k_ink : k_white,
+                const bool on = i == game.craft;
+                const float top = 310 + 12 * (1 - ui.opacity);
+                ui.plate(x, top + 15, 250, 145, on ? 0x103263 : k_ink, .98f);
+                ui.button(x, top, 235, on);
+                ui.caption(x + 21, top + 2, 186, std::string(k_craft[i]) + "  /  " + k_types[i], on ? k_ink : k_white,
                            true);
                 const auto stat = [&](float y, std::string_view name, std::string_view value, float ratio)
                 {
-                    ui.caption(x + 14, y, 110, name, k_pale);
-                    ui.caption(x + 134, y, 106, value, k_white);
-                    ui.meter(x + 13, y + 32, 222, 7, ratio, on ? k_amber : k_cyan, true);
+                    ui.caption(x + 14, y, 110, name, k_pale, false, 30);
+                    ui.caption(x + 134, y, 106, value, k_white, false, 30);
+                    ui.meter(x + 13, y + 29, 222, 6, ratio, on ? k_amber : k_cyan, true);
                 };
-                stat(311, "最高速", digits(static_cast<int>(k_top[i])) + " m/s", k_top[i] / 145);
-                stat(357, "横移動", digits(lateral) + " m/s", lateral / 24.f);
-                stat(403, "耐久値", digits(k_armor[i]), k_armor[i] / 160.f);
+                stat(top + 40, "最高速", digits(static_cast<int>(k_top[i])) + " m/s", k_top[i] / 145);
+                stat(top + 79, "横移動", digits(lateral) + " m/s", lateral / 24.f);
+                stat(top + 118, "耐久値", digits(k_armor[i]), k_armor[i] / 160.f);
             }
             if (confirm)
                 hint("Enter   出撃     /     Esc   機体を選び直す", "A   出撃     /     B   機体を選び直す");
@@ -746,8 +747,24 @@ class Interface final
         }
 
         /// @brief 現在の画面だけを提出し、画面遷移を起こす操作は呼出元に任せる
-        void paint() const
+        void paint()
         {
+            if (game.hangarRemaining > 0)
+            {
+                // カメラが移動する中盤は格納庫と機体だけを見せる
+                const float t = game.selection_progress();
+                if (t < .23f)
+                {
+                    ui.opacity = 1 - TitleSequence::ease(t, 0, .23f);
+                    ui.draw();
+                }
+                else if (t > .68f)
+                {
+                    ui.opacity = TitleSequence::ease(t, .68f, 1);
+                    select_craft();
+                }
+                return;
+            }
             // ステージや青空を残し、選択中の文字との明暗差を確保する
             const auto shade = [&](float alpha) { ui.path(k_ink, alpha, {{0, 0}, {960, 0}, {960, 540}, {0, 540}}); };
             switch (game.page)

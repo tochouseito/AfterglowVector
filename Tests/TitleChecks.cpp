@@ -73,7 +73,7 @@ void draw_title(const Game &g)
         Hangar::camera(view, g.timer);
         int planes = 0, gear = 0, bays = 0;
         Hangar::draw(
-            g.timer,
+            g.timer, Shape::Player,
             [&](Shape shape, Tint, V p, V size, V rot)
             {
                 assert(valid(p) && valid(size) && valid(rot));
@@ -221,14 +221,92 @@ static void hangar_clearance()
         const float separation = (camera.project(nose).x - camera.project({-2.1f, 2.61f, 16.13f}).x) * 960;
         closest = std::min(closest, separation);
         farthest = std::max(farthest, separation);
+        // 機体選択では見出しの下端とカードの発光部分の間に収める
+        av::Hangar::camera(camera, i * .1f, 1);
+        auto tail = av::offset(av::Hangar::k_position, craft.forward, -6);
+        tail.y += 1.4f;
+        assert(camera.project(tail).y * 540 > 80);
+        assert(camera.project(wheel).y * 540 < 295);
+        assert(camera.project(nose).x * 960 > 100 && camera.project(tail).x * 960 < 860);
     }
     assert(farthest - closest > 50);
+}
+
+/// @brief 入場・取り消し・再入場のカメラと、機体選択から確認に進んだときの連続性を検査する
+static void selection_trip(int a_hz, bool a_practice)
+{
+    using namespace av;
+    const float dt = 1.f / a_hz;
+    Session s;
+    const auto &g = s.g;
+    s.page(Page::MainMenu, int(a_practice));
+    s.update({}, 3.5f);
+    Input ok{}, cancel{}, right{};
+    ok.ok = cancel.cancel = right.right = true;
+    const auto camera = [&]()
+    {
+        View view;
+        Hangar::camera(view, g.timer, g.selection_progress());
+        return view;
+    };
+    const auto move = [&](bool a_forward)
+    {
+        int steps = 0;
+        while (g.hangarRemaining > 0)
+        {
+            const auto before = camera();
+            const float progress = g.selection_progress();
+            bool hasMenu = false, hasStats = false;
+            Interface{}.draw(
+                g, [](float, float, float, float, float, Tint) {},
+                [&](const MenuElement &e)
+                {
+                    assert(e.alpha >= 0 && e.alpha <= 1);
+                    hasMenu |= e.text == "作戦開始";
+                    hasStats |= e.text == "耐久値";
+                });
+            assert(hasMenu == (progress < .23f) && hasStats == (progress > .68f));
+            s.update(ok, dt);
+            const auto after = camera();
+            assert(g.page == (a_forward ? Page::Select : Page::MainMenu));
+            assert(std::abs(after.eye.x - before.eye.x) < 18 * dt);
+            assert(std::abs(after.yaw - before.yaw) < 1.5f * dt);
+            ++steps;
+            assert(steps <= a_hz * 2);
+        }
+        assert(std::abs(steps * dt - k_hangarDuration) < .001f);
+    };
+    s.update(ok, 0);
+    assert(g.timer == 3.5f && g.selection_progress() == 0 && g.practice == a_practice);
+    s.update({}, .45f);
+    const auto middle = camera();
+    s.update(cancel, 0);
+    assert(std::abs(camera().eye.x - middle.eye.x) < .0001f);
+    s.update({}, .46f);
+    assert(g.page == Page::MainMenu && g.cursor == int(a_practice) && g.hangarRemaining == 0);
+    s.update(ok, dt);
+    move(true);
+    s.update(right, dt);
+    s.update(right, dt);
+    const float time = g.timer;
+    s.update(ok, dt);
+    assert(g.page == Page::Confirm && g.timer > time && g.selection_progress() == 1 && g.craft == 2);
+    s.update(cancel, dt);
+    assert(g.page == Page::Select && g.cursor == 2 && g.selection_progress() == 1);
+    s.update(cancel, dt);
+    move(false);
+    assert(g.cursor == int(a_practice) && g.craft == 2 && g.selection_progress() == 0);
+    s.update(ok, dt);
+    assert(g.cursor == 2 && g.craft == 2);
 }
 
 /// @brief 更新頻度、決定とキャンセル、演出中の入力遮断、復帰時の再生抑止を確認する
 int main()
 {
     hangar_clearance();
+    for (bool practice : {false, true})
+        for (int hz : {30, 60, 120})
+            selection_trip(hz, practice);
     for (bool image : {false, true})
         for (int hz : {30, 60, 120})
         {

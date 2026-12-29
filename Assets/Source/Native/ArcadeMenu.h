@@ -41,13 +41,14 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
 {
     const Game &game;
     Submit &submit;
+    float opacity{1};
 
     /// @brief 2点なら線分、それ以外は閉じたパスとして提出する
     void path(unsigned color, float alpha, std::initializer_list<MenuPoint> points, float width = 0) const
     {
         if (alpha <= 0)
             return;
-        MenuElement e{color, alpha};
+        MenuElement e{color, alpha * opacity};
         for (const auto p : points)
             e.points.at(e.count++) = p;
         e.thickness = width;
@@ -65,7 +66,7 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
     void caption(float x, float y, float w, std::string_view text, unsigned color, bool bold = false,
                  float height = 34) const
     {
-        MenuElement e{color, 1};
+        MenuElement e{color, opacity};
         e.text = text;
         e.points[1] = {w, height};
         e.points[0] = {x, y};
@@ -221,10 +222,9 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
     }
 
     /// @brief 文字と選択パネルはほかのページでも同じ陰影と発光を使う
-    void row(int index, float x, float y) const
+    void row(int index, float x, float y, bool on) const
     {
         constexpr const char *k_names[]{"作戦開始", "大渓谷練習", "設定", "ランキング", "終了"};
-        const bool on = game.cursor == index;
         button(x, y, on ? 293.f : 265.f, on, index);
         caption(x + 70, y + 2, 150, k_names[index], on ? k_ink : k_white, true);
         if (index == 4)
@@ -243,13 +243,14 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
     /// @brief 底辺に説明と操作ガイドを集約し、タイトルからの移動が終わるまで待つ
     void draw() const
     {
+        const int cursor = game.page == Page::Select ? int(game.practice) : game.cursor;
         for (int i = 0; i < 5; ++i)
         {
             const float start = k_menuStart + i * .065f;
             if (game.menuTime < start)
                 return;
             const float slide = 26 * (1 - TitleSequence::ease(game.menuTime, start, start + .24f));
-            row(i, 40.f + (game.cursor == i ? 12 : 0) - slide, 166 + i * 47.f);
+            row(i, 40.f + (cursor == i ? 12 : 0) - slide, 166 + i * 47.f, cursor == i);
         }
         if (game.menuTime < k_menuDuration)
             return;
@@ -260,7 +261,7 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
                                        "Alt+F4 またはウィンドウの × で終了します。"};
         footer();
         const bool notice = game.noticeTime > 0 && !game.notice.empty();
-        caption(48, 493, 536, notice ? game.notice : k_tips[std::clamp(game.cursor, 0, 4)], k_white);
+        caption(48, 493, 536, notice ? game.notice : k_tips[std::clamp(cursor, 0, 4)], k_white);
         path(0x103677, 1, {{613, 482}, {960, 482}, {960, 540}, {591, 540}});
         band(591, 482, 3, 58, k_cyan);
         path(k_cyan, .95f, {{0, 482}, {960, 482}}, 2);

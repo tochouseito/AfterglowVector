@@ -12,15 +12,23 @@ struct Hangar
     static constexpr float k_floor = -2.46f;
     static constexpr float k_fov = 34.f;
 
-    /// @brief 機首の近くに視線を固定し、移動で機体と奥の隔壁に視差を付ける
-    static void camera(View &view, float time)
+    /// @brief 機首付近から側面へ回り込み、下の性能表に脚が重ならないように視線を下げる
+    static float camera(View &a_view, float a_time, float a_progress = 0)
     {
-        view.eye = {.86f * std::sin(time * .32f), .024f * std::sin(time * .21f), .14f * std::sin(time * .23f)};
-        view.orient(-std::atan2(view.eye.x, 10.5f), 0, 0, k_fov);
+        const float t = TitleSequence::ease(a_progress, 0, 1);
+        const V start{.86f * std::sin(a_time * .32f), .024f * std::sin(a_time * .21f), .14f * std::sin(a_time * .23f)};
+        const V end{10.8f + .46f * std::sin(a_time * .32f), 1.7f, 0};
+        a_view.eye = offset(start, offset(end, start, -1), t);
+        a_view.eye.s -= 4.f * t * (1 - t);
+        const float x = t * k_position.x - a_view.eye.x;
+        const float depth = 10.5f + t * (k_position.s - 10.5f - a_view.eye.s);
+        const float fov = k_fov + 10.f * t;
+        a_view.orient(std::atan2(x, depth), -.237f * t, 0, fov);
+        return fov;
     }
 
     /// @brief 甲板を脚の接地点に合わせ、警告灯と天井灯の周囲に光を重ねる
-    template <class Place, class Light> static void draw(float time, Place &&place, Light &&light)
+    template <class Place, class Light> static void draw(float time, Shape a_craft, Place &&place, Light &&light)
     {
         constexpr float deck = k_position.y + k_floor;
         place(Shape::Hangar, Tint::White, {0, deck, 8}, {64, 64, 64}, {});
@@ -34,7 +42,7 @@ struct Hangar
         for (float x : {-3.f, -1.f, 1.f})
             light(bay(x, -1.52f, .15f), {1.4f, 1.2f, .001f}, {}, .66f, {1.5f, .29f, .018f});
         const V angle{0, k_yaw, 0};
-        place(Shape::Player, Tint::White, k_position, {7.97f, 2.8f, 12}, angle);
+        place(a_craft, Tint::White, k_position, {7.97f, 2.8f, 12}, angle);
         place(Shape::Gear, Tint::White, k_position, {8, 6, 12}, angle);
 
         // 床面に接する車輪の影と機体の下の広い影を同じ姿勢で配置する

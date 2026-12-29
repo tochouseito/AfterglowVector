@@ -147,11 +147,13 @@ struct Settings
 inline constexpr float k_introDuration = 4.5f;
 inline constexpr float k_blackStart = .5f, k_hangarReveal = .8f, k_hangarVisible = 1.6f;
 inline constexpr float k_menuStart = 1.3f, k_menuDuration = 1.8f;
+inline constexpr float k_hangarDuration = 1.1f;
 struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
     float intro = k_introDuration;
     float menuTime = k_menuDuration;
+    float hangarRemaining{};
     bool imageLogo{};
     Page page{Page::Title}, previous{Page::Title};
     int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, stageBaseline{},
@@ -174,6 +176,13 @@ struct Game
     std::vector<Enemy> enemies{};
     std::vector<Shot> shots{};
     std::vector<Flash> flashes{};
+
+    /// @brief 格納庫での往復を共通の軌道に載せる。メニューで0、機体選択と確認で1
+    float selection_progress() const
+    {
+        const float remaining = hangarRemaining / k_hangarDuration;
+        return page == Page::Select || page == Page::Confirm ? 1 - remaining : remaining;
+    }
 };
 inline constexpr float k_length[] = {0, 11000, 12000, 12500, 12500, 13500, 13500, 15000};
 inline constexpr const char *k_stage[] = {"",     "海上戦線",     "大渓谷",       "都市上空",

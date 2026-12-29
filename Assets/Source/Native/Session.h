@@ -29,11 +29,24 @@ struct Session
         g.intro = k_introDuration;
         g.page = a_page;
         g.menuTime = k_menuDuration;
+        g.hangarRemaining = 0;
         g.cursor = a_cursor;
         g.timer = hold = 0;
         if (a_page == Page::Fly)
             holdFire = true;
     }
+
+    /// @brief 駐機中はカメラと灯火の経過時間を維持し、行きと帰りで同じ機体を映す
+    void hangar_page(Page a_page)
+    {
+        const float time = g.timer;
+        const bool moves = g.page == Page::MainMenu || a_page == Page::MainMenu;
+        const float remaining = moves ? k_hangarDuration - g.hangarRemaining : 0.f;
+        page(a_page, a_page == Page::Select ? g.craft : a_page == Page::MainMenu && g.practice ? 1 : 0);
+        g.hangarRemaining = remaining;
+        g.timer = time;
+    }
+
     void stage(int a_number)
     {
         g.stage = a_number;
@@ -234,6 +247,19 @@ struct Session
         if (g.page != Page::Pause)
             g.noticeTime = std::max(0.f, g.noticeTime - dt);
         hold = i.skip ? hold + dt : 0;
+        if (g.hangarRemaining > 0)
+        {
+            // 入場中のキャンセルだけは現在位置から引き返す。決定連打で確認や発艦へ進ませない
+            if (g.page == Page::Select && i.cancel)
+                hangar_page(Page::MainMenu);
+            else
+            {
+                g.hangarRemaining -= dt;
+                if (g.hangarRemaining < .0001f)
+                    g.hangarRemaining = 0;
+            }
+            return;
+        }
         const int h = int(i.right) - int(i.left), v = int(i.down) - int(i.up);
         auto select = [&](int n, int d) { g.cursor = (g.cursor + n + d) % n; };
         switch (g.page)
@@ -245,6 +271,7 @@ struct Session
                 const float idle = g.timer;
                 page(Page::MainMenu);
                 g.timer = idle;
+                g.craft = 0;
                 g.menuTime = 0;
             }
             break;
@@ -266,8 +293,7 @@ struct Session
                 if (g.cursor < 2)
                 {
                     g.practice = g.cursor == 1;
-                    g.craft = 0;
-                    page(Page::Select);
+                    hangar_page(Page::Select);
                 }
                 else if (g.cursor == 2)
                 {
@@ -287,13 +313,13 @@ struct Session
             select(3, h);
             g.craft = g.cursor;
             if (i.cancel)
-                page(Page::MainMenu, g.practice ? 1 : 0);
+                hangar_page(Page::MainMenu);
             else if (i.ok)
-                page(Page::Confirm);
+                hangar_page(Page::Confirm);
             break;
         case Page::Confirm:
             if (i.cancel)
-                page(Page::Select, g.craft);
+                hangar_page(Page::Select);
             else if (i.ok)
                 begin();
             break;
