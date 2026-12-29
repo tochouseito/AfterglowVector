@@ -58,7 +58,7 @@ elseif (-not $LocalArt) {
         if ($LASTEXITCODE -ne 0) { throw "青空の変換に失敗しました ($LASTEXITCODE)。" }
     }
 }
-if (-not $LocalArt -and (Test-Path -LiteralPath (Join-Path $root '../AfterglowVectorAssets/Art/HUD/AfterglowVectorLogo.png'))) {
+if (-not $LocalArt) {
     & python -B (Join-Path $PSScriptRoot 'GenerateAssets.py') --logo-only
     if ($LASTEXITCODE) { throw 'タイトルロゴの登録に失敗しました。' }
 }
@@ -112,6 +112,14 @@ if ($LocalArt) {
         }
     }
     Write-Host 'ローカル専用のモデルを含みます。この App は公開しないでください。'
+}
+
+# 旧データと新しい Script が混在したまま START で失敗するのを防ぐ。
+$dataRoot = if ($LocalArt) { Join-Path $source 'Content' } else { Join-Path $source 'Assets/Content' }
+$logo = Join-Path $dataRoot 'Materials/TitleLogo.cuemat'
+if (-not (Test-Path (Join-Path $dataRoot 'Effects/TitleRefraction.cuefx')) -or
+    ((Test-Path $logo) -and -not (Select-String -LiteralPath $logo -Pattern 'TrailProgress' -Quiet))) {
+    throw 'タイトル演出のデータが古いため、素材側の #19 を同期するか Docs/Assets.md の --logo-only で再生成してください。'
 }
 
 $configureArgs = @(

@@ -10,6 +10,8 @@ import struct
 import subprocess
 import uuid
 
+from TitleMaterials import face_graph, light_graph
+
 
 PROJECT = Path(__file__).resolve().parents[1]
 PUBLIC = PROJECT / "Assets" / "Content"
@@ -541,17 +543,22 @@ def logo_edge():
     return model
 
 
+GRAPH_LAYERS = ("anisotropyRotationDegrees=0\ncoatNormalScale=1\nsheenR=1\nsheenG=1\n"
+                "sheenB=1\nsheenRoughness=0.5\n")
+
+
 def logo_layer(root, name, model, texture, rgb, opacity=1, colored=False):
     # 法線に依存する拡散色を抑え、空やカメラが動いても色を保つ。
     mode = "translucent" if opacity < 1 else "masked"
     mat = next(iter(model.faces))
     r, g, b = rgb
+    graph = face_graph() if colored else ""
     put(root / f"Materials/{mat}.cuemat",
-        f"version=5\nassetId={asset_id('mat/' + mat)}\ntype=Material\n"
+        f"version={7 if graph else 5}\nassetId={asset_id('mat/' + mat)}\ntype=Material\n"
         f"baseColor=0,0,0,{opacity}\nmetallic=0\nroughness=1\nalphaMode={mode}\nalphaCutoff=0.48\n"
         f"emissiveR={r}\nemissiveG={g}\nemissiveB={b}\nnormalScale=1\nocclusionStrength=1\n"
         "anisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n"
-        f"baseColorTexture={texture}\n" + (f"emissiveTexture={texture}\n" if colored else ""))
+        f"baseColorTexture={texture}\n" + (f"emissiveTexture={texture}\n" + GRAPH_LAYERS if colored else "") + graph)
     model.write(root, name)
 
 
@@ -561,7 +568,63 @@ def logo_plate(mat):
     return model
 
 
+def title_lights(root):
+    scene_path = root / "Scenes/Main.cuescene"
+    text = scene_path.read_text(encoding="utf-8")
+    # 発光板とは別の加算 Sprite に背景の屈折差分だけを描かせる。
+    refraction = asset_id("effect/TitleRefraction")
+    emitter = """name=Pressure
+count=1
+lifetime=0.52
+speed=0
+size=1
+color=0,0,0,0.92
+startDelay=0
+emissionDuration=0
+emissionRate=0
+loop=false
+blend=additive
+renderMode=sprite
+drag=0
+noise=0
+attractor=0
+node=1,0,emitter,1,1,1,1,0
+transform=0,0,0,0,0,0,1,1,1
+light=1,4,45
+particles=0,0,1,0,1,4,1,0,0,0,0,1,1,1
+modules=-
+simulation=0,0,0.5
+atlas=1,1,0,1
+events=0,0,1
+shape=0.3,2,0,4,1
+surface=0,0.86,0
+budget=0,0,0,0,0"""
+    put(root / "Effects/TitleRefraction.cuefx",
+        f"formatVersion=7\nassetId={refraction}\ntype=Effect\nemitterCount=1\n"
+        + "".join(f"emitter.0.{line}\n" for line in emitter.splitlines()))
+    if "\nname=TitleRefraction\n" not in text:
+        text += (f"\n[object {asset_id('object/TitleRefraction')}]\nname=TitleRefraction\nactive=true\n"
+                 "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
+                 f"effect.assetId={refraction}\neffect.playOnStart=false\n")
+    for name, count in (("Light", 12), ("Wave", 2)):
+        mat = "Title" + name
+        put(root / f"Materials/{mat}.cuemat",
+            f"version=7\nassetId={asset_id('mat/' + mat)}\ntype=Material\n"
+            "baseColor=0,0,0,1\nmetallic=0\nroughness=1\nalphaMode=translucent\nalphaCutoff=0.5\n"
+            "emissiveR=0\nemissiveG=0\nemissiveB=0\nnormalScale=1\nocclusionStrength=1\n"
+            "anisotropy=0\nclearCoat=0\ncoatRoughness=0.1\nsheen=0\n" + GRAPH_LAYERS + light_graph(name == "Wave"))
+        logo_plate(mat).write(root, mat)
+        for i in range(count):
+            label = f"{mat}_{i}"
+            if f"\nname={label}\n" not in text:
+                text += (f"\n[object {asset_id('object/' + label)}]\nname={label}\nactive=true\n"
+                         "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
+                         f"mesh.assetId={asset_id('mesh/' + mat)}\n")
+    put(scene_path, text)
+
+
 def title_logo(root, art=None):
+    title_lights(root)
     # 原画をそのまま格納する。素材を持たない単体ビルドは線画のロゴに戻せる。
     png = (art or PROJECT.parent / "AfterglowVectorAssets" / "Art") / "HUD/AfterglowVectorLogo.png"
     if not png.is_file():
