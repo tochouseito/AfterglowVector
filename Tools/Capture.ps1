@@ -8,7 +8,9 @@ param(
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick,
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,4)][int]$MenuCursor = 0,
-    [Parameter(ParameterSetName='Menu')][switch]$MenuPad
+    [Parameter(ParameterSetName='Menu')][switch]$MenuPad,
+    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,27)][int]$Screen,
+    [Parameter(ParameterSetName='Screen')][switch]$ScreenPad
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
@@ -28,6 +30,11 @@ elseif($PSCmdlet.ParameterSetName -eq 'Menu'){
         $mode='{0}{1:D4}{2}' -f $prefix,$MenuTick,$MenuCursor
         $base+="-$prefix$MenuCursor"
     }
+}
+elseif($PSCmdlet.ParameterSetName -eq 'Screen'){
+    $prefix=if($ScreenPad){'V'}else{'U'}
+    $mode='{0}{1:D2}' -f $prefix,$Screen
+    $base=Join-Path $source "Intermediate/Screen-$mode"
 }
 $old=$env:AFTERGLOW_REPLAY
 try {
