@@ -69,7 +69,7 @@ class StageView
     void draw_hangar(Object root, const Game &g)
     {
         Hangar::draw(
-            g.timer, g.hangarImage,
+            g.timer,
             [&](Shape shape, Tint tint, V pos, V size, V rot) { place(root, shape, tint, pos, size, rot); },
             [&](V pos, V size, V rot, float alpha, V rgb)
             {

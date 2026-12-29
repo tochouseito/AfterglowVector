@@ -11,43 +11,28 @@ struct Hangar
     static constexpr float k_yaw = 141.5f;
     static constexpr float k_floor = -2.46f;
     static constexpr float k_fov = 34.f;
-    static constexpr float k_depth = 55.f;
 
-    /// @brief 遠景は固定し、手前の駐機位置に対してカメラを左右にドリーさせる
+    /// @brief 機首の近くに視線を固定し、移動で機体と奥の隔壁に視差を付ける
     static void camera(View &view, float time)
     {
-        view.eye = {.23f * std::sin(time * .32f), .024f * std::sin(time * .21f), .14f * std::sin(time * .23f)};
-        view.orient(0, 0, 0, k_fov);
+        view.eye = {.86f * std::sin(time * .32f), .024f * std::sin(time * .21f), .14f * std::sin(time * .23f)};
+        view.orient(-std::atan2(view.eye.x, 10.5f), 0, 0, k_fov);
     }
 
-    /// @brief 元の画像の端が見えない余白を設け、灯火を画像の位置に固定する
-    template <class Place, class Light> static void draw(float time, bool background, Place &&place, Light &&light)
+    /// @brief 甲板を脚の接地点に合わせ、警告灯と天井灯の周囲に光を重ねる
+    template <class Place, class Light> static void draw(float time, Place &&place, Light &&light)
     {
-        const float h = 2 * k_depth * std::tan(k_fov * k_rad * .5f) * 1.025f;
-        const float w = h * k_aspect;
-        if (background)
-        {
-            place(Shape::Hangar, Tint::White, {0, 0, k_depth}, {w, h, .01f}, {});
-            const float pulse = .15f + .82f * std::pow(.5f + .5f * std::sin(time * 3.8f), 3.f);
-            light({-.083f * w, .222f * h, k_depth - .06f}, {3.8f, 4.4f, .001f}, {}, pulse, {1.5f, .29f, .018f});
-        }
-        else
-        {
-            // 制作素材がない環境でも床、天井、舷側開口部と誘導線で駐機を表現する
-            place(Shape::Box, Tint::Steel, {0, k_position.y + k_floor - .12f, 24}, {64, .2f, 58}, {});
-            place(Shape::Box, Tint::Dark, {-10, 5, 29}, {37, 18, .2f}, {});
-            place(Shape::Box, Tint::Dark, {0, 6, 22}, {60, .4f, 55}, {});
-            for (int i = 0; i < 8; ++i)
-            {
-                const float z = 6 + 3.f * i;
-                place(Shape::Box, Tint::Steel, {0, 5.6f, z}, {43, .65f, .36f}, {});
-                place(Shape::Box, Tint::White, {0, 5.24f, z}, {11, .09f, .48f}, {});
-                place(Shape::Box, Tint::Steel, {-14 + i * 3.f, 1.65f, 28}, {.5f, 8, .6f}, {});
-                place(Shape::Box, Tint::Orange, {-14 + i * 3.f, 2.8f, 27.6f}, {.2f, .56f, .22f}, {});
-            }
-            for (float x : {-2.f, 6.f})
-                place(Shape::Box, Tint::Gold, {x, k_position.y + k_floor - .01f, 17}, {.12f, .018f, 26}, {0, 21, 0});
-        }
+        constexpr float deck = k_position.y + k_floor;
+        place(Shape::Hangar, Tint::White, {0, deck, 8}, {64, 64, 64}, {});
+        // CarrierBay.py の隔壁に沿う局所座標からカメラと共通の座標へ変換
+        const auto bay = [](float x, float y, float h) -> V
+        { return {.8f * x - .6f * y, deck + h, 20 + .6f * x + .8f * y}; };
+        const float pulse = .15f + .82f * std::pow(.5f + .5f * std::sin(time * 3.8f), 3.f);
+        light(bay(-3.52f, -2.22f, 3.88f), {2.4f, 2.8f, .001f}, {}, pulse, {1.5f, .29f, .018f});
+        for (float x : {-6.f, -3.f, 0.f, 3.f})
+            light(bay(x, -5.96f, 5.6f), {4.f, 3.f, .001f}, {}, .23f, {.62f, .78f, 1});
+        for (float x : {-3.f, -1.f, 1.f})
+            light(bay(x, -1.52f, .15f), {1.4f, 1.2f, .001f}, {}, .66f, {1.5f, .29f, .018f});
         const V angle{0, k_yaw, 0};
         place(Shape::Player, Tint::White, k_position, {7.97f, 2.8f, 12}, angle);
         place(Shape::Gear, Tint::White, k_position, {8, 6, 12}, angle);
@@ -58,7 +43,7 @@ struct Hangar
         const auto shade = [&](float x, float z, float width, float length, float alpha)
         {
             V p = offset(offset(k_position, local.right, x), local.forward, -z);
-            p.y += k_floor;
+            p.y += k_floor + .018f;
             light(p, {width, length, .002f}, {-90, k_yaw, 0}, alpha, {.002f, .005f, .014f});
         };
         shade(-.55f, 0, 11, 23, .91f);

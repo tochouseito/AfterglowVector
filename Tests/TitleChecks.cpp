@@ -71,9 +71,9 @@ void draw_title(const Game &g)
     {
         assert(lights == 0 && waves == 0 && fx.flash == 0);
         Hangar::camera(view, g.timer);
-        int planes = 0, gear = 0, backdrops = 0;
+        int planes = 0, gear = 0, bays = 0;
         Hangar::draw(
-            g.timer, g.hangarImage,
+            g.timer,
             [&](Shape shape, Tint, V p, V size, V rot)
             {
                 assert(valid(p) && valid(size) && valid(rot));
@@ -83,14 +83,18 @@ void draw_title(const Game &g)
                     planes += shape == Shape::Player;
                     gear += shape == Shape::Gear;
                 }
-                backdrops += shape == Shape::Hangar;
+                if (shape == Shape::Hangar)
+                {
+                    assert(size.s == 64 && p.y == Hangar::k_position.y + Hangar::k_floor);
+                    ++bays;
+                }
             },
             [&](V p, V size, V rot, float alpha, V color)
             {
                 assert(valid(p) && valid(size) && valid(rot) && valid(color) && alpha > 0 && alpha <= 1);
                 ++lights;
             });
-        assert(planes == 1 && gear == 1 && backdrops == int(g.hangarImage) && lights <= 12);
+        assert(planes == 1 && gear == 1 && bays == 1 && lights <= 12);
     }
     else
     {
@@ -206,13 +210,19 @@ static void hangar_clearance()
     const auto nose = av::offset(av::Hangar::k_position, craft.forward, 6);
     auto wheel = av::offset(av::Hangar::k_position, craft.forward, 3.24f);
     wheel.y += av::Hangar::k_floor;
+    float closest = 960, farthest = -960;
     for (int i = 0; i < 600; ++i)
     {
         av::View camera;
         av::Hangar::camera(camera, i * .1f);
         assert(camera.project(nose).x * 960 > 375);
         assert(camera.project(wheel).y * 540 < 475);
+        // 支柱 02 の手前側と機首が異なる速度で動くことを確認する
+        const float separation = (camera.project(nose).x - camera.project({-2.1f, 2.61f, 16.13f}).x) * 960;
+        closest = std::min(closest, separation);
+        farthest = std::max(farthest, separation);
     }
+    assert(farthest - closest > 50);
 }
 
 /// @brief 更新頻度、決定とキャンセル、演出中の入力遮断、復帰時の再生抑止を確認する
@@ -224,7 +234,6 @@ int main()
         {
             Session s;
             s.g.imageLogo = image;
-            s.g.hangarImage = image;
             s.start_intro();
             float dt = 1.f / hz;
             Input input{};

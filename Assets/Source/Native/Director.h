@@ -188,7 +188,6 @@ class Director : public cue::Behaviour
                 m_session.start_intro();
             }
             m_session.g.imageLogo = game_object().find_by_name("Logo_White_0").has_value();
-            m_session.g.hangarImage = game_object().find_by_name("Hangar_White_0").has_value();
             m_started = true;
         }
         auto &s = m_session;
