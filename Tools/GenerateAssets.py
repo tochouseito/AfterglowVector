@@ -10,6 +10,7 @@ import struct
 import subprocess
 import uuid
 
+from CarrierBay import PALETTE, build_bay, deck_finish, tug_pose
 from TitleMaterials import face_graph, light_graph
 
 
@@ -687,23 +688,39 @@ def landing_gear(root):
     model.write(root, "Gear_White", ((0, 0, 0), (8, 6, 12)))
 
 
+def add_tug(root, art, bay):
+    # 素材版だけに車両を結合する。公開版は Tripo のデータに依存しない。
+    tug = import_glb(root, art / "Prepared", "Tug")
+    (px, py, pz), scale, yaw = tug_pose(*tug.bounds())
+    c, s = math.cos(yaw), math.sin(yaw)
+    base = len(bay.points)
+    for x, y, z in tug.points:
+        bay.points.append((px+scale*(c*x+s*z), py+scale*y, pz+scale*(c*z-s*x)))
+    bay.normals.extend((c*x+s*z, y, c*z-s*x) for x, y, z in tug.normals)
+    bay.uv.extend(tug.uv)
+    for mat, indices in tug.faces.items():
+        bay.faces[mat] = [base+i for i in indices]
+
+
 def hangar(root, art):
-    # 機体とメニューを含まない専用背景。非公開素材がない環境では空と幾何形状で代替する。
     path = root / "Scenes/Main.cuescene"
     scene_text = path.read_text(encoding="utf-8")
     landing_gear(root)
-    models = ["Gear_White"]
-    source = (art or PROJECT.parent / "AfterglowVectorAssets/Art") / "Hangar/Bay02.png"
-    if source.is_file():
-        payload = source.read_bytes()
-        if not payload.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise ValueError("格納庫の背景が未取得です。素材リポジトリで git lfs pull を実行してください。")
-        tid = asset_id("texture/Bay02")
-        put(root / "Textures/Bay02.png", payload)
-        put(root / "Textures/Bay02.png.cuemeta", f"version=1\nassetId={tid}\ntype=Texture\ncolorSpace=sRGB\n")
-        material(root, "Bay02", (0, 0, 0, 0), emission_map=tid)
-        logo_plate("Bay02").write(root, "Hangar_White")
-        models.append("Hangar_White")
+    bay = Model()
+    build_bay(bay)
+    source = art or PROJECT.parent / "AfterglowVectorAssets/Art"
+    has_tug = (root / "Materials/LocalPlayer0.cuemat").is_file() and (source / "Prepared/Tug.glb").is_file()
+    if has_tug:
+        add_tug(root, source, bay)
+    deck = root / "Textures/BayDeck.png"
+    tid = asset_id("texture/BayDeck")
+    put(deck, deck_finish(has_tug))
+    put(deck.with_suffix(".png.cuemeta"), f"version=1\nassetId={tid}\ntype=Texture\ncolorSpace=sRGB\n")
+    for mat, rgba in PALETTE.items():
+        material(root, "Bay"+mat, rgba, texture=tid if mat == "Deck" else None, factors=(.19, .47))
+    # Hangar.h と共通の固定フレーム。甲板の高さをゼロに保つ。
+    bay.write(root, "Hangar_White", ((0, 0, -8), (64, 64, 64)))
+    models = ["Gear_White", "Hangar_White"]
     for name in models:
         label = name + "_0"
         if f"\nname={label}\n" not in scene_text:
@@ -781,7 +798,7 @@ def generate(root, art=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--hangar-only", action="store_true", help="格納庫の背景と脚だけを登録する")
+    modes.add_argument("--hangar-only", action="store_true", help="立体格納庫と脚だけを登録する")
     modes.add_argument("--logo-only", action="store_true", help="既存のシーンにタイトル画像を登録する")
     modes.add_argument("--sky-only", action="store_true", help="既存のモデルを変更せず空を変換する")
     parser.add_argument("--output", type=Path)
