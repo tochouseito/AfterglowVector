@@ -3,6 +3,7 @@
 #include "Controls.h"
 #include "Interface.h"
 #include "Records.h"
+#include "ScreenPreview.h"
 #include "Session.h"
 #include "StageView.h"
 #include <Script/Behaviour.h>
@@ -21,6 +22,7 @@ class Director : public cue::Behaviour
     bool m_started{};
     bool m_replay{};
     int m_frame{};
+    bool m_screenShot{};
     int m_titleTick{-1};
     bool m_menuShot{};
     int m_menuCursor{};
@@ -34,6 +36,12 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
+        if (count == 4 && (name[0] == 'U' || name[0] == 'V') && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' &&
+            name[2] <= '9')
+        {
+            m_screenShot = preview_screen(m_session, (name[1] - '0') * 10 + name[2] - '0', name[0] == 'V');
+            return m_screenShot;
+        }
         // T は起動、M と P は開始後の定点撮影。時刻の後ろの1桁で選択行を指定する
         if ((count == 6 && (name[0] == 'T' || name[0] == 'M')) ||
             (count == 7 && (name[0] == 'M' || name[0] == 'P') && name[5] >= '0' && name[5] <= '4'))
@@ -110,8 +118,28 @@ class Director : public cue::Behaviour
         display();
     }
 
-    /// @brief メニューの装飾と背景を持たない文字を同じ出力解像度で描く
-    void draw_menu(const MenuElement &e)
+    /// @brief 雲や地形の上で照準と捕捉マークの色が消えないよう、判定位置を変えず濃紺の縁を足す
+    void hud_line(float x, float y, float u, float v, float width, Tint tint)
+    {
+        using Skin = ArcadePalette;
+        const auto rgb = tint == Tint::Cyan                           ? Skin::k_cyan
+                         : tint == Tint::Gold || tint == Tint::Orange ? Skin::k_amber
+                         : tint == Tint::Red                          ? Skin::k_red
+                                                                      : Skin::k_white;
+        MenuElement e{Skin::k_ink, .92f};
+        e.points[0] = {x * 960, y * 540};
+        e.points[1] = {u * 960, v * 540};
+        e.count = 2;
+        e.thickness = width * 540 + 2;
+        draw_ui(e);
+        e.rgb = rgb;
+        e.alpha = 1;
+        e.thickness -= 2;
+        draw_ui(e);
+    }
+
+    /// @brief 各画面の装飾と背景を持たない文字を同じ出力解像度で描く
+    void draw_ui(const MenuElement &e)
     {
         const cue::UIColor color{((e.rgb >> 16) & 255) / 255.f, ((e.rgb >> 8) & 255) / 255.f, (e.rgb & 255) / 255.f,
                                  e.alpha};
@@ -179,7 +207,7 @@ class Director : public cue::Behaviour
                 g.timer = std::max(0.f, seconds - k_introDuration);
             }
         }
-        else if (m_replay)
+        else if (m_replay && !m_screenShot)
         {
             Input demo{};
             demo.gun = m_frame >= 470;
@@ -189,7 +217,7 @@ class Director : public cue::Behaviour
             ++m_frame;
             s.update(demo, 1.f / 60);
         }
-        else
+        else if (!m_replay)
         {
             auto i = controls(cue::script::require(input()));
             // 製品の解像度確認中は WindowsGame が Enter/Esc を消費する。
@@ -232,11 +260,15 @@ class Director : public cue::Behaviour
         g.best = Records::best(g);
         m_view.draw(game_object(), s);
         Interface{}.draw(
-            g, [&](float x, float y, float w, float h, std::string_view text) { ui_label({x, y, w, h}, text); },
-            [&](float x, float y, float w, float h, float value) { ui_bar({x, y, w, h}, value); },
+            g,
             [&](float x, float y, float u, float v, float w, Tint color)
-            { m_view.line(game_object(), x, y, u, v, w, color); },
-            [&](const MenuElement &element) { draw_menu(element); });
+            {
+                if (g.page == Page::Fly)
+                    hud_line(x, y, u, v, w, color);
+                else
+                    m_view.line(game_object(), x, y, u, v, w, color);
+            },
+            [&](const MenuElement &element) { draw_ui(element); });
         m_view.finish(game_object());
     }
 };

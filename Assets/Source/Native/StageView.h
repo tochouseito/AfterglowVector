@@ -122,11 +122,6 @@ class StageView
         return {m_view.pitch / k_rad, -m_view.yaw / k_rad, m_view.roll / k_rad};
     }
 
-    void pane(Object root, float x, float y, float w, float h, Tint color, float depth = 2)
-    {
-        float scale = 2 * depth * m_view.tangent;
-        place(root, Shape::Box, color, m_view.point(x, y, depth), {w * k_aspect * scale, h * scale, .002f}, angles());
-    }
     static Shape craft(int index)
     {
         return index == 0 ? Shape::Player : index == 1 ? Shape::PlayerB : Shape::PlayerC;
@@ -222,7 +217,7 @@ class StageView
     void draw(Object root, const Session &s)
     {
         auto &g = s.g;
-        const bool title = g.page == Page::Title || g.page == Page::MainMenu,
+        const bool title = g.page == Page::Title || g.page == Page::MainMenu || g.page == Page::Credits,
                    select = g.page == Page::Select || g.page == Page::Confirm;
         const bool front = title || select || g.page == Page::Ranking ||
                            ((g.page == Page::Settings || g.page == Page::Quit) && g.previous == Page::MainMenu);
@@ -232,10 +227,8 @@ class StageView
         {
             m_fov = 50;
             m_view.eye = {0, 0, 0};
-            if (title)
-                TitleSequence::from(g).orient(m_view, m_fov);
-            else
-                m_view.orient(0, 0, 0, m_fov);
+            // 機体選択と設定にもメインメニューと同じ青空を使う
+            TitleSequence::from(g).orient(m_view, m_fov);
         }
         else if (g.page == Page::Launch || g.page == Page::Clear || g.page == Page::Transit)
         {
@@ -262,12 +255,12 @@ class StageView
                 draw_title(root, g);
                 return;
             }
-            pane(root, .5f, .5f, 1.2f, 1.2f, Tint::Dark, 120);
             if (select)
             {
                 float t = g.timer;
-                place(root, craft(g.craft), Tint::White, m_view.point(.5f, .317f, 29.f), {7.97f, 2.8f, 12},
-                      {-17.f, 52 + std::sin(t * .49f) * 16, 13 + std::cos(t * .5f) * 8});
+                place(
+                    root, craft(g.craft), Tint::White, m_view.point(.5f, .325f, 30.f), {7.97f, 2.8f, 12},
+                    TitleSequence::aircraft(m_view, {-14.f, 56 + std::sin(t * .49f) * 12, 12 + std::cos(t * .5f) * 6}));
             }
             return;
         }
@@ -337,8 +330,6 @@ class StageView
             }
         }
         rescue(root, s);
-        if (g.page != Page::Fly && g.page != Page::Clear && g.page != Page::Launch && g.page != Page::Transit)
-            pane(root, .5f, .5f, .97f, .97f, Tint::Dark);
     }
     void finish(Object root)
     {

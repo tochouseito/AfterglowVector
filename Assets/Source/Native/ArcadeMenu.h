@@ -2,6 +2,7 @@
 
 #include "TitleSequence.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <initializer_list>
@@ -14,7 +15,7 @@ struct MenuPoint
     float x, y;
 };
 
-/// @brief メインメニュー専用の描画指示。座標は 960×540 基準で色は sRGB
+/// @brief 全画面共通の描画指示。座標は 960×540 基準で色は sRGB
 struct MenuElement
 {
     unsigned rgb;
@@ -25,16 +26,21 @@ struct MenuElement
     std::string_view text{};
 };
 
-/// @brief ロゴの傾きに合わせたパネルと航法記号を、背景の機体を避けて左側に配置する
-template <class Submit> struct ArcadeMenu
+struct ArcadePalette
 {
-    const Game &game;
-    Submit &submit;
-
     static constexpr unsigned k_ink = 0x071335;
     static constexpr unsigned k_cyan = 0x2bfaff;
     static constexpr unsigned k_amber = 0xffae15;
     static constexpr unsigned k_white = 0xffffff;
+    static constexpr unsigned k_red = 0xff505c;
+    static constexpr unsigned k_pale = 0x99eaff;
+};
+
+/// @brief ロゴの傾きに合わせたパネルと航法記号を、背景の機体を避けて左側に配置する
+template <class Submit> struct ArcadeMenu : ArcadePalette
+{
+    const Game &game;
+    Submit &submit;
 
     /// @brief 2点なら線分、それ以外は閉じたパスとして提出する
     void path(unsigned color, float alpha, std::initializer_list<MenuPoint> points, float width = 0) const
@@ -55,12 +61,13 @@ template <class Submit> struct ArcadeMenu
         path(color, alpha, {{x + dx, y}, {x + w + dx, y}, {x + w, y + h}, {x, y + h}});
     }
 
-    /// @brief 項目名にだけ横と縦の細い重ね描きを足す。説明文は通常のウェイトを保つ
-    void caption(float x, float y, float w, std::string_view text, unsigned color, bool bold = false) const
+    /// @brief 強調する文字にだけ横と縦の細い重ね描きを足す。説明文は通常のウェイトを保つ
+    void caption(float x, float y, float w, std::string_view text, unsigned color, bool bold = false,
+                 float height = 34) const
     {
         MenuElement e{color, 1};
         e.text = text;
-        e.points[1] = {w, 34};
+        e.points[1] = {w, height};
         e.points[0] = {x, y};
         submit(e);
         if (bold)
@@ -129,12 +136,33 @@ template <class Submit> struct ArcadeMenu
         }
     }
 
-    /// @brief 選択行は色に加え、前に出るシルエットと矢印で区別する
-    void row(int index, float x, float y) const
+    /// @brief 高さに依存せず角を切り、上端と下端を揃えて数値を配置できる台紙を描く
+    void plate(float x, float y, float w, float h, unsigned color = k_ink, float alpha = .92f) const
     {
-        constexpr const char *k_names[]{"作戦開始", "大渓谷練習", "設定", "ランキング", "終了"};
-        const bool on = game.cursor == index;
-        const float w = on ? 293.f : 265.f;
+        const float cut = std::min(11.f, h * .38f);
+        path(color, alpha,
+             {{x + cut, y}, {x + w, y}, {x + w, y + h - cut}, {x + w - cut, y + h}, {x, y + h}, {x, y + cut}});
+    }
+
+    /// @brief 計器の空き領域を残し、値がゼロのときは塗りを提出しない
+    void meter(float x, float y, float w, float h, float fraction, unsigned color = k_cyan, bool ticks = false) const
+    {
+        const float len = w - h * .38f;
+        band(x, y, len, h, 0x243f68);
+        const float filled = std::clamp(fraction, 0.f, 1.f) * len;
+        if (filled > 0)
+        {
+            band(x, y, filled, h, color);
+            band(x + h * .19f, y, filled, h * .5f, k_white, .3f);
+        }
+        if (ticks)
+            for (int i = 1; i < 10; ++i)
+                band(x + len * i * .1f, y, 1.5f, h, k_ink, .88f);
+    }
+
+    /// @brief 選択行は色に加え、前に出るシルエットと矢印で区別する
+    void button(float x, float y, float w, bool on, int symbol = -1) const
+    {
         const float beat = .5f + .5f * std::sin(game.timer * 4.1f);
         if (on)
         {
@@ -150,12 +178,12 @@ template <class Submit> struct ArcadeMenu
         band(x, y, w, 39, on ? k_cyan : 0x081942, on ? 1.f : .91f);
         band(x + 7.6f, y, w, 19, 0xc9ffff, on ? .33f : .045f);
         band(x + .76f, y + 37, w, 2, on ? 0x028fef : 0x1775ae);
-        band(x, y, 49, 39, on ? k_ink : 0x10295a);
-        band(x + 48, y, 2, 39, on ? k_white : 0x4ddffe, on ? .95f : .6f);
-        icon(index, x + 31, y + 19, on ? k_amber : 0x75eaff);
-        caption(x + 70, y + 2, 150, k_names[index], on ? k_ink : k_white, true);
-        if (index == 4)
-            caption(x + 162, y + 2, 78, "Alt+F4", on ? k_ink : 0xaad5f3);
+        if (symbol >= 0)
+        {
+            band(x, y, 49, 39, on ? k_ink : 0x10295a);
+            band(x + 48, y, 2, 39, on ? k_white : 0x4ddffe, on ? .95f : .6f);
+            icon(symbol, x + 31, y + 19, on ? k_amber : 0x75eaff);
+        }
         if (on)
         {
             const float a = x - 21 + beat * 4, b = y + 19.5f;
@@ -174,7 +202,7 @@ template <class Submit> struct ArcadeMenu
                 band(x + w - 38 + i * 13, y, 8, 39, i == 2 ? k_amber : k_ink, i == 0 ? .48f : 1.f);
             const float travel = std::fmod(game.timer * .55f, 1.f);
             // 白い光の芯と両端の細い光芒が上辺を一度ずつ走る
-            const float lead = x + 32 + travel * 248;
+            const float lead = x + 32 + travel * (w - 45);
             const float shine = std::sin(travel * 180 * k_rad);
             path(k_white, 1, {{x + 15, y}, {x + w + 14, y}}, 1.5f);
             for (int i = 0; i < 5; ++i)
@@ -190,6 +218,26 @@ template <class Submit> struct ArcadeMenu
             band(x + w - 14, y, 4, 39, 0x3285b1, .68f);
             band(x + w - 6, y, 6, 39, 0x69e5ff, .82f);
         }
+    }
+
+    /// @brief 文字と選択パネルはほかのページでも同じ陰影と発光を使う
+    void row(int index, float x, float y) const
+    {
+        constexpr const char *k_names[]{"作戦開始", "大渓谷練習", "設定", "ランキング", "終了"};
+        const bool on = game.cursor == index;
+        button(x, y, on ? 293.f : 265.f, on, index);
+        caption(x + 70, y + 2, 150, k_names[index], on ? k_ink : k_white, true);
+        if (index == 4)
+            caption(x + 162, y + 2, 78, "Alt+F4", on ? k_ink : 0xaad5f3);
+    }
+
+    /// @brief 操作案内の位置を全画面で揃える
+    void footer() const
+    {
+        path(k_ink, .94f, {{0, 482}, {960, 482}, {960, 540}, {0, 540}});
+        band(19, 499, 5, 24, k_amber);
+        band(28, 499, 3, 24, k_cyan);
+        path(k_cyan, .95f, {{0, 482}, {960, 482}}, 2);
     }
 
     /// @brief 底辺に説明と操作ガイドを集約し、タイトルからの移動が終わるまで待つ
@@ -210,9 +258,7 @@ template <class Submit> struct ArcadeMenu
                                        "大渓谷を単独飛行。練習のスコアは記録されません。",
                                        "画面と操縦の設定を変更します。", "航路ごとのハイスコアを確認します。",
                                        "Alt+F4 またはウィンドウの × で終了します。"};
-        path(k_ink, .92f, {{0, 482}, {960, 482}, {960, 540}, {0, 540}});
-        band(19, 499, 5, 24, k_amber);
-        band(28, 499, 3, 24, k_cyan);
+        footer();
         const bool notice = game.noticeTime > 0 && !game.notice.empty();
         caption(48, 493, 536, notice ? game.notice : k_tips[std::clamp(game.cursor, 0, 4)], k_white);
         path(0x103677, 1, {{613, 482}, {960, 482}, {960, 540}, {591, 540}});

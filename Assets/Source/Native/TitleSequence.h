@@ -24,7 +24,8 @@ struct TitleSequence
     /// @brief 立体ロゴと線画で同じ移動曲線を使う
     static TitleSequence from(const Game &g)
     {
-        const float progress = g.page == Page::MainMenu ? ease(g.menuTime, .065f, .56f) : 0.f;
+        const float progress =
+            g.page == Page::Credits ? 1.f : (g.page == Page::MainMenu ? ease(g.menuTime, .065f, .56f) : 0.f);
         return {g.intro, g.timer, g.imageLogo, progress};
     }
 
@@ -59,12 +60,27 @@ struct TitleSequence
         layer(Tint::White, 0, 0, 432 * zoom, 144 * zoom, depth, .0001f);
     }
 
-    /// @brief タイトルだけ少し上を向け、機体の通過後もゆっくり空を見渡す
+    /// @brief 前景画面では少し上を向け、機体の通過後もゆっくり空を見渡す
     void orient(View &a_view, float a_fov) const
     {
         const float pitch = 18.f + 4.f * ease(time, 0.f, 1.75f) - 4.f * ease(time, 1.75f, k_introDuration);
         const float yaw = -7.f * (1 - ease(time, 0.f, k_introDuration)) + 4.f * std::sin(idle * .12f);
         a_view.orient(yaw * k_rad, pitch * k_rad, 0, a_fov);
+    }
+
+    /// @brief 見上げ角を機体にも合成し、元のバンク角と噴射口の位置を画面上で保つ
+    static V aircraft(const View &view, V a_angles)
+    {
+        View local;
+        local.orient(-a_angles.y * k_rad, a_angles.x * k_rad, a_angles.s * k_rad, 50);
+        auto world = [&](V v) { return offset(offset(offset({}, view.right, v.x), view.up, v.y), view.forward, v.s); };
+        const V forward = world(local.forward), right = world(local.right);
+        const float yaw = std::atan2(forward.x, forward.s);
+        const float pitch = std::atan2(forward.y, std::hypot(forward.x, forward.s));
+        View level;
+        level.orient(yaw, pitch, 0, 50);
+        const float bank = std::atan2(dot(right, level.up), dot(right, level.right));
+        return V{pitch / k_rad, -yaw / k_rad, bank / k_rad};
     }
 
     /// @brief 射影を保ちながら前景、機体、遠景を分離する
@@ -74,21 +90,6 @@ struct TitleSequence
         const float clock = time + idle;
         const float scale = 2 * view.tangent;
         const V facing{view.pitch / k_rad, -view.yaw / k_rad, 0};
-        // 見上げ角を機体にも合成し、元のバンク角と噴射口の位置を画面上で保つ
-        auto aircraft = [&](V a_angles)
-        {
-            View local;
-            local.orient(-a_angles.y * k_rad, a_angles.x * k_rad, a_angles.s * k_rad, 50);
-            auto world = [&](V v)
-            { return offset(offset(offset({}, view.right, v.x), view.up, v.y), view.forward, v.s); };
-            const V forward = world(local.forward), right = world(local.right);
-            const float yaw = std::atan2(forward.x, forward.s);
-            const float pitch = std::atan2(forward.y, std::hypot(forward.x, forward.s));
-            View level;
-            level.orient(yaw, pitch, 0, 50);
-            const float bank = std::atan2(dot(right, level.up), dot(right, level.right));
-            return V{pitch / k_rad, -yaw / k_rad, bank / k_rad};
-        };
         auto band = [&](Tint tint, float x, float y, float w, float h, float z, float angle = 0.f)
         {
             if (w > .00001f && h > .00001f)
@@ -159,7 +160,7 @@ struct TitleSequence
             float x = .61f - .39f * std::pow(u, 7.f);
             float y = .54f - .16f * std::sin(u * 2.8f) + .10f * u * u;
             V p = view.point(x, y, z);
-            const V rot = aircraft({5 - 9 * u, 175 - 32 * u * u, -9 + 43 * ease(t, .66f, 1.67f)});
+            const V rot = aircraft(view, {5 - 9 * u, 175 - 32 * u * u, -9 + 43 * ease(t, .66f, 1.67f)});
             place(Shape::Player, Tint::White, p, {7.97f, 2.8f, 12}, rot);
             for (float side : {-1.f, 1.f})
             {
@@ -174,8 +175,8 @@ struct TitleSequence
             float sway = idle * .49f;
             const float z = 18.7f + 29 * (1 - settle);
             const V p = view.point(1.15f - .47f * settle, .475f - .16f * std::sin(settle * 180 * k_rad), z);
-            const V rot = aircraft(
-                {-17 * settle, 121 - 69 * settle + 16 * std::sin(sway), -38 + 51 * settle + 8 * std::cos(idle * .5f)});
+            const V rot = aircraft(view, {-17 * settle, 121 - 69 * settle + 16 * std::sin(sway),
+                                          -38 + 51 * settle + 8 * std::cos(idle * .5f)});
             place(Shape::Player, Tint::White, p, {7.97f, 2.8f, 12}, rot);
             View craft;
             craft.orient(-rot.y * k_rad, rot.x * k_rad, rot.s * k_rad, 50);

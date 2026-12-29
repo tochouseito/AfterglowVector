@@ -135,26 +135,21 @@ void draw_title(const Game &g)
         ++widgets;
     };
     Interface{}.draw(
-        g,
-        [&](float x, float y, float w, float h, std::string_view text)
-        {
-            rectangle(x, y, w, h);
-            if (g.imageLogo)
-                assert(text.find("A F T E R") == std::string_view::npos);
-            start |= text == "作戦開始";
-            prompt |= text == "PRESS START BUTTON";
-            skip |= text.find("スキップ") != std::string_view::npos;
-        },
-        [&](float x, float y, float w, float h, float) { rectangle(x, y, w, h); },
-        [&](float, float, float, float, float, Tint tint) { count(Shape::Line, tint); },
+        g, [&](float, float, float, float, float, Tint tint) { count(Shape::Line, tint); },
         [&](const MenuElement &e)
         {
-            assert(g.page == Page::MainMenu && g.menuTime >= .39f);
-            if (!e.text.empty())
+            if (e.text.empty())
+                return;
+            rectangle(e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540);
+            if (g.imageLogo)
+                assert(e.text.find("A F T E R") == std::string_view::npos);
+            if (e.text == "作戦開始")
             {
-                rectangle(e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540);
-                start |= e.text == "作戦開始";
+                assert(g.page == Page::MainMenu && g.menuTime >= .39f);
+                start = true;
             }
+            prompt |= e.text == "PRESS START BUTTON";
+            skip |= e.text.find("スキップ") != std::string_view::npos;
         });
     assert(widgets <= 64);
     if (g.intro >= 2.3f)

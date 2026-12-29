@@ -16,13 +16,14 @@ namespace av
 class Interface final
 {
     /// @brief UI の固定キャンバスに合わせた座標系で描き、提出時に正規化する
-    template <class Label, class Bar, class Line, class Menu> struct Canvas final
+    template <class Line, class Menu> struct Canvas final
     {
         const Game &game;
-        Label &label;
-        Bar &bar;
         Line &line;
-        Menu &menu;
+        using Skin = ArcadeMenu<Menu>;
+        Skin ui;
+        static constexpr auto k_ink = Skin::k_ink, k_cyan = Skin::k_cyan, k_amber = Skin::k_amber,
+                              k_white = Skin::k_white, k_pale = Skin::k_pale, k_red = Skin::k_red;
 
         /// @brief 連番や得点をゼロ埋め表示する
         static std::string digits(int a_value, int a_width = 0)
@@ -46,16 +47,19 @@ class Interface final
             return digits(game.stage, 2) + "   " + k_stage[game.stage];
         }
 
-        /// @brief 文字列はコールバックの中で所有側にコピーされる
-        void text(float a_x, float a_y, float a_w, std::string_view a_value, float a_h = 30.0f) const
+        /// @brief 背景が動く画面では短い案内も濃紺の帯に載せる
+        void text(float x, float y, float w, std::string_view value, float h = 30.f, unsigned color = k_white,
+                  bool bold = false) const
         {
-            label(a_x / 960.0f, a_y / 540.0f, a_w / 960.0f, a_h / 540.0f, a_value);
+            ui.plate(x, y, w, h);
+            ui.band(x + 5, y + h * .2f, 2, h * .6f, color == k_white ? k_cyan : color);
+            ui.caption(x + 18, y, w - 22, value, color, bold, h);
         }
 
-        /// @brief 進捗と装飾の水平・垂直線に同じバー部品を使う
-        void strip(float a_x, float a_y, float a_w, float a_h, float a_value = 1.0f) const
+        /// @brief 時間経過や航路の進行度を示す
+        void strip(float x, float y, float w, float h, float value = 1.f) const
         {
-            bar(a_x / 960.0f, a_y / 540.0f, a_w / 960.0f, a_h / 540.0f, std::clamp(a_value, 0.0f, 1.0f));
+            ui.meter(x, y, w, h, value);
         }
 
         /// @brief 線幅だけは画面高に対する割合にそろえる
@@ -64,39 +68,34 @@ class Interface final
             line(a_x0 / 960.0f, a_y0 / 540.0f, a_x1 / 960.0f, a_y1 / 540.0f, a_width / 540.0f, a_tint);
         }
 
-        /// @brief カーソルは色に依存しない三角形と縁取りを重ねる
-        void focus(float a_x, float a_y, float a_w, float a_h) const
+        /// @brief 発光するタブと右側の説明欄を同じ斜線でつなぐ
+        void header(std::string_view title, std::string_view subtitle) const
         {
-            strip(a_x - 2, a_y - 2, a_w + 4, 2);
-            strip(a_x - 2, a_y + a_h, a_w + 4, 2);
-            strip(a_x - 2, a_y, 4, a_h);
-            strip(a_x + a_w, a_y, 2, a_h);
-            const float center = a_y + a_h * 0.5f;
-            stroke(a_x - 18, center - 7, a_x - 10, center, 3, Tint::Cyan);
-            stroke(a_x - 18, center + 7, a_x - 10, center, 3, Tint::Cyan);
+            ui.band(34, 28, 874, 48, k_ink, .96f);
+            ui.band(34, 28, 308, 48, k_cyan);
+            ui.band(43, 28, 308, 24, k_white, .28f);
+            for (int i = 0; i < 3; ++i)
+                ui.band(311 + i * 13.f, 28, 8, 48, i == 2 ? k_amber : k_ink);
+            ui.caption(62, 34, 246, title, k_ink, true);
+            ui.caption(378, 34, 524, subtitle, k_white);
+            ui.band(34, 75, 874, 2, k_cyan);
         }
 
-        /// @brief ページの種別と名称を左上にまとめる
-        void header(std::string_view a_title, std::string_view a_subtitle) const
+        /// @brief 画面下の操作案内は入力機器と一緒に切り替える
+        void hint(std::string_view keys, std::string_view pad) const
         {
-            strip(48, 35, 5, 37);
-            text(55, 35, 313, a_title, 37);
-            text(372, 35, 540, a_subtitle, 37);
+            ui.footer();
+            ui.caption(48, 493, 870, game.pad ? pad : keys, k_white);
+            for (int i = 0; i < 3; ++i)
+                ui.band(905 + i * 11.f, 499, 6, 24, i == 2 ? k_amber : k_cyan, .9f - i * .2f);
         }
 
-        /// @brief 共通の操作ヒントを画面下に表示する
-        void hint(std::string_view a_keys, std::string_view a_pad) const
+        /// @brief 斜めの右端と発光するカーソルを全選択肢で共有する
+        void option(int index, float x, float y, float w, std::string_view caption) const
         {
-            strip(48, 479, 5, 30);
-            text(54, 479, 858, game.pad ? a_pad : a_keys);
-        }
-
-        /// @brief 縦並びの選択項目
-        void option(int a_index, float a_x, float a_y, float a_w, std::string_view a_caption) const
-        {
-            if (game.cursor == a_index)
-                focus(a_x, a_y, a_w, 34);
-            text(a_x, a_y, a_w, a_caption, 34);
+            const bool on = game.cursor == index;
+            ui.button(x, y, w - 15, on);
+            ui.caption(x + 26, y + 2, w - 74, caption, on ? k_ink : k_white, true);
         }
 
         /// @brief 字形を16マス内の直線で組み、プレイ時と同じシアンの翼端を持つロゴにする
@@ -201,7 +200,7 @@ class Interface final
             const float underline = TitleSequence::ease(game.intro, 2.24f, 3.33f);
             if (underline > .01f)
                 strip(64 + 110 * large, 148 + 137 * large, 306 * (1 + large) * underline, 3);
-            if (game.page == Page::MainMenu && game.menuTime >= k_menuDuration)
+            if ((game.page == Page::MainMenu || game.page == Page::Credits) && game.menuTime >= k_menuDuration)
                 text(64, 154, 306, "A F T E R G L O W    V E C T O R", 34);
         }
 
@@ -212,18 +211,12 @@ class Interface final
             if (game.intro < k_introDuration)
             {
                 if (game.intro < 1.62f || game.intro > 1.97f)
-                    text(750, 478, 162, game.pad ? "A    スキップ" : "Enter   スキップ", 32);
+                    text(722, 478, 190, game.pad ? "A    スキップ" : "Enter   スキップ", 32);
                 return;
             }
 
-            text(368, 380, 224, "PRESS START BUTTON", 40);
-            for (float side : {-1.f, 1.f})
-            {
-                const float x = 480 + side * (128 + 5 * std::sin(3.6f * game.timer));
-                stroke(x, 400, x + side * 9, 391, 3, Tint::Gold);
-                stroke(x, 400, x + side * 9, 409, 3, Tint::Gold);
-                stroke(x + side * 16, 400, x + side * 71, 400, 2, Tint::White);
-            }
+            ui.button(337, 380, 272, true);
+            ui.caption(362, 382, 216, "PRESS START BUTTON", k_ink, true);
         }
 
         /// @brief 機体選択と発艦前の最終確認は同じ能力表を共有する
@@ -237,15 +230,20 @@ class Interface final
             {
                 const float x = 65 + i * 290.0f;
                 const int lateral = 24 - 3 * i;
-                if (i == (confirm ? game.craft : game.cursor))
-                    focus(x, 277, 250, 173);
-                text(x, 277, 250, std::string(k_craft[i]) + "    /    " + k_types[i], 35);
-                text(x, 314, 250, "最高速     " + digits(static_cast<int>(k_top[i])) + " m/s");
-                strip(x, 344, 250, 7, k_top[i] / 145);
-                text(x, 361, 250, "横移動     " + digits(lateral) + " m/s");
-                strip(x, 391, 250, 7, lateral / 24.0f);
-                text(x, 408, 250, "耐久値     " + digits(k_armor[i]));
-                strip(x, 438, 250, 7, k_armor[i] / 160.0f);
+                const bool on = i == (confirm ? game.craft : game.cursor);
+                ui.plate(x, 285, 250, 171, on ? 0x103263 : k_ink, .98f);
+                ui.button(x, 270, 235, on);
+                ui.caption(x + 21, 272, 186, std::string(k_craft[i]) + "  /  " + k_types[i], on ? k_ink : k_white,
+                           true);
+                const auto stat = [&](float y, std::string_view name, std::string_view value, float ratio)
+                {
+                    ui.caption(x + 14, y, 110, name, k_pale);
+                    ui.caption(x + 134, y, 106, value, k_white);
+                    ui.meter(x + 13, y + 32, 222, 7, ratio, on ? k_amber : k_cyan, true);
+                };
+                stat(311, "最高速", digits(static_cast<int>(k_top[i])) + " m/s", k_top[i] / 145);
+                stat(357, "横移動", digits(lateral) + " m/s", lateral / 24.f);
+                stat(403, "耐久値", digits(k_armor[i]), k_armor[i] / 160.f);
             }
             if (confirm)
                 hint("Enter   出撃     /     Esc   機体を選び直す", "A   出撃     /     B   機体を選び直す");
@@ -265,7 +263,7 @@ class Interface final
                     text(170, 250, 620, "Esc で取消   /   反映の確認まで最大16秒お待ちください", 40);
                     return;
                 }
-                text(210, 184, 540, "この画面設定を保存しますか？", 49);
+                text(210, 184, 540, "この画面設定を保存しますか？", 49, k_cyan, true);
                 const auto left = 15.0f - game.timer;
                 strip(210, 233, 540, 5, left / 15.0f);
                 text(210, 242, 540, "自動で元の設定に戻るまで    " + tenth(left) + "s", 45);
@@ -283,14 +281,17 @@ class Interface final
                                     s.invert ? "ON" : "OFF",    k_shake[s.shake],     s.bank ? "ON" : "OFF"};
             for (int i = 0; i < 6; ++i)
             {
-                const float y = 104 + i * 43.0f;
-                if (game.cursor == i)
-                    focus(196, y, 568, 34);
-                text(196, y, 280, k_names[i], 34);
-                text(478, y, 286, std::string("<    ") + values[i] + "    >", 34);
+                const float y = 94 + i * 46.f;
+                const bool on = game.cursor == i;
+                ui.button(195, y, 555, on);
+                ui.caption(225, y + 2, 215, k_names[i], on ? k_ink : k_white, true);
+                ui.plate(468, y + 3, 225, 33, 0x0b2049);
+                ui.caption(485, y + 2, 24, "<", on ? k_amber : k_pale);
+                ui.caption(523, y + 2, 135, values[i], on ? k_white : k_pale);
+                ui.caption(663, y + 2, 26, ">", on ? k_amber : k_pale);
             }
-            option(6, 196, 383, 568, "適用");
-            option(7, 196, 426, 568, "取り消す");
+            option(6, 195, 378, 570, "適用");
+            option(7, 195, 424, 570, "取り消す");
             hint("↑ ↓   選択     /     ← →   変更     /     Enter   決定     /     Esc   取消",
                  "十字キー上下   選択     /     左右   変更     /     A   決定     /     B   取消");
         }
@@ -310,15 +311,19 @@ class Interface final
             option(2, 88, 246, 264, "タイトルへ戻る");
             if (game.practice)
                 option(3, 88, 292, 264, "大渓谷をやり直す");
-            text(491, 111, 373, "操縦ガイド");
-            strip(491, 141, 373, 3);
+            ui.plate(467, 108, 410, 275);
+            ui.band(467, 108, 395, 39, k_cyan);
+            ui.caption(492, 110, 300, "操縦ガイド", k_ink, true);
             constexpr const char *k_actions[] = {"移動・照準", "機関砲", "ミサイル", "加速・減速", "ロール", "閃航"};
             constexpr const char *k_keys[] = {"W A S D", "J", "K", "Shift   /   Ctrl", "Q   /   E", "Space"};
             constexpr const char *k_pad[] = {"左スティック", "X", "A", "RT   /   LT", "LB   /   RB", "Y"};
             for (int i = 0; i < 6; ++i)
             {
-                text(491, 154 + i * 36.0f, 176, k_actions[i]);
-                text(669, 154 + i * 36.0f, 195, game.pad ? k_pad[i] : k_keys[i]);
+                const float y = 154 + i * 36.f;
+                if (i % 2 == 0)
+                    ui.plate(474, y, 398, 34, 0x163875, .67f);
+                ui.caption(491, y, 176, k_actions[i], k_white);
+                ui.caption(669, y, 195, game.pad ? k_pad[i] : k_keys[i], k_cyan);
             }
             hint("↑ ↓   選択     /     Enter   決定     /     Esc   再開",
                  "十字キー上下   選択     /     A   決定     /     B   再開");
@@ -337,7 +342,7 @@ class Interface final
             const auto question =
                 game.page == Page::Retry ? "練習を最初からやり直しますか？" : "作戦を中断してタイトルへ戻りますか？";
             strip(208, 162, 544, 4);
-            text(208, 166, 544, question, 55);
+            text(208, 166, 544, question, 55, k_cyan, true);
             option(0, 273, 255, 414, "いいえ");
             option(1, 273, 302, 414, "はい");
             hint("Enter   決定     /     Esc   戻る", "A   決定     /     B   戻る");
@@ -434,11 +439,11 @@ class Interface final
                 const auto progress = game.goal > 0 ? "   " + digits(game.progress) + "/" + digits(game.goal) : "";
                 const auto time = game.deadline > 0 ? "   " + tenth(game.deadline) + "s" : "";
                 if (game.missionTime < 1.5f && !a_warning)
-                    text(326, 82, 308, std::string("緊急任務   /   ") + k_missions[game.stage]);
-                text(48, 76, 276, std::string(k_missions[game.stage]) + progress + time);
+                    text(326, 76, 308, std::string("緊急任務   /   ") + k_missions[game.stage], 30, k_amber, true);
+                text(29, 76, 292, std::string(k_missions[game.stage]) + progress + time);
             }
             if (game.noticeTime > 0 && !game.notice.empty())
-                text(48, 110, 333, game.notice);
+                text(29, 110, 333, game.notice);
             const int gate = Course::gate_ahead(game.stage, game.s);
             if (gate != 0)
                 text(706, 76, 206, gate < 0 ? "隔壁   /   ← 左へ" : "隔壁   /   右へ →");
@@ -450,8 +455,8 @@ class Interface final
                 const auto pos = message.find(k_separator);
                 if (pos != std::string_view::npos && pos > 0 && pos + k_separator.size() < message.size())
                 {
-                    text(248, 449, 444, message.substr(0, pos));
-                    text(248, 481, 444, message.substr(pos + k_separator.size()));
+                    text(248, 467, 444, message.substr(0, pos), 30, k_cyan);
+                    text(248, 499, 444, message.substr(pos + k_separator.size()));
                 }
                 else
                     text(248, 481, 444, message);
@@ -489,12 +494,12 @@ class Interface final
             if (vents > 0)
             {
                 text(326, 76, 308, "環塔   /   左右の放熱器を破壊");
-                strip(326, 106, 308, 6, vents / 400.0f);
+                ui.meter(326, 106, 308, 6, vents / 400.f, k_amber, true);
             }
             else
             {
                 text(326, 76, 308, "環塔   /   中枢を破壊せよ");
-                strip(326, 106, 308, 6, static_cast<float>(core->hp) / std::max(1, core->maxHp));
+                ui.meter(326, 106, 308, 6, static_cast<float>(core->hp) / std::max(1, core->maxHp), k_red, true);
             }
         }
 
@@ -504,12 +509,22 @@ class Interface final
             const int locks = targets();
             sight();
             const bool warning = game.terrainWarning > 0 || game.warning > 0;
-            text(48, 28, 228, "SCORE    " + digits(game.points, 8));
+            const auto score = [&](float x, std::string_view name, int points, unsigned accent)
+            {
+                ui.plate(x, 19, 239, 37);
+                ui.band(x, 19, 86, 37, accent);
+                ui.caption(x + 14, 20, 78, name, k_ink, true);
+                ui.caption(x + 115, 20, 121, digits(points, 8), k_white, true);
+            };
+            score(30, "SCORE", game.points, k_cyan);
             if (!game.practice)
-                text(684, 28, 228, "BEST    " + digits(game.best, 8));
+                score(691, "BEST", game.best, k_amber);
             if (warning)
             {
-                text(321, 28, 318, game.terrainWarning > 0 ? "WARNING   /   地形接近" : "WARNING   /   誘導弾接近");
+                ui.band(320, 19, 305, 37, 0x930d30);
+                ui.caption(348, 20, 280,
+                           game.terrainWarning > 0 ? "WARNING   /   地形接近" : "WARNING   /   誘導弾接近", k_white,
+                           true);
                 for (int i = 0; i < 4; ++i)
                 {
                     stroke(301 - i * 7.0f, 54, 311 - i * 7.0f, 32, 3, Tint::Red);
@@ -522,18 +537,18 @@ class Interface final
                 }
             }
             else
-                text(353, 28, 254, (game.practice ? "練習   /   " : "STAGE   ") + stage());
-            strip(48, 63, 864, 4, game.s / std::max(1.0f, game.length));
+                text(344, 20, 272, (game.practice ? "練習   /   " : "STAGE   ") + stage(), 36, k_pale, true);
+            strip(30, 61, 900, 4, game.s / std::max(1.0f, game.length));
             mission(warning);
             if (game.stage == 7 && game.mission != 1)
                 tower();
 
-            text(48, 209, 126, digits(static_cast<int>(std::round(game.speed * 3.6f))) + " km/h");
-            strip(48, 239, 126, 5, game.speed / k_top[game.craft]);
+            text(21, 209, 135, digits(static_cast<int>(std::round(game.speed * 3.6f))) + " km/h", 31, k_white, true);
+            ui.meter(21, 240, 135, 5, game.speed / k_top[game.craft], k_cyan, true);
             if (game.combo >= 2)
             {
-                text(761, 209, 151, "COMBO   " + digits(game.combo, 2));
-                strip(761, 239, 151, 5, game.comboTime / 2.5f);
+                text(778, 209, 161, "COMBO   " + digits(game.combo, 2), 31, k_amber, true);
+                ui.meter(778, 240, 161, 5, game.comboTime / 2.5f, k_amber);
             }
 
             std::string gauge = "閃航    " + digits(static_cast<int>(game.gauge)) + "%";
@@ -541,10 +556,11 @@ class Interface final
                 gauge = "閃航    " + tenth(game.gauge / 20.0f) + "s";
             else if (game.gauge >= 100.0f)
                 gauge = game.pad ? "閃航   [ Y ]" : "閃航   [ Space ]";
-            text(48, 469, 188, gauge);
-            strip(48, 499, 188, 9, game.gauge / 100.0f);
+            const auto power = game.special || game.gauge >= 100 ? k_amber : k_cyan;
+            text(30, 467, 206, gauge, 34, power, true);
+            ui.meter(30, 501, 206, 10, game.gauge * .01f, power, true);
             if (game.gauge >= 100.0f || (game.special && game.gauge <= 20.0f))
-                stroke(48, 464, 236, 464, 2, game.special ? Tint::Orange : Tint::White);
+                stroke(30, 464, 236, 464, 2, game.special ? Tint::Orange : Tint::White);
             if (game.invincible > 0)
             {
                 text(75, 432, 161, "無敵    " + tenth(game.invincible) + "s");
@@ -554,21 +570,28 @@ class Interface final
                 stroke(49, 450, 58, 457, 2, Tint::White);
                 stroke(67, 450, 58, 457, 2, Tint::White);
             }
-            text(706, 394, 206, "LOCK     " + digits(locks, 2) + (game.special ? "  /  12" : "  /  06"));
-            text(706, 427, 206, game.special ? "MISSILE     ∞" : "MISSILE     " + digits(game.ammo, 2));
-            strip(706, 457, 206, 5, game.ammo == 12 || game.special ? 1.0f : game.reload / 0.75f);
+            ui.plate(705, 394, 225, 68);
+            ui.caption(723, 393, 105, "LOCK", k_pale);
+            ui.caption(826, 393, 102, digits(locks, 2) + (game.special ? " / 12" : " / 06"), locks ? k_amber : k_white,
+                       true);
+            ui.caption(723, 424, 105, "MISSILE", k_pale);
+            ui.caption(826, 424, 96, game.special ? "∞" : digits(game.ammo, 2),
+                       game.ammo || game.special ? k_white : k_red, true);
+            ui.meter(705, 457, 225, 5, game.ammo == 12 || game.special ? 1.f : game.reload / .75f, k_amber);
             const bool low = game.hp * 10 <= game.armor * 3;
-            text(706, 469, 206,
-                 std::string(low ? "! " : "") + "HP " + digits(game.hp, 3) + "    LIFE " + digits(game.lives));
-            strip(706, 499, 206, 9, static_cast<float>(game.hp) / std::max(1, game.armor));
+            text(705, 467, 225,
+                 std::string(low ? "! " : "") + "HP " + digits(game.hp, 3) + "    LIFE " + digits(game.lives), 34,
+                 low ? k_red : k_white, true);
+            ui.meter(705, 501, 225, 10, static_cast<float>(game.hp) / std::max(1, game.armor), low ? k_red : k_cyan,
+                     true);
             if (low)
-                stroke(700, 469, 700, 508, 3, Tint::Red);
+                stroke(700, 469, 700, 511, 3, Tint::Red);
         }
 
         /// @brief 指定時間で進む場面の残時間とスキップ操作
         void advance(float a_seconds, bool a_canSkip) const
         {
-            strip(48, 456, 864, 4, game.timer / a_seconds);
+            strip(48, 470, 864, 4, game.timer / a_seconds);
             if (a_canSkip)
                 hint("Enter   長押しでスキップ", "A   長押しでスキップ");
         }
@@ -577,11 +600,11 @@ class Interface final
         void launch() const
         {
             header(game.practice ? "PRACTICE   /   練習" : "SORTIE   /   発艦", stage());
-            text(48, 343, 345, std::string("先導機   /   ") + k_craft[game.craft]);
-            text(48, 377, 564,
+            text(48, 100, 345, std::string("先導機   /   ") + k_craft[game.craft], 32, k_cyan, true);
+            text(48, 134, 564,
                  game.practice ? "右岸を抜けたら、６秒以内に敵３機を撃墜せよ。"
                                : "先導機、航路を開け。機体を動かし敵を照準に捉えろ。");
-            text(48, 411, 564,
+            text(48, 168, 564,
                  game.pad ? "左スティック  移動     X  機関砲     A  誘導弾"
                           : "WASD  移動     J  機関砲     K  誘導弾");
             advance(4, true);
@@ -595,15 +618,25 @@ class Interface final
             for (int i = 0; i < 2; ++i)
             {
                 const float x = 74 + i * 432.0f;
-                if (game.cursor == i)
-                    focus(x, 162, 380, 179);
-                const std::string name = i == 0 ? "A     市街救援" : "B     雲上突破";
-                text(x, 162, 380, i == automatic ? name + "      /      自動選択予定" : name, 45);
-                strip(x, 207, 380, 4, automatic == i ? 1.0f : 0.0f);
-                text(x, 211, 380, i == 0 ? "03    都市上空   /   追撃" : "04    雲海   /   護衛", 42);
-                text(x, 253, 380, i == 0 ? "05    夜間工業地帯   /   施設破壊" : "06    地下トンネル   /   隔壁突破",
-                     42);
-                text(x, 295, 380, "07    最終決戦", 46);
+                const bool on = game.cursor == i;
+                ui.plate(x, 172, 380, 179, on ? 0x103263 : k_ink, .96f);
+                ui.button(x, 155, 365, on);
+                const std::string name = i == 0 ? "A    市街救援" : "B    雲上突破";
+                ui.caption(x + 20, 157, 316, i == automatic ? name + "    /    自動選択予定" : name,
+                           on ? k_ink : k_white, true);
+                for (int step = 0; step < 3; ++step)
+                {
+                    const float y = 207 + step * 45.f;
+                    if (step < 2)
+                        ui.path(k_pale, .6f, {{x + 37, y + 17}, {x + 37, y + 62}}, 2);
+                    const float u = x + 37;
+                    ui.path(on ? k_amber : k_cyan, 1, {{u - 6, y + 17}, {u, y + 11}, {u + 6, y + 17}, {u, y + 23}});
+                    const char *label = step == 0 ? (i == 0 ? "03    都市上空   /   追撃" : "04    雲海   /   護衛")
+                                                  : (step == 1 ? (i == 0 ? "05    夜間工業地帯   /   施設破壊"
+                                                                         : "06    地下トンネル   /   隔壁突破")
+                                                               : "07    最終決戦");
+                    ui.caption(x + 61, y, 314, label, step == 2 ? k_pale : k_white);
+                }
             }
             advance(4, false);
             hint("← →   進路変更     /     Enter   決定", "十字キー左右   進路変更     /     A   決定");
@@ -621,9 +654,12 @@ class Interface final
             header(heading, single ? stage() : std::string("航路    /    ") + route);
             const auto stat = [&](int a_row, std::string_view a_label, std::string_view a_value)
             {
-                const float y = 102 + a_row * 36.0f;
-                text(183, y, 224, a_label, 34);
-                text(410, y, 367, a_value, 34);
+                const float y = 99 + a_row * 37.f + (a_row == 6 ? 8 : 0);
+                const bool accent = a_row == 1 || a_row == 6;
+                ui.plate(183, y, 594, accent ? 37.f : 35.f, accent ? 0x163769 : k_ink, .97f);
+                ui.band(183, y, 206, 35, accent ? (failed && a_row == 6 ? k_red : k_cyan) : 0x183565);
+                ui.caption(207, y, 186, a_label, accent ? k_ink : k_pale, accent);
+                ui.caption(420, y, 351, a_value, accent ? k_amber : k_white, accent);
             };
             stat(0, "使用機体", k_craft[game.craft]);
             stat(1, grade ? "区間スコア" : "累計スコア", digits(game.points - (grade ? game.stageBaseline : 0), 8));
@@ -642,7 +678,7 @@ class Interface final
                 stat(4, "残機", digits(game.lives));
                 stat(5, "結末", game.successes >= 4 && game.rank <= 1 ? "全船帰還" : "航路再開");
             }
-            strip(183, 318, 594, 3);
+            strip(183, 322, 594, 3);
             if (failed)
                 stat(6, "敗因", game.lives == 0 ? "残機消失" : "最終兵器が航路を突破");
             else
@@ -677,11 +713,16 @@ class Interface final
             const auto row = [&](float a_y, std::string_view a_no, std::string_view a_score, std::string_view a_craft,
                                  std::string_view a_rank, std::string_view a_date)
             {
-                text(91, a_y, 85, a_no);
-                text(178, a_y, 174, a_score);
-                text(354, a_y, 155, a_craft);
-                text(511, a_y, 112, a_rank);
-                text(625, a_y, 244, a_date);
+                const bool top = a_y == 90;
+                const bool winner = a_y == 128;
+                ui.plate(91, a_y, 778, 31, top ? k_cyan : (winner ? 0x16447c : k_ink), .96f);
+                if (!top)
+                    ui.band(91, a_y, 68, 31, winner ? k_amber : 0x193970);
+                ui.caption(110, a_y, 65, a_no, top || winner ? k_ink : k_white, false, 31);
+                ui.caption(187, a_y, 154, a_score, top ? k_ink : (winner ? k_amber : k_cyan), winner, 31);
+                ui.caption(354, a_y, 150, a_craft, top ? k_ink : k_white, false, 31);
+                ui.caption(511, a_y, 106, a_rank, top ? k_ink : k_amber, false, 31);
+                ui.caption(625, a_y, 240, a_date, top ? k_ink : k_pale, false, 31);
             };
             row(90, "順位", "スコア", "機体", "評価", "達成日");
             strip(91, 120, 778, 3);
@@ -707,6 +748,33 @@ class Interface final
         /// @brief 現在の画面だけを提出し、画面遷移を起こす操作は呼出元に任せる
         void paint() const
         {
+            // ステージや青空を残し、選択中の文字との明暗差を確保する
+            const auto shade = [&](float alpha) { ui.path(k_ink, alpha, {{0, 0}, {960, 0}, {960, 540}, {0, 540}}); };
+            switch (game.page)
+            {
+            case Page::Title:
+            case Page::MainMenu:
+            case Page::Select:
+            case Page::Confirm:
+            case Page::Fly:
+            case Page::Launch:
+            case Page::Clear:
+            case Page::Transit:
+            case Page::Credits:
+                break;
+            case Page::Settings:
+            case Page::Ranking:
+            case Page::Quit:
+                shade(game.previous == Page::MainMenu || game.page == Page::Ranking ? .32f : .65f);
+                break;
+            case Page::Ending:
+            case Page::Respawn:
+                shade(.32f);
+                break;
+            default:
+                shade(.64f);
+                break;
+            }
             switch (game.page)
             {
             case Page::Title:
@@ -714,7 +782,7 @@ class Interface final
                 break;
             case Page::MainMenu:
                 fallback_logo();
-                ArcadeMenu<Menu>{game, menu}.draw();
+                ui.draw();
                 break;
             case Page::Select:
             case Page::Confirm:
@@ -737,12 +805,12 @@ class Interface final
                 confirm_action();
                 break;
             case Page::Respawn:
-                text(333, 212, 294, "再出撃まで   " + tenth(1.5f - game.timer) + "s", 42);
+                text(333, 212, 294, "再出撃まで   " + tenth(1.5f - game.timer) + "s", 42, k_cyan, true);
                 text(333, 256, 294, "残機    " + digits(game.lives) + "    /    復帰後３秒無敵", 40);
                 break;
             case Page::Clear:
                 header("STAGE CLEAR", stage());
-                text(48, 384, 327, "SCORE    " + digits(game.points, 8), 42);
+                text(48, 384, 327, "SCORE    " + digits(game.points, 8), 42, k_amber, true);
                 advance(2, true);
                 break;
             case Page::Grade:
@@ -763,7 +831,7 @@ class Interface final
                 header("MISSION COMPLETE", full ? "全船帰還" : "航路再開");
                 if (game.noticeTime > 0 && !game.notice.empty())
                     text(48, 86, 650, game.notice);
-                text(48, 364, 650,
+                text(48, 124, 650,
                      full ? "管制   /   船団、通過を確認。全船が無事に帰還した。"
                           : "管制   /   防衛網の停止を確認。航路は再び開かれた。",
                      40);
@@ -771,8 +839,7 @@ class Interface final
                 break;
             }
             case Page::Credits:
-                insignia();
-                text(64, 157, 306, "A F T E R G L O W    V E C T O R");
+                fallback_logo();
                 text(64, 307, 423, "ENGINE      /     CueEngine");
                 text(64, 342, 423, "TYPE         /     FLIGHT SHOOTER");
                 text(64, 377, 423, "PLAY         /     Thank you for flying.");
@@ -786,11 +853,10 @@ class Interface final
     };
 
   public:
-    /// @brief Update 中に左上原点の正規化座標で文字・バー・線を描く。引数はこの呼出中だけ借用する
-    template <class Label, class Bar, class Line, class Menu>
-    void draw(const Game &a_game, Label &&a_label, Bar &&a_bar, Line &&a_line, Menu &&a_menu) const
+    /// @brief 線分は正規化座標、UI は仮想画面座標で提出する。引数はこの呼出中だけ借用する
+    template <class Line, class Menu> void draw(const Game &a_game, Line &&a_line, Menu &&a_menu) const
     {
-        Canvas<Label, Bar, Line, Menu>{a_game, a_label, a_bar, a_line, a_menu}.paint();
+        Canvas<Line, Menu>{a_game, a_line, {{}, a_game, a_menu}}.paint();
     }
 };
 } // namespace av

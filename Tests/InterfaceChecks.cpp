@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../Assets/Source/Native/Interface.h"
+#include "../Assets/Source/Native/ScreenPreview.h"
 
 namespace
 {
@@ -42,11 +43,6 @@ struct Frame
             assert(!a_text.empty() && a_text.size() <= 1024);
             captions.emplace_back(a_text);
         };
-        const auto bar = [&](float a_x, float a_y, float a_width, float a_height, float a_value)
-        {
-            rectangle(a_x, a_y, a_width, a_height);
-            assert(a_value >= 0 && a_value <= 1);
-        };
         const auto line = [&](float a_x, float a_y, float a_endX, float a_endY, float a_width, av::Tint a_tint)
         {
             assert(a_x >= 0 && a_x <= 1 && a_y >= 0 && a_y <= 1 && a_width > 0);
@@ -55,7 +51,7 @@ struct Frame
         };
         const auto menu = [&](const av::MenuElement &e)
         {
-            assert(a_game.page == av::Page::MainMenu && e.alpha > 0 && e.alpha <= 1);
+            assert(e.alpha > 0 && e.alpha <= 1);
             if (!e.text.empty())
             {
                 label(e.points[0].x / 960, e.points[0].y / 540, e.points[1].x / 960, e.points[1].y / 540, e.text);
@@ -67,15 +63,15 @@ struct Frame
                 assert(e.points[i].x >= 0 && e.points[i].x <= 960);
                 assert(e.points[i].y >= 0 && e.points[i].y <= 540);
             }
-            if (e.count == 6 && e.rgb == 0xffae15)
+            if (a_game.page == av::Page::MainMenu && e.count == 6 && e.rgb == 0xffae15)
             {
                 ++arrows;
                 assert(std::abs(e.points[2].y - (234.5f + 47 * a_game.cursor)) < .01f);
             }
             ++decorations;
         };
-        av::Interface{}.draw(a_game, label, bar, line, menu);
-        assert(decorations <= 4096);
+        av::Interface{}.draw(a_game, line, menu);
+        assert(decorations > 0 && decorations <= 4096);
         assert(widgets <= 64 && !captions.empty());
         assert(lines[static_cast<int>(av::Tint::Cyan)] <= 50);
         assert(lines[static_cast<int>(av::Tint::White)] <= 20);
@@ -167,12 +163,43 @@ void transitions()
     game.mission = 3;
     assert(automatic(Frame(game), 'B'));
 }
+
+/// @brief 撮影用の全状態でも入力機器の切り替えや順位表が上限を超えないことを確認する
+void previews()
+{
+    std::array<bool, static_cast<int>(av::Page::Failed) + 1> pages{};
+    for (bool pad : {false, true})
+    {
+        for (int i = 0; i <= 27; ++i)
+        {
+            av::Session session;
+            assert(av::preview_screen(session, i, pad));
+            auto &game = session.g;
+            pages.at(static_cast<int>(game.page)) = true;
+            assert(!session.save && !session.insert && !session.display && game.pad == pad);
+            const Frame screen(game);
+            if (i == 18)
+                assert(std::count(screen.captions.begin(), screen.captions.end(), "2026-01-01 12:34") == 10);
+            if (i == 23)
+                assert(screen.contains("この航路の記録はありません"));
+            if (i == 24)
+                assert(screen.contains("誘導弾接近") && screen.contains(pad ? "[ Y ]" : "[ Space ]") &&
+                       screen.contains("! HP"));
+            if (i == 27)
+                assert(screen.contains("∞") && screen.contains("輸送機より先導機へ"));
+        }
+    }
+    assert(std::all_of(pages.begin(), pages.end(), [](bool covered) { return covered; }));
+    av::Session session;
+    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 28, true));
+}
 } // namespace
 
 /// @brief 全ページに対し複数の入力機器、ステージ、警報、成績、各種設定を組み合わせる
 int main()
 {
     transitions();
+    previews();
     av::Game game;
     for (int i = 0; i < 20; ++i)
         game.records.push_back({i, i % 3, 1 + i % 2, i % 5, "2026-01-01 12:34", 80});
