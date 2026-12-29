@@ -230,7 +230,7 @@ class StageView
         }
         else if (g.page == Page::Launch)
         {
-            m_fov = Sortie(g.timer).camera(m_view, g.sortieIdle);
+            m_fov = Sortie(g.timer).camera(m_view, g.sortieIdle, static_cast<float>(g.settings.shake));
         }
         else if (g.page == Page::Clear)
         {

@@ -460,7 +460,7 @@ class Course
         }
     }
 
-    /// @brief 海面、反射の筋、離陸直下の飛行甲板
+    /// @brief 海面と反射の筋。空母は発艦演出で船尾側へ抜ける
     template <class Draw> static void draw_sea(const Game &a_g, Draw &a_draw)
     {
         const int stage = a_g.stage;
@@ -479,21 +479,6 @@ class Course
             const float y = -center(stage, z).y;
             a_draw(Shape::Box, Tint::Glass, {x, y + .24f, z}, {33 + variation(i + 7) * 66, .35f, 2}, {});
             a_draw(Shape::Box, Tint::White, {-x, y + .3f, z + 15}, {7 + variation(i + 12) * 12, .15f, 1}, {});
-        }
-        if (stage == 1 && a_g.s < 230)
-        {
-            a_draw(Shape::Box, Tint::Dark, {0, -14, 45}, {42, 12, 275}, {});
-            a_draw(Shape::Box, Tint::Steel, {0, -7.4f, 45}, {45, 2, 280}, {});
-            a_draw(Shape::Box, Tint::Glass, {-18, -3, 108}, {6, 10, 13}, {});
-            a_draw(Shape::Box, Tint::Dark, {-18, 2, 108}, {9, 3, 14}, {});
-            for (float side : {-1.f, 1.f})
-            {
-                a_draw(Shape::Box, Tint::White, {10 * side, -6.35f, 45}, {.3f, .1f, 279}, {});
-            }
-            for (int i = 0; i < 8; ++i)
-            {
-                a_draw(Shape::Box, Tint::Gold, {0, -6.3f, i * 22.f}, {.5f, .1f, 9}, {});
-            }
         }
         for (int i = 0; i < 7; ++i)
         {

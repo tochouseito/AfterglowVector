@@ -11,7 +11,7 @@ struct Sortie
     static constexpr float k_floor = Hangar::k_position.y + Hangar::k_floor;
     static constexpr float k_launch = 23.f;
     static constexpr float k_end = 25.f;
-    float time{}, tow{}, lift{}, taxi{}, along{}, across{}, yaw{};
+    float time{}, tow{}, lift{}, taxi{}, along{}, across{}, yaw{}, run{}, air{};
 
     static V bay(float x, float z, float h)
     {
@@ -24,17 +24,21 @@ struct Sortie
         lift = 8 * TitleSequence::ease(time, 3.6f, 10);
         taxi = TitleSequence::ease(time, 11.5f, 21);
         along = std::lerp(-1.514f, 14.7f, tow) - 36.7f * taxi;
+        const float elapsed = std::max(0.f, time - k_launch);
+        run = 27 * elapsed * elapsed;
+        along -= run;
+        air = TitleSequence::ease(time, 24.58f, k_end);
         across = std::lerp(-7.302f, -9.f, tow);
         yaw = std::lerp(Hangar::k_yaw, k_heading, tow);
     }
 
     V position() const
     {
-        return bay(along, across, lift - Hangar::k_floor);
+        return bay(along, across, lift - Hangar::k_floor + air * 1.1f);
     }
 
     /// @brief 昇降中はレンズも開口内に収め、甲板を越えてから機尾へ回り込む
-    float camera(View &view, float a_idle) const
+    float camera(View &view, float a_idle, float a_shake) const
     {
         const float f0 = Hangar::camera(view, a_idle + time, 1);
         const float enter = TitleSequence::ease(time, 0, 1.65f);
@@ -48,9 +52,11 @@ struct Sortie
         const float dx = radius * std::sin(turn), dz = -radius * std::cos(turn);
         const V eye = offset(p, {.8f * dx - .6f * dz, 1.18f + 3.6f * emerge - .78f * tail, .6f * dx + .8f * dz});
         view.eye = offset(view.eye, offset(eye, view.eye, -1), enter);
+        const float impulse = TitleSequence::ease(time, 22.4f, 23.2f) * (1 - air);
+        view.eye = offset(view.eye, {std::sin(113 * time), std::cos(82 * time), 0}, .036f * a_shake * impulse);
         const V d = offset(p, view.eye, -1);
         const float pitch = std::atan2(d.y, std::hypot(d.x, d.s)) - .13f * wide;
-        const float fov = std::lerp(f0, 58.f + 7.f * profile - 14.f * wide, enter);
+        const float fov = std::lerp(f0, 58.f + 7.f * profile - 14.f * wide, enter) + 11 * impulse;
         view.orient(std::lerp(view.yaw, std::atan2(d.x, d.s) - .24f * profile, enter),
                     std::lerp(view.pitch, pitch, enter) + .24f * tail, 0, fov);
         return fov;
@@ -76,7 +82,7 @@ struct Sortie
         // 車体原点は格納庫と共通。前脚へ寄せてから一緒に後退し、上甲板で退避する
         const float join = TitleSequence::ease(time, 0, 1.35f);
         const float exit = TitleSequence::ease(time, 10, 12.3f);
-        const float x = std::lerp(-3.612f, along + 36.7f * taxi - 5.3f, join);
+        const float x = std::lerp(-3.612f, along + run + 36.7f * taxi - 5.3f, join);
         const float z = std::lerp(-3.066f, across, join) + 9.8f * exit;
         const V delta = offset(bay(x, z, lift), bay(-3.612f, -3.066f, 0), -1);
         place(Shape::Tug, Tint::White, offset({0, k_floor, 8}, delta), {64, 64, 64}, {});
@@ -88,9 +94,51 @@ struct Sortie
         }
 
         const auto p = position();
-        const V angle{0, yaw, 0};
+        // 折り畳み板は手前のヒンジを固定して排気を上へ逃がす
+        const float deflect = TitleSequence::ease(time, 20.93f, 22.25f) - TitleSequence::ease(time, 23.2f, 24);
+        if (deflect > 0)
+        {
+            const float tilt = 57 * deflect;
+            for (int i = -2; i <= 2; ++i)
+            {
+                const V plate =
+                    bay(-15.f + 1.55f * std::cos(tilt * k_rad), -9 + 2.f * i, 8.14f + 1.55f * std::sin(tilt * k_rad));
+                place(Shape::Box, Tint::Steel, plate, {1.94f, .19f, 3.1f}, {-tilt, yaw, 0});
+                place(Shape::Box, Tint::Gold,
+                      offset(plate,
+                             {.8f * std::cos(tilt * k_rad), std::sin(tilt * k_rad), .6f * std::cos(tilt * k_rad)},
+                             1.5f),
+                      {1.94f, .23f, .13f}, {-tilt, yaw, 0});
+            }
+        }
+        const V angle{7.f * air, yaw, 0};
         place(a_craft, Tint::White, p, {7.97f, 2.8f, 12}, angle);
-        place(time < .45f ? Shape::Gear : Shape::Rolling, Tint::White, p, {8, 6, 12}, angle);
+        if (air < .94f)
+            place(time < .45f ? Shape::Gear : Shape::Rolling, Tint::White, p, {8, 6 * (1 - air), 12}, angle);
+        const float power = TitleSequence::ease(time, 21.6f, 23.1f);
+        if (power > 0)
+        {
+            View body;
+            body.orient(-yaw * k_rad, angle.x * k_rad, 0, 58);
+            float spacing = .87f, height = -.47f;
+#ifdef AV_LOCAL_AIRCRAFT
+            spacing = a_craft == Shape::Player ? .51f : a_craft == Shape::PlayerB ? .73f : 1.16f;
+            height = a_craft == Shape::Player ? -.76f : a_craft == Shape::PlayerB ? -.38f : -.29f;
+#endif
+            for (float side : {-spacing, spacing})
+            {
+                const V nozzle = offset(offset(offset(p, body.forward, -5.54f), body.right, side), body.up, height);
+                const float length = (3.6f + .25f * std::sin(62 * time)) * power;
+                place(Shape::Ball, Tint::Orange, offset(nozzle, body.forward, -.4f * length), {.49f, .49f, length},
+                      angle);
+                place(Shape::Ball, Tint::White, offset(nozzle, body.forward, -.43f * length), {.33f, .33f, length},
+                      angle);
+                light(offset(nozzle, body.forward, -length), {3.1f, 3.1f, .001f}, angle, .91f * power,
+                      {1.55f, .35f, .04f});
+            }
+        }
+        if (run > 76)
+            return;
         View local;
         local.orient(-yaw * k_rad, 0, 0, 50);
         const auto shade = [&](float side, float nose, float w, float h)
