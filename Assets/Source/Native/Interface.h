@@ -219,13 +219,13 @@ class Interface final
             ui.caption(362, 382, 216, "PRESS START BUTTON", k_ink, true);
         }
 
+        inline static constexpr const char *k_types[] = {"高速型", "標準型", "重装甲型"};
         /// @brief 機体選択と発艦前の最終確認は同じ能力表を共有する
         void select_craft() const
         {
             const bool confirm = game.page == Page::Confirm;
             header(game.practice ? "大渓谷練習   /   機体選択" : "作戦開始   /   機体選択",
                    confirm ? "この機体で出撃しますか？" : "飛行中の機体変更はできません");
-            constexpr const char *k_types[] = {"高速型", "標準型", "重装甲型"};
             for (int i = 0; i < 3; ++i)
             {
                 const float x = 65 + i * 290.0f;
@@ -649,18 +649,78 @@ class Interface final
             }
         }
 
-        /// @brief 右岸に入る前に操作の要点を予告する
+        /// @brief 左側に機体情報を重ね、上昇に合わせて確認済みの項目を点灯する
+        void aircraft_check() const
+        {
+            const int i = game.craft;
+            constexpr const char *tips[] = {"高速で編隊の側面へ回り込め", "旋回と加速を使い分けろ",
+                                            "装甲を生かし正面から突破せよ"};
+            auto panel = ui;
+            panel.opacity = TitleSequence::ease(game.timer, 3, 3.5f) - TitleSequence::ease(game.timer, 9.5f, 10);
+            const float x = 36 + 18 * (1 - panel.opacity);
+            panel.plate(x, 120, 310, 280, k_ink, .94f);
+            panel.band(x, 90, 292, 44, k_cyan);
+            panel.caption(x + 18, 95, 260, std::string(k_craft[i]) + "   /   " + k_types[i], k_ink, true);
+            panel.caption(x + 14, 140, 290, tips[i], k_pale);
+            const auto stat = [&](int n, std::string_view label, int value, int max)
+            {
+                const float y = 181 + n * 44.f;
+                panel.caption(x + 14, y, 160, label, k_white);
+                panel.caption(x + 192, y, 108, digits(value) + (n == 2 ? "" : " m/s"), k_cyan, true);
+                panel.meter(x + 14, y + 32, 278, 6,
+                            TitleSequence::ease(game.timer, 3.45f + .25f * n, 4.45f + .25f * n) * value / max, k_cyan,
+                            true);
+            };
+            stat(0, "最高速", int(k_top[i]), 145);
+            stat(1, "横移動", 24 - 3 * i, 24);
+            stat(2, "耐久値", k_armor[i], 160);
+            panel.caption(x + 14, 315, 284, "SYSTEM CHECK", k_amber, true);
+            constexpr const char *check[] = {"推力", "照準", "兵装"};
+            for (int j = 0; j < 3; ++j)
+            {
+                const bool ok = game.timer >= 5 + 1.1f * j;
+                panel.band(x + 14 + 95 * j, 355, 78, 30, ok ? k_cyan : 0x334661);
+                panel.caption(x + 24 + 95 * j, 355, 77, check[j], ok ? k_ink : k_pale, false, 30);
+            }
+        }
+
+        /// @brief エレベーター、甲板移動、射出の各区間で読む内容を切り替える
         void launch() const
         {
-            header(game.practice ? "PRACTICE   /   練習" : "SORTIE   /   発艦", stage());
-            text(48, 100, 345, std::string("先導機   /   ") + k_craft[game.craft], 32, k_cyan, true);
-            text(48, 134, 564,
-                 game.practice ? "右岸を抜けたら、６秒以内に敵３機を撃墜せよ。"
-                               : "先導機、航路を開け。機体を動かし敵を照準に捉えろ。");
-            text(48, 168, 564,
-                 game.pad ? "左スティック  移動     X  機関砲     A  誘導弾"
-                          : "WASD  移動     J  機関砲     K  誘導弾");
-            advance(4, true);
+            const float t = game.timer;
+            if (t < 3)
+                text(42, 41, 360, "SORTIE   /   出撃命令", 42, k_amber, true);
+            else if (t < 10)
+                aircraft_check();
+            else if (t < 16)
+                route_map();
+            else if (t < 21 && !game.practice)
+            {
+                text(42, 49, 410, "MISSION   /   避難航路を確保せよ", 43, k_amber, true);
+                text(42, 97, 430, "船団に先行し、誘導リングを通過せよ", 37);
+                text(42, 137, 453, "第一目標    敵爆撃機を出現から10秒以内に撃墜", 37, k_cyan);
+            }
+            else if (t < 23)
+            {
+                text(42, 43, 382, (game.practice ? "PRACTICE    /    " : "STAGE    ") + stage(), 44, k_amber, true);
+                text(42, 90, 498,
+                     game.practice ? "右岸を抜け、６秒以内に敵３機を撃墜せよ"
+                                   : "照準を敵に重ねて捕捉し、誘導弾を一斉発射",
+                     36);
+                text(42, 130, 498,
+                     game.pad ? "左スティック  移動     X  機関砲     A  誘導弾"
+                              : "WASD  移動     J  機関砲     K  誘導弾",
+                     34, k_cyan);
+            }
+            else
+            {
+                text(353, 63, 254, "LAUNCH    /    発艦", 40, k_amber, true);
+            }
+            if (t < 23)
+            {
+                text(596, 475, 318, game.pad ? "A   長押しで発艦へ" : "Enter   長押しで発艦へ", 35);
+                ui.meter(596, 509, 318, 4, game.skipProgress, k_amber);
+            }
         }
 
         /// @brief 推奨ルートを初期カーソルで示し、左右どちらにも手動で切り替えられる
