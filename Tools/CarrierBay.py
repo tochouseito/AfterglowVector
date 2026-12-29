@@ -214,10 +214,12 @@ def build_bay(model, section="Hangar"):
                 box("Beacon", -96+i*5.6, y, 8.06, .19, .19, .12)
         for i in range(13):
             box("Yellow", -18+1.86*i, -9, 8.013, 1.14, .14, .026)
-        group("18 Open sea")
-        box("Water", 0, 0, -8.5, 2800, 2800, 1)
-        for i in range(550):
-            box("Foam", -168+i*79 % 269, -145+i*41 % 293, -7.99, .11+i%5*.12, .56+i%8*.42, .02)
+        # Blender 用の背景のみ。ゲームでは空域の海面をそのまま使う。
+        if hasattr(model, "part"):
+            group("18 Open sea")
+            box("Water", 0, 0, -8.5, 2800, 2800, 1)
+            for i in range(550):
+                box("Foam", -168+i*79 % 269, -145+i*41 % 293, -7.99, .11+i%5*.12, .56+i%8*.42, .02)
         return
 
     group("01 Deck")

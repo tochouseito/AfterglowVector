@@ -31,7 +31,7 @@ struct Session
         g.menuTime = k_menuDuration;
         g.hangarRemaining = 0;
         g.cursor = a_cursor;
-        g.timer = hold = g.skipProgress = g.launchFlash = 0;
+        g.timer = hold = g.skipProgress = g.hudReveal = 0;
         if (a_page == Page::MainMenu)
             restart = false;
         if (a_page == Page::Fly)
@@ -57,7 +57,7 @@ struct Session
         g.s = g.x = g.y = g.roll = g.bank = g.world = 0;
         g.hp = std::min(g.armor, g.hp + (g.armor + 3) / 4);
         g.ammo = 12;
-        g.speed = 100;
+        g.speed = k_cruise;
         g.fov = 58;
         g.aimX = g.aimY = .5f;
         g.hit = g.guided = g.terrainHit = false;
@@ -340,7 +340,7 @@ struct Session
             if (g.timer >= k_sortieEnd - .0003f)
             {
                 page(Page::Fly);
-                g.launchFlash = .18f;
+                g.hudReveal = k_hudReveal;
             }
             break;
         case Page::Transit:
@@ -348,7 +348,7 @@ struct Session
                 page(Page::Fly);
             break;
         case Page::Fly:
-            g.launchFlash = std::max(0.f, g.launchFlash - dt);
+            g.hudReveal = std::max(0.f, g.hudReveal - dt);
             fly(i, dt);
             break;
         case Page::Pause:
@@ -396,7 +396,7 @@ struct Session
             if (g.timer >= 1.5f)
             {
                 g.x = g.y = g.bank = g.roll = 0;
-                g.speed = 100;
+                g.speed = k_cruise;
                 g.fov = 58;
                 g.hp = g.armor;
                 g.invincible = 3;

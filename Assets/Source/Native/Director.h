@@ -138,21 +138,21 @@ class Director : public cue::Behaviour
     }
 
     /// @brief 雲や地形の上で照準と捕捉マークの色が消えないよう、判定位置を変えず濃紺の縁を足す
-    void hud_line(float x, float y, float u, float v, float width, Tint tint)
+    void hud_line(float x, float y, float u, float v, float width, Tint tint, float opacity)
     {
         using Skin = ArcadePalette;
         const auto rgb = tint == Tint::Cyan                           ? Skin::k_cyan
                          : tint == Tint::Gold || tint == Tint::Orange ? Skin::k_amber
                          : tint == Tint::Red                          ? Skin::k_red
                                                                       : Skin::k_white;
-        MenuElement e{Skin::k_ink, .92f};
+        MenuElement e{Skin::k_ink, .92f * opacity};
         e.points[0] = {x * 960, y * 540};
         e.points[1] = {u * 960, v * 540};
         e.count = 2;
         e.thickness = width * 540 + 2;
         draw_ui(e);
         e.rgb = rgb;
-        e.alpha = 1;
+        e.alpha = opacity;
         e.thickness -= 2;
         draw_ui(e);
     }
@@ -309,7 +309,7 @@ class Director : public cue::Behaviour
             [&](float x, float y, float u, float v, float w, Tint color)
             {
                 if (g.page == Page::Fly)
-                    hud_line(x, y, u, v, w, color);
+                    hud_line(x, y, u, v, w, color, g.hud_opacity());
                 else
                     m_view.line(game_object(), x, y, u, v, w, color);
             },

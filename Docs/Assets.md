@@ -58,6 +58,8 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 ## 空母の格納庫
 
+ゲームでは `Main.cuescene`、`Title.cuescene`、`Carrier.cuescene`、7つの `Stage*.cuescene` を同じ版で揃えます。素材リポジトリの #34 以降が対象です。Blenderで確認するための海面は飛行甲板モデルに含めず、ゲーム内では空域側が海面を描きます。
+
 発艦用の編集データは素材リポジトリの `Art/Hangar/Sortie.blend` です。格納庫、格納庫側の可動柵、17 m四方の昇降機、8 m上の飛行甲板、艦橋、牽引車を同一座標系に配置しています。Blenderの再出力には `Tools/ExportCarrierBay.py` と未使用の出力名を使います。元の `Bay02.blend` はそのまま残しています。
 
 制作素材版の艦橋は Tripo Studio から取得した GLB を1,966,162三角形から23,634三角形に削減しています。原本を使う場合は `python -B Tools/PrepareModels.py --downloads Island` の出力を素材側の `Art/Prepared/Island.glb` に配置します。公開版では `Tools/CarrierBay.py` の簡易艦橋と牽引車を使用します。公開版には制作モデルとそのテクスチャを含めません。

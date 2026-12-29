@@ -155,6 +155,7 @@ inline constexpr float k_blackStart = .5f, k_hangarReveal = .8f, k_hangarVisible
 inline constexpr float k_menuStart = 1.3f, k_menuDuration = 1.8f;
 inline constexpr float k_hangarDuration = 1.1f;
 inline constexpr float k_sortieEnd = 25, k_shoot = 23, k_transit = 5;
+inline constexpr float k_cruise = 100, k_hudReveal = .65f;
 struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
@@ -168,13 +169,13 @@ struct Game
     int combo{}, maxCombo{}, kills{}, spawned{}, mission{}, progress{}, goal{}, successes{}, rings{}, rank{}, grade{},
         totalGrade{};
     // mission は 0 未発令、1 進行中、2 成功、3 失敗。rank は S=0..D=4
-    float s{}, length{12000}, speed{100}, x{}, y{}, roll{}, bank{}, fov{58}, gauge{}, invincible{}, damageTime{},
+    float s{}, length{12000}, speed{k_cruise}, x{}, y{}, roll{}, bank{}, fov{58}, gauge{}, invincible{}, damageTime{},
         world{}, elapsed{}, timer{};
     float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};
     bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
     bool confirming{}, changingSize{};
-    float resume{}, sortieIdle{}, skipProgress{}, launchFlash{};
+    float resume{}, sortieIdle{}, skipProgress{}, hudReveal{};
     int terrainDamage{};
     std::string notice{}, radio{};
     float radioTime{};
@@ -183,6 +184,12 @@ struct Game
     std::vector<Enemy> enemies{};
     std::vector<Shot> shots{};
     std::vector<Flash> flashes{};
+
+    float hud_opacity() const
+    {
+        const float t = std::clamp(1 - hudReveal / k_hudReveal, 0.f, 1.f);
+        return t * t * (3 - 2 * t);
+    }
 
     /// @brief 格納庫での往復を共通の軌道に載せる。メニューで0、機体選択と確認で1
     float selection_progress() const

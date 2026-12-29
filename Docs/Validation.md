@@ -2,24 +2,28 @@
 
 ## 空母からの発艦
 
-機体選択からの移動は `Sortie.h` が担当します。通常は0〜3秒で牽引開始、3〜10秒で機体紹介と昇降、10〜16秒で全航路、16〜21秒で先導任務、21〜23秒で射出準備、最後の2秒で発艦します。射出時は短い白いフラッシュで飛行中の視点に切り替えます。練習は20秒地点、再挑戦は23秒地点から始まります。飛行前はスコア、戦闘と任務の時計を進めません。
+機体選択からの移動は `Sortie.h` が担当します。通常は0〜3秒で牽引開始、3〜10秒で機体紹介と昇降、10〜16秒で全航路、16〜21秒で先導任務、21〜23秒で射出準備、最後の2秒で発艦します。射出中も空母と空域を同時に描き、最後の0.9秒で飛行用の追従カメラに合わせます。100 m/sで操作に移り、HUDと照準を0.65秒で表示します。練習は20秒地点、再挑戦は23秒地点から始まります。飛行前はスコア、戦闘と任務の時計を進めません。
 
 `-LaunchTick` は演出の時刻を60分の1秒単位で指定します。`-Craft` は0がツバメ、1がミサゴ、2がイヌワシです。公開モデルの確認時は `-LocalArt` を外します。
 
 ```powershell
-pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 395 -Craft 1 -Frames 4
-pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 830 -Frames 4
-pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 1320 -Practice -Frames 4
-pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 1430 -Craft 2 -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 395 -Craft 1 -Frames 48
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 830 -Frames 48
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 1320 -Practice -Frames 48
+pwsh -NoProfile -File Tools/Capture.ps1 -LocalArt -LaunchTick 1430 -Craft 2 -Frames 48
 ```
 
-`TitleChecks` は毎秒60回の標本で昇降機の開口、機体中心の投影、脚と甲板の描画、ライト上限を確認します。`InterfaceChecks` は同じ間隔で表示範囲と全7空域の表示を検査します。`SessionChecks` は機体決定の押しっぱなし、離してからの長押し、通常・練習・再挑戦・次の空域への移動を確認します。
+`TitleChecks` は通常・練習の両方で30、60、120 fpsの射出終端の速度、位置、姿勢、画角とカメラの投影を検査します。毎秒60回の標本で昇降機の開口、機体中心の投影、脚と甲板の描画、ライト上限を確認します。`InterfaceChecks` は同じ間隔で表示範囲と全7空域の表示を検査します。`SessionChecks` は機体決定の押しっぱなし、離してからの長押し、通常・練習・再挑戦・次の空域への移動を確認します。
 
 ## 実行の仕組み
 
 CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼び出します。
-フロント、飛行、結果の3区分を1つの Main.cuescene 内で切り替え、共通のオブジェクトを再利用します。
-各面の敵と地形だけを交換する構成で、移行時のシーンファイル読込や専用のロード失敗画面はありません。
+常駐の `Main.cuescene` が Director、自機、カメラ、光源、空と共通の線分を保持します。タイトル、空母、7空域はそれぞれ独立したシーンです。シーンの生成とIDは `Tools/GenerateAssets.py` で管理します。
+
+- `ScenePlan.h` はタイトルで空母、機体選択で海上戦線（練習は大渓谷）を先読みします。残り1,500 mで次の空域を要求し、大渓谷では分岐先の両方を用意します。
+- `SceneStream.h` は CueEngine の SceneStreaming で追加ロードし、準備ができたインスタンスからのみオブジェクトを取得します。必須シーンの待機中は演出と戦闘を停止し、失敗時は Enter または A で再試行します。
+- `StageView.h` は発艦中に空母と開始空域の両方を描きます。操作開始時には甲板がカメラの後ろに抜け、空母シーンを解放してそのハンドルを破棄します。未使用の先読みは取り消します。
+- 定点撮影は非同期処理の時間を確保するため48フレームを目安とし、読込表示が残る場合はフレーム数を増やします。
 
 | ファイル | 責務 |
 |---|---|
@@ -37,7 +41,7 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 
 ### UI の定点撮影（#21）
 
-`pwsh -NoProfile -File Tools/Capture.ps1 -Screen 2 -Frames 4 -LocalArt` で機体選択を撮影します。
+`pwsh -NoProfile -File Tools/Capture.ps1 -Screen 2 -Frames 48 -LocalArt` で機体選択を撮影します。
 `-ScreenPad` を追加するとゲームパッドの案内になります。撮影ではセーブを読み書きせず、スコアと日付には確認用の固定値を使います。
 
 | 番号 | 表示内容（番号順） |
@@ -55,7 +59,7 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 
 ### タイトル演出の確認（#19・#22・#23）
 
-`Tools/Capture.ps1` に `-Frames 4` と下表の時刻を渡します。制作素材版は `-LocalArt` も指定します。
+`Tools/Capture.ps1` に `-Frames 48` と下表の時刻を渡します。制作素材版は `-LocalArt` も指定します。
 
 | 引数 | 見る箇所 |
 |---|---|
@@ -69,7 +73,7 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 
 ### 格納庫から機体選択への移動（#24）
 
-`Tools/Capture.ps1` に `-Frames 4` と以下の引数を渡します。制作素材版には `-LocalArt` を付けます。時刻の単位は1/60秒です。
+`Tools/Capture.ps1` に `-Frames 48` と以下の引数を渡します。制作素材版には `-LocalArt` を付けます。時刻の単位は1/60秒です。
 
 | 引数 | 確認内容 |
 |---|---|
@@ -84,7 +88,7 @@ CueRuntime の Flight.cs がフレームごとに NativeBase の Director を呼
 ## 青空の検証（#15）
 
 - `python -B Tests/SkyChecks.py` でDDSヘッダー、各面2048×2048、12辺の向きと連続性、前方の青空を検査します。隣り合う辺の色差はRGBの絶対差平均で最大0.314（8ビット）でした。
-- 公開用と制作素材用の各DDSを照合しました。両構成ともWindows x64 Release版でタイトルと7面を各4フレーム描画し、最後の画像と終了状態を確認します。タイトルは `-TitleTick 310`、各面は `-Stage 1` から `-Stage 7` を指定します。
+- 公開用と制作素材用の各DDSを照合しました。両構成ともWindows x64 Release版でタイトルと7面を各48フレーム描画し、最後の画像と終了状態を確認します。タイトルは `-TitleTick 310`、各面は `-Stage 1` から `-Stage 7` を指定します。
 - タイトルは `-TitleTick 310` で「PRESS START BUTTON」の全文を確認します。`-MenuTick` を 0、15、30、45、60、78、96、108 に変え、ロゴと最初の項目が重ならず、右に機体、左に5項目が揃うことを確認します。地上の5面は写真の青空、夜間工業地帯は月と星、地下トンネルは天井・側壁の継ぎ目から空が見えないことを確認します。
 - 以下の表のGPU時間・ZIP検査・ツバメの透過検査は、それぞれの実施当時のデータです。青空版の計測値には使用しません。
 

@@ -42,7 +42,7 @@ Hub の既定のインストール先以外を使う場合は `-EngineRoot` に 
 | 左右ロール | Q／E | LB／RB |
 | 閃航／中断 | Space／Esc | Y／Menu |
 
-機体決定後は格納庫から昇降機で上甲板へ進み、機体性能と全航路、先導任務を確認して発艦します。通常は25秒、練習は5秒、再挑戦は2秒です。決定ボタンをいったん離し、Enter または A を0.5秒長押しすると最後の2秒の射出へ進みます。区間の移動中は5秒間、航路図に次の空域が表示されます。ウィンドウを閉じるか Alt+F4 で終了します。
+機体決定後は格納庫から昇降機で上甲板へ進み、機体性能と全航路、先導任務を確認して発艦します。機体選択中にCueEngineのSceneStreamingで開始空域を先読みし、空母からそのまま操縦に移ります。通常は25秒、練習は5秒、再挑戦は2秒です。決定ボタンをいったん離し、Enter または A を0.5秒長押しすると最後の2秒の射出へ進みます。区間の移動中は5秒間、航路図に次の空域が表示されます。ウィンドウを閉じるか Alt+F4 で終了します。
 解像度変更時の確認には Windows 製品版の Enter／Esc を使用します。
 
 ## 作戦
@@ -63,9 +63,9 @@ Hub の既定のインストール先以外を使う場合は `-EngineRoot` に 
 pwsh -NoProfile -File Tools/Test.ps1
 pwsh -NoProfile -File Tools/TestStorage.ps1
 pwsh -NoProfile -File Tools/Capture.ps1 -Stage 2 -Frames 400
-pwsh -NoProfile -File Tools/Capture.ps1 -TitleTick 210 -Frames 4
-pwsh -NoProfile -File Tools/Capture.ps1 -MenuTick 120 -Frames 4
-pwsh -NoProfile -File Tools/Capture.ps1 -Screen 2 -Frames 4
+pwsh -NoProfile -File Tools/Capture.ps1 -TitleTick 210 -Frames 48
+pwsh -NoProfile -File Tools/Capture.ps1 -MenuTick 120 -Frames 48
+pwsh -NoProfile -File Tools/Capture.ps1 -Screen 2 -Frames 48
 ```
 
 基本テストは SDK を必要とせず、実際のゲームと同じヘッダーで飛行、戦闘、画面、セーブ、通しプレイを確認します。

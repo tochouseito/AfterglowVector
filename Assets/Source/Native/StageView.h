@@ -75,18 +75,19 @@ class StageView
         }
     }
 
-    /// @brief ゲーム内の同一シーンで格納庫専用の描画プールに切り替える
-    void draw_hangar(Object root, const Game &g)
+    /// @brief 空母の照明とモデルを一緒に空域へ配置する
+    void draw_hangar(Object root, const Session &s, const Sortie &pose, DeckFrame deck)
     {
+        const auto &g = s.g;
         const auto model = [&](Shape shape, Tint tint, V pos, V size, V rot)
-        { place(root, shape, tint, pos, size, rot); };
+        { place(root, shape, tint, deck.point(pos), size, deck.angles(rot)); };
         const auto glow = [&](V pos, V size, V rot, float alpha, V rgb)
         {
             TitleLight light{0, 0, 0, 0, 0, alpha, rgb};
-            place(root, Shape::TitleLight, Tint::White, pos, size, rot, &light);
+            place(root, Shape::TitleLight, Tint::White, deck.point(pos), size, deck.angles(rot), &light);
         };
         if (g.page == Page::Launch)
-            Sortie(g.timer).draw(craft(g.craft), model, glow);
+            pose.draw(craft(g.craft), model, glow, s.flight.view);
         else
             Hangar::draw(g.timer, craft(g.craft), model, glow);
     }
@@ -237,6 +238,9 @@ class StageView
         m_view = s.flight.view;
         m_fov = g.fov;
         const bool hangar = select || (g.page == Page::MainMenu && g.menuTime >= k_blackStart);
+        const bool launch = g.page == Page::Launch;
+        const Sortie pose(launch ? g.timer : 0);
+        const DeckFrame deck{launch ? g.stage : g.practice ? 2 : 1};
         if (hangar)
         {
             m_fov = Hangar::camera(m_view, g.timer, g.selection_progress());
@@ -248,9 +252,9 @@ class StageView
             // 設定などの背景にはタイトルと同じ青空を使う
             TitleSequence::from(g).orient(m_view, m_fov);
         }
-        else if (g.page == Page::Launch)
+        else if (launch)
         {
-            m_fov = Sortie(g.timer).camera(m_view, g.sortieIdle, static_cast<float>(g.settings.shake));
+            m_fov = pose.camera(m_view, g.sortieIdle, static_cast<float>(g.settings.shake));
         }
         else if (g.page == Page::Clear)
         {
@@ -264,14 +268,18 @@ class StageView
             float shake = .04f * g.settings.shake;
             m_view.eye = offset(m_view.eye, {std::sin(g.world * 154) * shake, std::cos(g.world * 120) * shake, 0});
         }
+        if (hangar || launch)
+            deck.camera(m_view, m_fov, pose, s.flight.view, g.fov);
         auto camera = cue::script::require(root.find_by_name("Camera"));
         cue::script::require(camera.set_transform(transform(m_view.eye, {1, 1, 1}, angles())));
         cue::script::require(camera.set_camera({m_fov * k_rad, .08f, 3500}));
         cue::script::require(camera.set_main_camera());
-        if (hangar || g.page == Page::Launch)
+        if (hangar || launch)
         {
-            draw_hangar(root, g);
-            return;
+            draw_hangar(root, s, pose, deck);
+            if (hangar)
+                return;
+            m_layer = ScenePlan::area(g.stage);
         }
         if (front)
         {
@@ -282,6 +290,8 @@ class StageView
         auto draw = [&](Shape type, Tint color, V pos, V size, V rot = V{})
         { place(root, type, color, absolute(g.stage, pos), size, rot); };
         s.course.draw(g, draw);
+        if (launch)
+            return;
         for (auto &e : g.enemies)
             enemy(root, g, e);
         if (g.page != Page::Respawn && (g.invincible <= .5f || int(12 * g.world) % 3 != 0))

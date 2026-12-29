@@ -71,6 +71,14 @@ struct Frame
             ++decorations;
         };
         av::Interface{}.draw(a_game, line, menu);
+        // 発艦表示が消えた瞬間は全面の白い板も照準も描かない
+        if ((a_game.page == av::Page::Launch && a_game.timer >= av::k_sortieEnd) ||
+            (a_game.page == av::Page::Fly && a_game.hud_opacity() == 0))
+        {
+            assert(decorations == 0 && widgets == 0 && captions.empty());
+            assert(std::all_of(lines.begin(), lines.end(), [](int n) { return n == 0; }));
+            return;
+        }
         assert(decorations > 0 && decorations <= 4096);
         assert(widgets <= 64 && !captions.empty());
         assert(lines[static_cast<int>(av::Tint::Cyan)] <= 50);
@@ -213,6 +221,10 @@ int main()
         enemy.warning = i >= 12;
         enemy.screen = {0.1f + i * 0.05f, 0.5f, 30};
     }
+    game.page = av::Page::Fly;
+    game.hudReveal = av::k_hudReveal;
+    assert(Frame(game).captions.empty());
+    game.hudReveal = 0;
     game.page = av::Page::Launch;
     game.stage = 1;
     for (int n = 0; n <= 1500; ++n)

@@ -11,7 +11,9 @@ struct Sortie
     static constexpr float k_floor = Hangar::k_position.y + Hangar::k_floor;
     static constexpr float k_launch = k_shoot;
     static constexpr float k_end = k_sortieEnd;
-    float time{}, tow{}, lift{}, taxi{}, along{}, across{}, yaw{}, run{}, air{};
+    static constexpr float k_run = .5f * k_cruise * (k_end - k_launch);
+    static constexpr float k_climb = 2;
+    float time{}, tow{}, lift{}, taxi{}, along{}, across{}, yaw{}, run{}, air{}, blend{};
 
     static V bay(float x, float z, float h)
     {
@@ -25,16 +27,23 @@ struct Sortie
         taxi = TitleSequence::ease(time, 11.5f, 21);
         along = std::lerp(-1.514f, 14.7f, tow) - 36.7f * taxi;
         const float elapsed = std::max(0.f, time - k_launch);
-        run = 27 * elapsed * elapsed;
+        run = .5f * k_cruise * elapsed * elapsed / (k_end - k_launch);
+        blend = TitleSequence::ease(time, 24.1f, k_end);
         along -= run;
-        air = TitleSequence::ease(time, 24.58f, k_end);
+        air = TitleSequence::ease(time, 24.46f, k_end);
         across = std::lerp(-7.302f, -9.f, tow);
         yaw = std::lerp(Hangar::k_yaw, k_heading, tow);
     }
 
     V position() const
     {
-        return bay(along, across, lift - Hangar::k_floor + air * 1.1f);
+        return bay(along, across, lift - Hangar::k_floor + air * k_climb);
+    }
+
+    V attitude(const View &flight) const
+    {
+        const float t = TitleSequence::ease(time, 24.68f, k_end);
+        return {std::lerp(7.f * air, flight.pitch / k_rad, t), yaw - t * flight.yaw / k_rad, t * flight.roll / k_rad};
     }
 
     /// @brief 昇降中はレンズも開口内に収め、甲板を越えてから機尾へ回り込む
@@ -62,7 +71,8 @@ struct Sortie
                     std::lerp(view.pitch, pitch, enter) + .135f * tail + .105f * air, 0, fov);
         return fov;
     }
-    template <class Place, class Light> void draw(Shape a_craft, Place &&place, Light &&light) const
+    template <class Place, class Light>
+    void draw(Shape a_craft, Place &&place, Light &&light, const View &flight = {}) const
     {
         place(Shape::FlightDeck, Tint::White, {0, k_floor, 0}, {128, 128, 128}, {});
         place(Shape::Lift, Tint::White, {0, k_floor + lift, 0}, {128, 128, 128}, {});
@@ -127,7 +137,7 @@ struct Sortie
                       {1.94f, .23f, .13f}, {-tilt, yaw, 0});
             }
         }
-        const V angle{7.f * air, yaw, 0};
+        const V angle = attitude(flight);
         place(a_craft, Tint::White, p, {7.97f, 2.8f, 12}, angle);
         if (air < .94f)
             place(time < .45f ? Shape::Gear : Shape::Rolling, Tint::White, p, {8, 6 * (1 - air), 12}, angle);
@@ -135,7 +145,7 @@ struct Sortie
         if (power > 0)
         {
             View body;
-            body.orient(-yaw * k_rad, angle.x * k_rad, 0, 58);
+            body.orient(-angle.y * k_rad, angle.x * k_rad, angle.s * k_rad, 58);
             float spacing = .87f, height = -.47f;
 #ifdef AV_LOCAL_AIRCRAFT
             spacing = a_craft == Shape::Player ? .51f : a_craft == Shape::PlayerB ? .73f : 1.16f;
@@ -144,12 +154,16 @@ struct Sortie
             for (float side : {-spacing, spacing})
             {
                 const V nozzle = offset(offset(offset(p, body.forward, -5.54f), body.right, side), body.up, height);
-                const float length = (3.6f + .25f * std::sin(62 * time)) * power;
-                place(Shape::Ball, Tint::Orange, offset(nozzle, body.forward, -.4f * length), {.49f, .49f, length},
+                const float length = std::lerp((3.6f + .25f * std::sin(62 * time)) * power, 1.15f, blend);
+                const float width = std::lerp(.49f, .44f, blend);
+                place(Shape::Ball, Tint::Orange, offset(nozzle, body.forward, -std::lerp(.4f, .35f, blend) * length),
+                      {width, width, length}, angle);
+                if (blend >= 1)
+                    continue;
+                const float core = .33f * (1 - blend);
+                place(Shape::Ball, Tint::White, offset(nozzle, body.forward, -.43f * length), {core, core, length},
                       angle);
-                place(Shape::Ball, Tint::White, offset(nozzle, body.forward, -.43f * length), {.33f, .33f, length},
-                      angle);
-                light(offset(nozzle, body.forward, -length), {3.1f, 3.1f, .001f}, angle, .91f * power,
+                light(offset(nozzle, body.forward, -length), {3.1f, 3.1f, .001f}, angle, .91f * power * (1 - blend),
                       {1.55f, .35f, .04f});
             }
         }
@@ -167,6 +181,33 @@ struct Sortie
         shade(0, 3.24f, 2.6f, 3.6f);
         for (float side : {-.86f, .86f})
             shade(side, -1.42f, 2.7f, 3.8f);
+    }
+};
+
+/// @brief カタパルトの終点を空域の始点に重ね、格納庫から飛行まで同じワールド座標を使う
+struct DeckFrame
+{
+    int stage;
+    V point(V local) const
+    {
+        const V end = Sortie::bay(-22 - Sortie::k_run, -9, 8 - Hangar::k_floor + Sortie::k_climb);
+        const V d = offset(local, end, -1);
+        return offset(Course::center(stage, 0), {-.6f * d.x + .8f * d.s, d.y, -.8f * d.x - .6f * d.s});
+    }
+    static V angles(V local)
+    {
+        return {local.x, local.y - Sortie::k_heading, local.s};
+    }
+    void camera(View &view, float &fov, const Sortie &pose, const View &flight, float targetFov) const
+    {
+        // 機体を基準にした相対位置で補間し、射出速度をカメラにも引き継ぐ
+        const V eye = point(view.eye);
+        const V target = offset(flight.eye, offset(point(pose.position()), Course::center(stage, 0), -1));
+        const float t = pose.blend;
+        view.eye = offset(eye, offset(target, eye, -1), t);
+        fov = std::lerp(fov, targetFov, t);
+        view.orient(std::lerp(view.yaw + Sortie::k_heading * k_rad, flight.yaw, t),
+                    std::lerp(view.pitch, flight.pitch, t), std::lerp(view.roll, flight.roll, t), fov);
     }
 };
 } // namespace av

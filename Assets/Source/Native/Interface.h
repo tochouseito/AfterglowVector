@@ -933,15 +933,14 @@ class Interface final
                 select_craft();
                 break;
             case Page::Launch:
-                launch();
-                if (game.timer > 24.86f)
-                    ui.path(k_white, TitleSequence::ease(game.timer, 24.86f, k_sortieEnd),
-                            {{0, 0}, {960, 0}, {960, 540}, {0, 540}});
+                ui.opacity = 1 - TitleSequence::ease(game.timer, 24.6f, k_sortieEnd);
+                if (ui.opacity > 0)
+                    launch();
                 break;
             case Page::Fly:
-                flight();
-                if (game.launchFlash > 0)
-                    ui.path(k_white, game.launchFlash / .18f, {{0, 0}, {960, 0}, {960, 540}, {0, 540}});
+                ui.opacity = game.hud_opacity();
+                if (ui.opacity > 0)
+                    flight();
                 break;
             case Page::Pause:
                 pause();

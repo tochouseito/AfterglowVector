@@ -464,14 +464,8 @@ class Course
     template <class Draw> static void draw_sea(const Game &a_g, Draw &a_draw)
     {
         const int stage = a_g.stage;
-        a_draw(Shape::Box, Tint::Glass, {0, -center(stage, a_g.s + 840).y - 5, a_g.s + 840}, {3300, 6, 1120}, {});
-        const int first = static_cast<int>(a_g.s / 320) - 1;
-        for (int i = first; i < first + 3; ++i)
-        {
-            const float z = 320.f * i + 160;
-            const float height = center(stage, z).y;
-            a_draw(Shape::Box, Tint::Sea, {0, -height - 2, z}, {2000, 4, 360}, {});
-        }
+        // 昇降機から周囲を見渡す間も継ぎ目のない同じ海面を使う
+        a_draw(Shape::Box, Tint::Sea, {0, -center(stage, a_g.s).y - 2, a_g.s}, {5400, 4, 5400}, {});
         for (int i = static_cast<int>(a_g.s / 48); i < static_cast<int>(a_g.s / 48) + 10; ++i)
         {
             const float z = 48.f * i;
@@ -495,6 +489,8 @@ class Course
     /// @brief 幅と高さを変えた砂岩モジュール。対岸はローカルY軸で反転
     template <class Draw> static void draw_canyon(const Game &a_g, Draw &a_draw)
     {
+        if (a_g.practice && a_g.s < 64)
+            a_draw(Shape::Box, Tint::Sea, {0, -center(a_g.stage, -550).y - 2, -550}, {1600, 4, 1100}, {});
         const int first = static_cast<int>(std::floor(a_g.s / 64)) - 1;
         for (int i = first; i < first + 10; ++i)
         {

@@ -348,8 +348,55 @@ void check_sortie()
         assert(jet == 1 && deck == 1 && gears == (pose.air < .94f ? 1 : 0));
     }
 }
+/// @brief 射出の最後と操作開始時でカメラ、自機、射出速度が一致することを確認する
+static void check_handoff(int stage, int hz)
+{
+    using namespace av;
+    Session s;
+    s.g.practice = stage == 2;
+    s.stage(stage);
+    const DeckFrame deck{stage};
+    const Sortie pose(k_sortieEnd);
+    const auto &flight = s.flight.view;
+    View view;
+    float fov = pose.camera(view, 0, 1);
+    deck.camera(view, fov, pose, flight, s.g.fov);
+    const auto closePosition = [](V a, V b)
+    {
+        const auto d = offset(a, b, -1);
+        assert(dot(d, d) < .000001f);
+    };
+    const auto p = deck.point(pose.position());
+    closePosition(p, absolute(stage, {}));
+    closePosition(view.eye, flight.eye);
+    closePosition(view.forward, flight.forward);
+    closePosition(view.up, flight.up);
+    closePosition(deck.angles(pose.attitude(flight)), {flight.pitch / k_rad, -flight.yaw / k_rad, 0});
+    assert(std::abs(fov - s.g.fov) < .0001f);
+    const float dt = 1.f / hz;
+    const Sortie before(k_sortieEnd - dt);
+    const auto prev = deck.point(before.position());
+    assert(std::abs((p.s - prev.s) * hz - s.g.speed) < 1.f);
+    float oldFov = before.camera(view, 0, 1);
+    deck.camera(view, oldFov, before, flight, s.g.fov);
+    assert(std::abs(view.project(prev).y - flight.project(p).y) < .002f);
+    s.g.timer = k_sortieEnd - dt;
+    s.update({}, dt);
+    assert(s.g.page == Page::Fly && s.g.s == 0 && s.g.hud_opacity() == 0);
+    for (int i = 0; i < hz; ++i)
+    {
+        const float opacity = s.g.hud_opacity();
+        s.update({}, dt);
+        assert(s.g.hud_opacity() >= opacity);
+    }
+    assert(s.g.hud_opacity() == 1);
+}
+
 int main()
 {
+    for (int stage : {1, 2})
+        for (int hz : {30, 60, 120})
+            check_handoff(stage, hz);
     check_sortie();
     hangar_clearance();
     for (bool practice : {false, true})
