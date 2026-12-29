@@ -4,6 +4,7 @@
 
 #include "../Assets/Source/Native/Interface.h"
 #include "../Assets/Source/Native/Session.h"
+#include "../Assets/Source/Native/TitleLighting.h"
 #include <cassert>
 #include <map>
 
@@ -36,6 +37,45 @@ void draw_title(const Game &g)
     View view;
     const auto sequence = TitleSequence::from(g);
     const float scale = 1 + .64f * (1 - sequence.menu);
+    int lights = 0, waves = 0;
+    const auto fx =
+        TitleLighting::sample(g, sequence,
+                              [&](const TitleLight &light)
+                              {
+                                  assert(light.w > 0 && light.h > 0 && light.alpha > 0 && light.alpha <= 1);
+                                  assert(std::isfinite(light.x + light.y + light.angle) && valid(light.color));
+                                  if (light.wave)
+                                      ++waves;
+                                  else
+                                      ++lights;
+                              });
+    assert(lights <= 12 && waves <= 2);
+    if (!g.imageLogo)
+        assert(fx.trail == -1 && fx.sweep == -1 && fx.pulse == 0);
+    if (g.page == Page::Title)
+    {
+        assert(fx.flash == 0);
+        if (g.intro == k_introDuration && g.imageLogo)
+        {
+            if (g.timer > .22f && g.timer < .44f)
+                assert(lights >= 9 && fx.trail > 0);
+            if (g.timer > 1.05f && g.timer < 1.1f)
+                assert(lights >= 3 && waves == 1);
+            if (g.timer > 3.8f && g.timer < 4.1f)
+                assert(fx.sweep > 0 && fx.sweep < 1);
+        }
+    }
+    else
+    {
+        if (g.menuTime == 0)
+            assert(fx.flash >= 1 && lights == 2);
+        if (g.menuTime > .09f && g.menuTime < .2f)
+            assert(waves == 2);
+        if (g.menuTime >= .17f)
+            assert(fx.flash == 0);
+        if (g.menuTime >= k_menuDuration)
+            assert(waves == 0 && fx.trail == -1);
+    }
     sequence.orient(view, 50);
     assert(view.forward.y > 0);
     sequence.draw(
@@ -166,6 +206,7 @@ int main()
             input.cancel = true;
             s.update(input, dt);
             assert(s.g.page == Page::MainMenu && s.g.menuTime == k_menuDuration);
+            draw_title(s.g);
             s.update(input, dt);
             assert(s.g.page == Page::Title && s.g.intro == k_introDuration);
             s.start_intro();

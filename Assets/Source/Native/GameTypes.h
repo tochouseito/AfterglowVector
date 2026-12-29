@@ -51,7 +51,9 @@ enum class Shape
     Drone,
     Ace,
     Ship,
-    Logo
+    Logo,
+    TitleLight,
+    TitleWave
 };
 enum class Tint
 {

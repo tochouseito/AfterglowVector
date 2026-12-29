@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Session.h"
-#include "TitleSequence.h"
+#include "TitleLighting.h"
 #include <Script/Behaviour.h>
 
 namespace av
@@ -15,9 +15,10 @@ class StageView
         std::size_t used{}, visible{};
         bool full{};
     };
-    Pool m_pools[static_cast<size_t>(Shape::Logo) + 1][static_cast<size_t>(Tint::Purple) + 1];
+    Pool m_pools[static_cast<size_t>(Shape::TitleWave) + 1][static_cast<size_t>(Tint::Purple) + 1];
     View m_view;
     float m_fov{};
+    bool m_refracting{};
     using Object = cue::GameObject;
 
     static cue::math::floatTransform transform(V p, V size, V angles)
@@ -30,11 +31,11 @@ class StageView
                  cy * cx * cz + sy * sx * sz},
                 {size.x, size.y, size.s}};
     }
-    void place(Object root, Shape shape, Tint tint, V p, V size, V angles = {})
+    void place(Object root, Shape shape, Tint tint, V p, V size, V angles = {}, const TitleLight *a_light = nullptr)
     {
-        constexpr const char *names[] = {"Box",    "Ball",    "Floor", "WallA",   "WallB",   "Pillar", "Overhang",
-                                         "Player", "Fighter", "Line",  "PlayerB", "PlayerC", "Bomber", "Boss",
-                                         "Heli",   "Drone",   "Ace",   "Ship",    "Logo"};
+        constexpr const char *names[] = {"Box",    "Ball",    "Floor", "WallA",   "WallB",   "Pillar",     "Overhang",
+                                         "Player", "Fighter", "Line",  "PlayerB", "PlayerC", "Bomber",     "Boss",
+                                         "Heli",   "Drone",   "Ace",   "Ship",    "Logo",    "TitleLight", "TitleWave"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         auto &pool = m_pools[int(shape)][int(tint)];
@@ -42,8 +43,8 @@ class StageView
         {
             if (pool.full)
                 return;
-            std::string name =
-                std::string(names[int(shape)]) + "_" + colors[int(tint)] + "_" + std::to_string(pool.used);
+            std::string name = std::string(names[int(shape)]) + "_" +
+                               (a_light ? "" : std::string(colors[int(tint)]) + "_") + std::to_string(pool.used);
             auto object = root.find_by_name(name);
             if (!object.has_value())
             {
@@ -54,6 +55,67 @@ class StageView
         }
         auto obj = cue::script::require(root.resolve(pool.objects[pool.used++]));
         cue::script::require(obj.set_transform(transform(p, size, angles)));
+        if (a_light)
+        {
+            cue::script::require(obj.set_material_float(0, "Strength", a_light->alpha));
+            const auto rgb = a_light->color;
+            if (!a_light->wave)
+                cue::script::require(obj.set_material_color(0, "LightColor", {rgb.x, rgb.y, rgb.s, 1}));
+        }
+    }
+
+    /// @brief START の外周波に背景の屈折を合わせる。メニューを即決した場合も必ず停止する
+    void refraction(Object root, const Game &g)
+    {
+        const bool active = g.page == Page::MainMenu && g.menuTime < .52f;
+        if (!active && !m_refracting)
+            return;
+        auto obj = cue::script::require(root.find_by_name("TitleRefraction"));
+        if (!active)
+        {
+            cue::script::require(obj.stop_effect());
+            m_refracting = false;
+            return;
+        }
+        if (!m_refracting)
+        {
+            cue::script::require(obj.play_effect());
+            cue::script::require(obj.set_effect_speed(0));
+            m_refracting = true;
+        }
+        // Sprite の屈折量は中心から半径の約45%で最大になる
+        constexpr float z = 1.42f;
+        const float span = TitleLighting::diameter(g.menuTime / .52f, 610) * 2 * z * m_view.tangent / 540;
+        cue::script::require(obj.set_transform(transform(m_view.point(.5f, 212.f / 540, z), {span, span, span}, {})));
+        cue::script::require(obj.seek_effect(g.menuTime));
+    }
+
+    /// @brief カメラに正対する光と波面を投影し、表面の発光だけを個別に制御する
+    void draw_title(Object root, const Game &g)
+    {
+        const auto seq = TitleSequence::from(g);
+        seq.draw(m_view, [&](Shape type, Tint tint, V position, V size, V rotation)
+                 { place(root, type, tint, position, size, rotation); });
+        const auto fx = TitleLighting::sample(g, seq,
+                                              [&](const TitleLight &light)
+                                              {
+                                                  const float z = light.wave ? 1.32f : 1.04f;
+                                                  const float scale = 2 * z * m_view.tangent / 540;
+                                                  auto rotation = angles();
+                                                  rotation.s += light.angle;
+                                                  place(root, light.wave ? Shape::TitleWave : Shape::TitleLight,
+                                                        Tint::White, m_view.point(light.x / 960, light.y / 540, z),
+                                                        {light.w * scale, light.h * scale, .0001f}, rotation, &light);
+                                              });
+        // ロゴのない公開版と飛来中は材質に触れない
+        const auto &pool = m_pools[int(Shape::Logo)][int(Tint::White)];
+        if (!pool.used)
+            return;
+        auto logo = cue::script::require(root.resolve(pool.objects.front()));
+        cue::script::require(logo.set_material_float(0, "SweepPosition", fx.sweep));
+        cue::script::require(logo.set_material_float(0, "TrailProgress", fx.trail));
+        cue::script::require(logo.set_material_float(0, "Flash", fx.flash));
+        cue::script::require(logo.set_material_color(0, "Pulse", {fx.pulse, fx.pulse * .6f, fx.pulse, 1}));
     }
     V angles() const
     {
@@ -192,12 +254,12 @@ class StageView
         cue::script::require(camera.set_transform(transform(m_view.eye, {1, 1, 1}, angles())));
         cue::script::require(camera.set_camera({m_fov * k_rad, .08f, 3500}));
         cue::script::require(camera.set_main_camera());
+        refraction(root, g);
         if (front)
         {
             if (title)
             {
-                TitleSequence::from(g).draw(m_view, [&](Shape type, Tint tint, V position, V size, V rotation)
-                                            { place(root, type, tint, position, size, rotation); });
+                draw_title(root, g);
                 return;
             }
             pane(root, .5f, .5f, 1.2f, 1.2f, Tint::Dark, 120);

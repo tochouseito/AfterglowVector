@@ -24,13 +24,12 @@ struct TitleSequence
     /// @brief 立体ロゴと線画で同じ移動曲線を使う
     static TitleSequence from(const Game &g)
     {
-        const float progress = g.page == Page::MainMenu ? ease(g.menuTime, 0, k_menuDuration) : 0.f;
+        const float progress = g.page == Page::MainMenu ? ease(g.menuTime, .065f, .56f) : 0.f;
         return {g.intro, g.timer, g.imageLogo, progress};
     }
 
     /// @brief 中央にせり出したロゴを着地させ、開始入力で左上に収める
-    template <class Place, class Band>
-    void draw_logo(const View &a_view, V a_facing, Place &a_place, Band &a_band) const
+    template <class Place> void draw_logo(const View &a_view, V a_facing, Place &a_place) const
     {
         const float reveal = ease(time, k_writeStart, 2.54f);
         if (reveal < .003f)
@@ -58,16 +57,6 @@ struct TitleSequence
         layer(Tint::Dark, (5 + 11 * lift) * size, (8 + 19 * lift) * size, 480 * shadow, 192 * shadow, 1.24f, .0001f);
         layer(Tint::Steel, 2 * zoom, 2.5f * zoom, 436 * zoom, 149 * zoom, depth + .001f, .0006f);
         layer(Tint::White, 0, 0, 432 * zoom, 144 * zoom, depth, .0001f);
-
-        // 着地後は矢印の先端を光らせ、待機中も同じ位置でまたたかせる
-        const float phase = time < k_introDuration ? time - 3.16f : std::fmod(idle + 4.2f, 6.f) - .3f;
-        const float glint = 1 - ease(std::abs(phase), 0, .22f);
-        if (glint > .01f)
-        {
-            const float tipX = x + .479f * .45f * zoom, tipY = y - .218f * .45f * zoom;
-            a_band(Tint::White, tipX, tipY, .045f * glint, .003f, 1.08f);
-            a_band(Tint::White, tipX, tipY, .0017f, .055f * glint, 1.08f);
-        }
     }
 
     /// @brief タイトルだけ少し上を向け、機体の通過後もゆっくり空を見渡す
@@ -140,7 +129,7 @@ struct TitleSequence
         {
             if (imageLogo)
             {
-                draw_logo(view, facing, place, band);
+                draw_logo(view, facing, place);
             }
             else
             {

@@ -17,7 +17,9 @@ CueEngine の CueRuntime から C++ の飛行、戦闘、画面遷移を動か�
 
 Windows、Visual Studio 2026 の C++ 開発環境、CMake 4.2 以上、PowerShell 7.2 以上、Python 3.10 以上を使用します。
 公開版で空を初めて生成する際は [FFmpeg](https://ffmpeg.org/download.html) を PATH に追加してください。制作素材リポジトリに原本がない場合は Poly Haven の CC0 素材を curl.exe で取得します。[素材と変換手順](Docs/Assets.md)を参照してください。
-CueEngine Hub に `0.1.0-preview.61` をインストールし、ゲームのルートで次を実行してください。初回は仮モデルやシーンを自動生成します。ゲーム単体でビルドでき、非公開素材へのアクセスは不要です。
+CueEngine Hub に `0.1.0-preview.63` をインストールし、ゲームのルートで次を実行してください。初回は仮モデルやシーンを自動生成します。ゲーム単体でビルドでき、非公開素材へのアクセスは不要です。
+
+ロゴ原画のある環境では、文字の光沢、シアンの発光、矢印の噴射と残光を表示します。原画のない環境では線画で表示します。START 入力時のフラッシュと衝撃波は共通です。既存の制作素材版を使う場合は、素材側も #19 のデータに更新してください。
 
 ```powershell
 pwsh -NoProfile -File Tools/Build.ps1
