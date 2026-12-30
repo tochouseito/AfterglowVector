@@ -659,6 +659,19 @@ void check_reticle_braking()
         const float stop = tap.advance(end, 0, range, .2f);
         assert(std::abs(stop - end - rate * dt / 3) < 1.e-6f);
     }
+    // 速度を落とす後半 50 ms にも水平約 2.52 px 分を残す
+    Axis coast;
+    const float start = coast.advance(.5f, rate, range, .1f);
+    const float midway = coast.advance(start, 0, range, .05f);
+    assert(std::abs((midway - start) * 960 - 9.f) < .001f);
+    const float stop = coast.advance(midway, 0, range, .05f);
+    assert(std::abs((stop - midway) * 960 - 2.52f) < .001f);
+    // 制動中に同方向へ短く押し直しても前回の長押し時間は使わない
+    coast.advance(start, rate, range, .1f);
+    coast.advance(start, 0, range, .01f);
+    const float tap = coast.advance(start, rate, range, .01f);
+    assert(std::abs(coast.advance(tap, 0, range, .1f) - tap - rate * .01f / 3) < 1.e-6f);
+
     Axis axis;
     float x = axis.advance(.5f, rate, range, .1f);
     x = axis.advance(x, 0, range, .02f);
@@ -758,6 +771,54 @@ void check_reticle_flight()
     assert(session.g.page == Page::Pause && held > .5f && session.g.aimX == held);
     session.begin(true);
     assert(session.g.aimX == .5f && session.g.aimY == .5f && session.g.x == 0 && session.g.y == 0);
+}
+
+/// @brief 切り返し時の照準、尾部、バンク、視点を同じ入力時刻で比較する
+void check_turn_response()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+        {
+            av::Flight flight;
+            av::Game g;
+            av::Course course;
+            g.stage = 4;
+            g.length = av::k_length[g.stage];
+            g.settings.bank = true;
+            const float dt = 1.f / hz;
+            const auto drive = [&](int ticks, float x)
+            {
+                Input input{};
+                input.x = x;
+                for (int i = 0; i < ticks; ++i)
+                {
+                    flight.move(g, input, course, dt, dt);
+                    assert(std::abs(g.bank) <= 48 && std::abs(flight.view.roll) <= 9 * av::k_rad);
+                }
+            };
+            const auto tail = [&]()
+            {
+                const auto center = av::absolute(g.stage, {g.x, g.y, g.s});
+                return flight.view.project(av::offset(center, av::Flight::aircraft(g).forward, -6)).x;
+            };
+            drive(hz * 3 / 10, -sign);
+            const float beforeAim = g.aimX, beforeTail = tail();
+            drive(hz / 5, sign);
+            assert((g.aimX - beforeAim) * sign > .07f && (beforeTail - tail()) * sign > .09f);
+            assert(std::abs(g.bank) < 3 && flight.view.roll * sign > 3 * av::k_rad);
+            drive(hz * 3 / 10, sign);
+            assert(g.bank * sign < -40 && flight.view.roll * sign < -6 * av::k_rad);
+            drive(hz / 5, 0);
+            assert(flight.vx * sign > 0 && g.bank * sign < -10);
+            const float held = g.aimX;
+            g.settings.bank = false;
+            drive(1, 0);
+            assert(flight.view.roll == 0);
+            g.settings.bank = true;
+            drive(hz * 2, 0);
+            assert(g.aimX == held && g.bank == 0 && std::abs(flight.view.roll) < .0001f);
+            assert(std::abs(tail() - held) < .001f);
+        }
 }
 
 /// @brief 直進中は地形の曲がりだけで機体が傾かないことと、無操作では障害物に当たることを検査
@@ -1024,6 +1085,7 @@ int main()
     mixed_routes();
     check_reticle_braking();
     check_reticle_flight();
+    check_turn_response();
     check_manual_flight();
     check_canyon_flight();
     check_base_flight();

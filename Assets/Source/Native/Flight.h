@@ -55,6 +55,7 @@ struct View
 struct Flight
 {
     float vx{}, vy{}, cx{}, cy{}, distance{18}, spin{}, cool{}, recover{};
+    float cameraBank{}, lookAhead{};
     int direction{};
     View view{};
 
@@ -62,9 +63,16 @@ struct Flight
     struct ReticleAxis
     {
         static constexpr float k_brakeTime = .10f;
-        float speed{}, remaining{};
+        float speed{}, remaining{}, duration{};
 
-        /// @brief 直接入力を優先し、無入力時だけ速度を二次曲線でゼロまで落とす
+        /// @brief 停止距離に対する残りの割合。後半にも移動を残し、停止時は速度と加速度をゼロにする
+        static float distance_left(float a_timeLeft)
+        {
+            const float t = 1.f - a_timeLeft;
+            return a_timeLeft * a_timeLeft * a_timeLeft * (1.f + 3.f * t * t);
+        }
+
+        /// @brief 入力中は即応し、離した後だけ残距離の差分で進める
         float advance(float a_position, float a_speed, float a_range, float a_real)
         {
             if (a_real <= 0)
@@ -72,18 +80,19 @@ struct Flight
             if (a_speed != 0)
             {
                 // 短いタップで大きく滑らないよう、同方向に押した時間だけ余韻を与える
-                remaining = std::min(k_brakeTime, (speed * a_speed > 0 ? remaining : 0.f) + a_real);
+                const bool isHeld = speed * a_speed > 0 && remaining == duration;
+                duration = std::min(k_brakeTime, (isHeld ? duration : 0.f) + a_real);
+                remaining = duration;
                 speed = a_speed;
                 a_position += speed * a_real;
             }
             else if (remaining > 0)
             {
-                // v(t) = v0 (1 - t/T)^2 を区間積分し、停止距離を更新頻度に依存させない
-                const float step = std::min(remaining, a_real);
-                const float t = step / remaining;
-                a_position += speed * step * (1 - t + t * t / 3);
-                speed *= (1 - t) * (1 - t);
-                remaining -= step;
+                const float before = distance_left(remaining / duration);
+                remaining = std::max(0.f, remaining - a_real);
+                a_position += speed * duration / 3.f * (before - distance_left(remaining / duration));
+                if (remaining == 0)
+                    *this = {};
             }
             if (a_position <= .5f - a_range || a_position >= .5f + a_range)
             {
@@ -142,18 +151,19 @@ struct Flight
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
     void camera(Game &g, const Course &a_course, float a_dt)
     {
-        const float roll = g.settings.bank ? std::clamp(g.bank * .25f, -9.f, 9.f) : 0.f;
-        view.orient(0, 0, roll * k_rad, g.fov);
+        // 回避ロールを視点に伝えず、切り返しでは機体が水平を通過した後も傾きを残す
+        // 短い旋回でも傾きが伝わるよう、追従させた後に表示角を制限する
+        cameraBank = g.settings.bank ? std::lerp(g.bank / 3.f, cameraBank, std::exp2(-a_dt / .080f)) : 0.f;
+        view.orient(0, 0, std::clamp(cameraBank, -9.f, 9.f) * k_rad, g.fov);
         const V limits = Course::flight_limits(g.stage);
-        const float lag = std::exp2(-a_dt / .075f);
-        cx = std::lerp(g.x / limits.x, cx, lag);
-        cy = std::lerp(g.y / limits.y, cy, lag);
+        cx = std::lerp(g.x / limits.x, cx, std::exp2(-a_dt / .065f));
+        cy = std::lerp(g.y / limits.y, cy, std::exp2(-a_dt / .075f));
 
         // 下側と左右端では尾部まで収まるように引き、追従後の横位置は照準と合わせる
         const float edge = std::max(0.f, (std::abs(cx) - .4f) / .6f);
         const float arm = 18 + 6 * std::max(edge * edge, -cy);
         const float span = 2 * arm * view.tangent;
-        const float lateral = cx * k_rangeX;
+        const float lateral = std::clamp(cx * k_rangeX - lookAhead, -k_rangeX, k_rangeX);
         const float vertical = cy * (cy < 0 ? .07f : .11f);
         const V player{g.x, g.y, g.s};
         const V behind = offset(offset({0, 0, -arm}, view.right, -span * k_aspect * lateral), view.up,
@@ -175,8 +185,12 @@ struct Flight
     {
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
+        const float lastAim = g.aimX;
         g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_rangeX, a_real);
         g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_rangeY, a_real);
+        // 実際に照準が動いた側を少し広く映し、機首を向ける際の尾部の振れを引き出す
+        const float sweep = a_real > 0 ? std::clamp((g.aimX - lastAim) / (k_rateX * a_real), -1.f, 1.f) : 0.f;
+        lookAhead = std::lerp(.015f * sweep, lookAhead, std::exp2(-dt / .070f));
         const V limits = Course::flight_limits(g.stage);
         const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
         const float targetY = (.5f - g.aimY) * limits.y / k_rangeY;
@@ -193,8 +207,6 @@ struct Flight
         g.s = std::min(g.length, g.s + g.speed * dt);
         float fov = 58 + (g.speed - 100) * (g.speed < 100 ? 4.f / 35 : 10 / top);
         g.fov = approach(g.fov, fov, dt * (fov > g.fov ? 28.57f : 20));
-        constexpr float bank = 48.f;
-        g.bank = approach(g.bank, -bank * x, bank * dt * (x == 0 ? 4.f : 5.f));
         cool = std::max(0.f, cool - dt);
         if (cool == 0 && i.leftRoll != i.rightRoll)
         {
@@ -209,6 +221,13 @@ struct Flight
         const float shift = direction * step * 4 / .6f;
         const float rollOffset = step > 0 ? direction * (.6f - spin - step) * 4 / .6f : 0;
         vx = std::clamp((targetX + rollOffset - g.x) * follow, -sx, sx);
+        // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
+        constexpr float k_maxBank = 48.f;
+        const float targetBank = -k_maxBank * (.78f * x + .22f * vx / sx);
+        const float response = std::exp2(-dt / (x == 0 ? .060f : .040f));
+        g.bank = approach(g.bank, std::lerp(targetBank, g.bank, response), 240.f * dt);
+        if (x == 0 && std::abs(g.bank) < .01f)
+            g.bank = 0;
         const float nextX = g.x + vx * dt + shift, nextY = g.y + vy * dt;
         g.x = nextX;
         g.y = nextY;

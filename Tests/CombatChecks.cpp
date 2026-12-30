@@ -240,6 +240,26 @@ void check_sight(const Scenario &a_run)
             verify(shot.prev, shot.velocity);
 }
 
+/// @brief 機体と視点の傾きが異なる切り返し中も、機首と発射直後の弾を照準に合わせる
+void turn_sight()
+{
+    Scenario run(4);
+    auto &g = run.game;
+    g.page = av::Page::Fly;
+    g.settings.bank = true;
+    run.input.gun = true;
+    bool hasOppositeBank = false;
+    for (int tick = 0; tick < 90; ++tick)
+    {
+        run.input.x = tick < 18 ? -1.f : tick < 48 ? 1.f : 0.f;
+        run.flight.move(g, run.input, run.terrain, run.frame, run.frame);
+        run.combat.update(g, run.input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
+        check_sight(run);
+        hasOppositeBank |= g.bank < 0 && run.flight.view.roll > 0;
+    }
+    assert(hasOppositeBank && !g.shots.empty());
+}
+
 /// @brief 画面端、被弾時、バンクとロールの組み合わせでも照準を保持する
 void shared_sight()
 {
@@ -555,6 +575,7 @@ int main()
     visibility_and_clocks();
     damage_and_failure();
     shared_sight();
+    turn_sight();
     gun_and_roll();
     missed_objectives();
     special_support();
