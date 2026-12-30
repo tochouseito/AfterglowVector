@@ -58,31 +58,67 @@ struct Flight
     int direction{};
     View view{};
 
-    void camera(const Game &g, const Course &a_course, float a_dt)
+    static constexpr float k_rangeX = .18f, k_rangeY = .22f;
+    static constexpr float k_rateX = k_rangeX / .50f, k_rateY = k_rangeY / .375f;
+
+    /// @brief リプレイで指定した画面座標まで照準を動かす入力を作る
+    static void aim_at(Input &a_input, const Game &a_game, float a_x, float a_y, float a_real)
     {
-        float lag = std::exp2(-a_dt / .12f);
-        constexpr float lateralLag = 3.5f;
-        cx = g.x + std::clamp((cx - g.x) * lag, -lateralLag, lateralLag);
-        cy = g.y + std::clamp((cy - g.y) * lag, -2.f, 2.f);
-        const V player{g.x, g.y, g.s};
-        float d = a_course.camera_distance(g.stage, player, {cx, cy + 4, g.s - 18});
-        distance = std::clamp(d, .5f, distance + 60 * a_dt);
-        // 進行方向は全空域で一定。横入力のバンクだけをカメラに反映する
-        const V center = Course::center(g.stage, g.s);
-        const float roll = g.settings.bank ? std::clamp(g.bank * .25f, -9.f, 9.f) : 0.f;
-        view.orient(0, 0, roll * k_rad, g.fov);
-        view.eye = offset(offset(center, {cx, cy + 4 * distance / 18, 0}), view.forward, -distance);
+        if (a_real <= 0)
+        {
+            a_input.x = a_input.y = 0;
+            return;
+        }
+        a_input.x = std::clamp((a_x - a_game.aimX) / (k_rateX * a_real), -1.f, 1.f);
+        a_input.y = std::clamp((a_game.aimY - a_y) / (k_rateY * a_real), -1.f, 1.f);
+        if (a_game.settings.invert)
+            a_input.y = -a_input.y;
     }
 
+    /// @brief 通過点をリプレイ用の照準入力へ変換する
+    static void steer(Input &a_input, const Game &a_game, V a_target, float a_real)
+    {
+        const V limits = Course::flight_limits(a_game.stage);
+        aim_at(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, .5f - k_rangeY * a_target.y / limits.y, a_real);
+    }
+
+    /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
+    void camera(const Game &g, const Course &a_course, float a_dt)
+    {
+        const float roll = g.settings.bank ? std::clamp(g.bank * .25f, -9.f, 9.f) : 0.f;
+        view.orient(0, 0, roll * k_rad, g.fov);
+        const V limits = Course::flight_limits(g.stage);
+        const float lag = std::exp2(-a_dt / .075f);
+        cx = std::lerp(g.x / limits.x, cx, lag);
+        cy = std::lerp(g.y / limits.y, cy, lag);
+
+        // 画面下側では尾部まで収まるように引き、左右端では翼と HUD の重なりを抑える
+        const float edge = std::max(0.f, (std::abs(cx) - .4f) / .6f);
+        const float arm = 18 + 6 * std::max(edge * edge, -cy);
+        const float span = 2 * arm * view.tangent;
+        const float lateral = std::clamp(cx * k_rangeX, -.13f, .13f);
+        const float vertical = cy * (cy < 0 ? .07f : .11f);
+        const V player{g.x, g.y, g.s};
+        const V behind = offset(offset({0, 0, -arm}, view.right, -span * k_aspect * lateral), view.up,
+                                4 * arm / 18 - span * vertical);
+        const float d = a_course.camera_distance(g.stage, player, offset(player, behind));
+        distance = std::clamp(d, .5f, distance + 60 * a_dt);
+        view.eye = offset(absolute(g.stage, player), behind, distance / arm);
+    }
+
+    /// @brief 入力は実時間で照準に積算し、機体はゲーム内時間で目標へ追従する
     void move(Game &g, const Input &i, Course &a_course, float dt, float a_real)
     {
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
+        g.aimX = std::clamp(g.aimX + x * k_rateX * a_real, .5f - k_rangeX, .5f + k_rangeX);
+        g.aimY = std::clamp(g.aimY - y * k_rateY * a_real, .5f - k_rangeY, .5f + k_rangeY);
+        const V limits = Course::flight_limits(g.stage);
+        const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
+        const float targetY = (.5f - g.aimY) * limits.y / k_rangeY;
         const float sx = 31.f - g.craft * 3, sy = 21.f - g.craft * 2;
-        vx = approach(vx, x * sx, sx * dt / (x == 0 ? .15f : .2f));
-        vy = approach(vy, y * sy, sy * dt / (y == 0 ? .15f : .2f));
-        g.aimX = approach(g.aimX, .5f + .18f * x, .18f * a_real / (x == 0 ? .18f : .09f));
-        g.aimY = approach(g.aimY, .5f - .22f * y, .22f * a_real / (y == 0 ? .18f : .09f));
+        const float follow = dt > 0 ? (1 - std::exp2(-dt / .085f)) / dt : 0;
+        vy = std::clamp((targetY - g.y) * follow, -sy, sy);
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
         float rate =
             i.throttle == 0 ? (g.speed > 100 ? top : 35) / .8f : (i.throttle > 0 ? top / (1 + .3f * g.craft) : 50);
@@ -105,7 +141,11 @@ struct Flight
         float step = std::min(spin, dt);
         spin -= step;
         g.roll = spin > 0 ? -direction * (.6f - spin) * 600 : 0;
-        float nextX = g.x + vx * dt + direction * step * 4 / .6f, nextY = g.y + vy * dt;
+        // ロールによる横ずれは回転中だけ保ち、終了後は保持した照準へ戻す
+        const float shift = direction * step * 4 / .6f;
+        const float rollOffset = step > 0 ? direction * (.6f - spin - step) * 4 / .6f : 0;
+        vx = std::clamp((targetX + rollOffset - g.x) * follow, -sx, sx);
+        const float nextX = g.x + vx * dt + shift, nextY = g.y + vy * dt;
         g.x = nextX;
         g.y = nextY;
         a_course.constrain(g, dt);

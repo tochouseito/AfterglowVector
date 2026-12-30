@@ -25,13 +25,11 @@ struct Pilot
     int manual = 0;
     int lastRoll = -300;
     bool registration = false;
-    float previousX = 0;
 
     /// @brief 入力を1枚渡し、フレームが進んでも守るべき条件を検査する
     void step(Input a_input = {})
     {
         ++frames;
-        previousX = g.x;
         session.update(a_input, k_frame);
         registration |= session.insert;
         assert(g.hp >= 0 && g.hp <= g.armor && g.lives >= 0 && g.lives <= 3);
@@ -109,11 +107,8 @@ struct Pilot
         const float remaining = g.length - g.s;
         const bool rings = a_guide && g.mission == 2 && g.guidance_stage() && remaining <= 1500;
         const auto gap = av::Course::bypass(g.stage, g.s);
-        in.y = std::clamp((gap.y - g.y - .09f * session.flight.vy) / 3.f, -1.f, 1.f);
         const float target = gap.s ? gap.x : rings ? (remaining > 1200 ? -4.f : (remaining > 800 ? 4.f : 0.f)) : 0.f;
-        const float correction = target - g.x - (g.x - previousX) * 5.f;
-        if (std::abs(correction) > 0.2f)
-            in.x = std::clamp(correction / 5.f, -1.f, 1.f);
+        av::Flight::steer(in, g, {target, gap.y, 0}, k_frame);
         if (!rings && !gap.s && frames - lastRoll > 86 && !g.special)
         {
             for (const auto &shot : g.shots)
@@ -140,8 +135,7 @@ struct Pilot
             }
             if (targetEnemy)
             {
-                in.x = std::clamp((targetEnemy->screen.x - .5f) / .18f, -1.f, 1.f);
-                in.y = std::clamp((.5f - targetEnemy->screen.y) / .22f, -1.f, 1.f);
+                av::Flight::aim_at(in, g, targetEnemy->screen.x, targetEnemy->screen.y, k_frame);
             }
         }
         if (g.branchTime > 0 && manual)
@@ -633,6 +627,82 @@ void canyon_timing()
 }
 } // namespace
 
+/// @brief 照準を離した後も位置を保ち、自機だけが遅れて追いつくことを検査する
+void check_reticle_flight()
+{
+    for (int hz : {30, 60, 120})
+        for (bool invert : {false, true})
+        {
+            av::Game g;
+            av::Flight flight;
+            av::Course course;
+            g.stage = 4;
+            g.length = av::k_length[4];
+            g.settings.invert = invert;
+            const float dt = 1.f / hz;
+            Input input{};
+            input.x = .8f;
+            input.y = .6f;
+            for (int i = 0; i < hz / 5; ++i)
+                flight.move(g, input, course, dt, dt);
+            const float x = g.aimX, y = g.aimY, sign = invert ? -1.f : 1.f;
+            assert(std::abs(x - .5576f) < .0001f && std::abs(y - (.5f - sign * .0704f)) < .0001f);
+            const float targetX = 22 * .32f, targetY = 10 * .32f;
+            assert(g.x > 0 && g.x < targetX && g.y * sign > 0 && g.y * sign < targetY);
+            const float before = g.x;
+            for (int i = 0; i < hz * 2; ++i)
+            {
+                flight.move(g, {}, course, dt, dt);
+                assert(g.aimX == x && g.aimY == y);
+            }
+            assert(g.bank == 0 && g.x > before && std::abs(g.x - targetX) < .001f);
+            assert(std::abs(g.y * sign - targetY) < .001f);
+            const auto pos = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+            assert(std::abs(pos.x - x) < .001f && pos.y > y);
+
+            input = {};
+            input.rightRoll = true;
+            flight.move(g, input, course, dt, dt);
+            for (int i = 0; i < 2 * hz; ++i)
+                flight.move(g, {}, course, dt, dt);
+            assert(g.aimX == x && g.aimY == y && std::abs(g.x - targetX) < .001f && !g.roll);
+
+            // 端で押し続けても入力を溜めず、反対入力の初回から照準を動かす
+            input = {};
+            input.x = -1;
+            for (int i = 0; i < hz * 2; ++i)
+                flight.move(g, input, course, dt, dt);
+            assert(g.aimX == .5f - av::Flight::k_rangeX && g.aimY == y);
+            input.x = 1;
+            flight.move(g, input, course, dt, dt);
+            assert(g.aimX > .5f - av::Flight::k_rangeX && g.aimY == y);
+
+            // 下端での停止後に視野が狭い減速時でも尾部が画面に残る
+            input = {};
+            input.y = -sign;
+            input.throttle = -1;
+            for (int i = 0; i < 3 * hz; ++i)
+                flight.move(g, input, course, dt, dt);
+            const auto tail = flight.view.project(av::absolute(g.stage, {g.x, g.y - 1.4f, g.s - 6}));
+            assert(g.aimY == .5f + av::Flight::k_rangeY && g.y < -9.99f);
+            assert(tail.y < 1 && tail.y > g.aimY && tail.x > 0 && tail.x < 1);
+        }
+
+    av::Session session;
+    session.stage(4);
+    session.page(Page::Fly);
+    Input input{};
+    input.x = 1;
+    session.update(input, .016f);
+    const float held = session.g.aimX;
+    input.pause = true;
+    session.update(input, .016f);
+    session.update({}, .016f);
+    assert(session.g.page == Page::Pause && held > .5f && session.g.aimX == held);
+    session.begin(true);
+    assert(session.g.aimX == .5f && session.g.aimY == .5f && session.g.x == 0 && session.g.y == 0);
+}
+
 /// @brief 直進中は地形の曲がりだけで機体が傾かないことと、無操作では障害物に当たることを検査
 void check_manual_flight()
 {
@@ -678,8 +748,7 @@ void check_manual_flight()
                     const auto gap = av::Course::bypass(stage, g.s);
                     Input input{};
                     input.throttle = 1;
-                    input.x = std::clamp((gap.x - g.x - .09f * flight.vx) / 5.f, -1.f, 1.f);
-                    input.y = std::clamp((gap.y - g.y - .09f * flight.vy) / 3.f, -1.f, 1.f);
+                    av::Flight::steer(input, g, gap, 1.f / hz);
                     flight.move(g, input, course, 1.f / hz, 1.f / hz);
                     if (g.terrainHit)
                         std::printf("manual hit %d %d %d %.2f %.2f %.2f\n", stage, craft, hz, g.x, g.y, g.s);
@@ -716,8 +785,7 @@ void check_canyon_flight()
                 const auto gap = av::Course::bypass(g.stage, g.s);
                 Input in{};
                 in.throttle = 1;
-                in.x = std::clamp((gap.x - g.x - .09f * session.flight.vx) / 4.f, -1.f, 1.f);
-                in.y = std::clamp((gap.y - g.y - .09f * session.flight.vy) / 3.f, -1.f, 1.f);
+                av::Flight::steer(in, g, gap, 1.f / hz);
                 in.gun = step > 1;
                 in.missile = step % (hz / 3) == 0;
                 session.update(in, 1.f / hz);
@@ -753,8 +821,7 @@ void check_base_flight()
                 const auto gap = av::Course::bypass(6, g.s);
                 Input input{};
                 input.throttle = 1;
-                input.x = std::clamp((gap.x - g.x - .09f * flight.vx) / 5.f, -.74f, .74f);
-                input.y = std::clamp((gap.y - g.y - .09f * flight.vy) / 3.f, -.9f, .9f);
+                av::Flight::steer(input, g, gap, 1.f / hz);
                 flight.move(g, input, course, dt, dt);
                 assert(!g.terrainHit && flight.distance > 17.99f);
                 left = std::min(left, flight.view.yaw);
@@ -786,6 +853,10 @@ void check_handoff()
         g.hp = 45;
         g.x = 2;
         g.y = 1;
+        const auto limits = av::Course::flight_limits(stage);
+        g.aimX = .5f + av::Flight::k_rangeX * g.x / limits.x;
+        g.aimY = .5f - av::Flight::k_rangeY * g.y / limits.y;
+        const float heldY = g.aimY;
         g.gauge = 80;
         g.special = true;
         g.world = 20;
@@ -798,7 +869,7 @@ void check_handoff()
         s.update(in, 1.f / 60);
         assert(g.stage == next && g.page == Page::Fly && g.s > .4f && g.s < .5f);
         assert(g.special && g.gauge < 80 && g.speed > 135 && g.world > 20 && g.hp == 70);
-        assert(g.roll != 0 && g.bank < 0 && g.x > 2 && g.y == 1 && s.flight.vx > 0);
+        assert(g.roll != 0 && g.bank < 0 && g.x > 2 && std::abs(g.y - 1) < .001f && g.aimY == heldY && s.flight.vx > 0);
         assert(std::abs(s.flight.view.eye.x - eye.x) < .1f && std::abs(s.flight.view.eye.y - eye.y) < .1f);
         assert(std::abs(s.flight.view.eye.s + av::k_length[stage] - eye.s - .68f) < .01f);
         assert(g.stageBaseline == g.points && g.points >= 2000 && g.successes == 0);
@@ -894,6 +965,7 @@ int main()
     }
     campaign(2, 1, false, false, true);
     mixed_routes();
+    check_reticle_flight();
     check_manual_flight();
     check_canyon_flight();
     check_base_flight();

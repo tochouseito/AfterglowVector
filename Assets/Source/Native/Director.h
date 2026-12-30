@@ -23,7 +23,7 @@ class Director : public cue::Behaviour
     SceneStream::State m_sceneState{SceneStream::State::Ready};
     bool m_replay{};
     int m_frame{};
-    bool m_screenShot{}, m_joinShot{};
+    bool m_screenShot{}, m_joinShot{}, m_reticleRun{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -149,7 +149,8 @@ class Director : public cue::Behaviour
         }
         if (count != 2)
             return false;
-        int stage = name[0] - '0';
+        m_reticleRun = name[0] == 'A';
+        const int stage = m_reticleRun ? 2 : name[0] - '0';
         if (stage < 1 || stage > 7)
             return false;
         auto &s = m_session;
@@ -312,7 +313,18 @@ class Director : public cue::Behaviour
             else if (m_replay && !m_screenShot)
             {
                 Input demo{};
-                if (m_joinShot)
+                if (m_reticleRun)
+                {
+                    // 右へ20フレーム入力して離し、追従後に左下へ切り返して再び離す
+                    if (m_frame >= 120 && m_frame < 140)
+                        demo.x = 1;
+                    if (m_frame >= 230 && m_frame < 266)
+                    {
+                        demo.x = -.8f;
+                        demo.y = -.6f;
+                    }
+                }
+                else if (m_joinShot)
                 {
                     float target = 0;
                     if (g.stage == 6 && g.s >= 5500 && g.s < 7070)
@@ -322,8 +334,7 @@ class Director : public cue::Behaviour
                     const V gap = Course::bypass(g.stage, g.s);
                     if (gap.s)
                         target = gap.x;
-                    demo.y = std::clamp((gap.y - g.y - .09f * s.flight.vy) / 3.f, -.9f, .9f);
-                    demo.x = std::clamp((target - g.x - .09f * s.flight.vx) / 5.f, -.74f, .74f);
+                    Flight::steer(demo, g, {target, gap.y, 0}, 1.f / 60);
                     demo.gun = !g.enemies.empty();
                     demo.missile = m_frame % 24 == 0;
                     demo.throttle = g.stage == 6 || (g.stage == 2 && g.s >= 8100 && g.s < 10000) ? 1.f : 0.f;
@@ -331,8 +342,7 @@ class Director : public cue::Behaviour
                         for (const auto &e : g.enemies)
                             if (e.kind == Kind::Ace && !e.shielded)
                             {
-                                demo.x = std::clamp((e.screen.x - .5f) / .18f, -1.f, 1.f);
-                                demo.y = std::clamp((.5f - e.screen.y) / .22f, -1.f, 1.f);
+                                Flight::aim_at(demo, g, e.screen.x, e.screen.y, 1.f / 60);
                             }
                 }
                 else

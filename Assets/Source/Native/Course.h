@@ -451,6 +451,19 @@ class Course
         return lo * length;
     }
 
+    /// @brief 照準の端に対応する操縦範囲を地形判定と共有する
+    static constexpr V flight_limits(int a_stage)
+    {
+        return {a_stage == 2   ? 32.f
+                : a_stage == 3 ? 28.f
+                : a_stage == 6 ? 25.f
+                               : 22.f,
+                a_stage == 2   ? 14.f
+                : a_stage == 3 ? 13.f
+                               : 10.f,
+                0};
+    }
+
     /// @brief 移動後に1回呼び、進行を止めずに安全な断面内へ復帰させる
     void constrain(Game &a_g, float a_dt)
     {
@@ -475,10 +488,9 @@ class Course
             }
         }
 
-        const float xLimit = a_g.stage == 2 ? 32.f : a_g.stage == 3 ? 28.f : a_g.stage == 6 ? 25.f : 22.f;
-        const float yLimit = a_g.stage == 2 ? 14.f : a_g.stage == 3 ? 13.f : 10.f;
-        a_g.x = std::clamp(a_g.x, -xLimit, xLimit);
-        a_g.y = std::clamp(a_g.y, -yLimit, yLimit);
+        const V limits = flight_limits(a_g.stage);
+        a_g.x = std::clamp(a_g.x, -limits.x, limits.x);
+        a_g.y = std::clamp(a_g.y, -limits.y, limits.y);
         const float radians = (a_g.roll + a_g.bank) * .01745329252f;
         const V wings{3.985f * std::abs(std::cos(radians)) + .13f * std::abs(std::sin(radians)),
                       3.985f * std::abs(std::sin(radians)) + .13f * std::abs(std::cos(radians)), 1.4f};
