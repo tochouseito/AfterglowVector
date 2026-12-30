@@ -38,11 +38,13 @@ class StageView
     }
     void place(Object root, Shape shape, Tint tint, V p, V size, V angles = {}, const TitleLight *a_light = nullptr)
     {
-        constexpr const char *names[] = {"Box",       "Ball",       "Floor",     "WallA",   "WallB",      "Pillar",
-                                         "Overhang",  "Player",     "Fighter",   "Line",    "PlayerB",    "PlayerC",
-                                         "Bomber",    "Boss",       "Heli",      "Drone",   "Ace",        "Ship",
-                                         "Logo",      "TitleLight", "TitleWave", "Hangar",  "FlightDeck", "Lift",
-                                         "LaunchBay", "Gate",       "Tug",       "Rolling", "Gear"};
+        constexpr const char *names[] = {"Box",       "Ball",       "Floor",     "WallA",    "WallB",      "Pillar",
+                                         "Overhang",  "Player",     "Fighter",   "Line",     "PlayerB",    "PlayerC",
+                                         "Bomber",    "Boss",       "Heli",      "Drone",    "Ace",        "Ship",
+                                         "Logo",      "TitleLight", "TitleWave", "Hangar",   "FlightDeck", "Lift",
+                                         "LaunchBay", "Gate",       "Tug",       "Rolling",  "Gear",       "Inlet",
+                                         "Intake",    "FlightHall", "Depot",     "Conduit",  "Airlock",    "Bulkhead",
+                                         "Generator", "Reactor",    "Assembly",  "Spillway", "Outlet"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         const bool persistent =

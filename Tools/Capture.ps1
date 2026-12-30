@@ -5,6 +5,7 @@ param(
     [Parameter(ParameterSetName='Stage')][ValidateRange(0,7)][int]$Stage = 2,
     [ValidateRange(1,3600)][int]$Frames = 415,
     [switch]$LocalArt,
+    [Parameter(ParameterSetName='Base',Mandatory)][ValidateRange(0,13500)][int]$BaseDistance,
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick,
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,5)][int]$MenuCursor = 0,
@@ -23,7 +24,11 @@ $source=if($LocalArt){Join-Path $root 'Intermediate/LocalArt'}else{$root}
 $exe=Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
 $base=Join-Path $source "Intermediate/Flight-$Stage-$Frames"
 $mode="$Stage"
-if($TitleTick -ge 0){
+if($PSCmdlet.ParameterSetName -eq 'Base'){
+    $mode='B{0:D5}' -f $BaseDistance
+    $base=Join-Path $source "Intermediate/Base-$mode"
+}
+elseif($TitleTick -ge 0){
     $mode='T{0:D4}' -f $TitleTick
     $base=Join-Path $source "Intermediate/Title-$TitleTick"
 }

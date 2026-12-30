@@ -61,7 +61,19 @@ enum class Shape
     Gate,
     Tug,
     Rolling,
-    Gear
+    Gear,
+    Inlet,
+    Intake,
+    FlightHall,
+    Depot,
+    Conduit,
+    Airlock,
+    Bulkhead,
+    Generator,
+    Reactor,
+    Assembly,
+    Spillway,
+    Outlet
 };
 enum class Tint
 {
@@ -207,8 +219,8 @@ struct Game
     }
 };
 inline constexpr float k_length[] = {0, 11000, 12000, 12500, 12500, 13500, 13500, 15000};
-inline constexpr const char *k_stage[] = {"",     "海上戦線",     "大渓谷",       "都市上空",
-                                          "雲海", "夜間工業地帯", "地下トンネル", "最終決戦"};
+inline constexpr const char *k_stage[] = {"",     "海上戦線",     "大渓谷",   "都市上空",
+                                          "雲海", "夜間工業地帯", "地下基地", "最終決戦"};
 inline constexpr const char *k_craft[] = {"ツバメ", "ミサゴ", "イヌワシ"};
 inline constexpr int k_armor[] = {100, 125, 160};
 inline constexpr float k_top[] = {145, 135, 125};

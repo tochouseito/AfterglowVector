@@ -18,7 +18,7 @@ using av::Shape;
 using av::Tint;
 using av::V;
 
-constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::Line) + 1;
+constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::Outlet) + 1;
 constexpr std::size_t k_tints = static_cast<std::size_t>(Tint::Purple) + 1;
 using Pool = std::array<std::array<int, k_tints>, k_shapes>;
 
@@ -28,6 +28,9 @@ constexpr Pool course_limits()
     Pool limits{};
     auto reserve = [&](Shape a_shape, Tint a_tint, int a_count)
     { limits[static_cast<std::size_t>(a_shape)][static_cast<std::size_t>(a_tint)] = a_count; };
+    reserve(Shape::Fighter, Tint::White, 12);
+    for (int n = static_cast<int>(Shape::Inlet); n <= static_cast<int>(Shape::Outlet); ++n)
+        reserve(static_cast<Shape>(n), Tint::White, 1);
     reserve(Shape::Floor, Tint::Sand, 10);
     reserve(Shape::WallA, Tint::Sand, 10);
     reserve(Shape::WallB, Tint::Sand, 10);
@@ -75,7 +78,18 @@ int check_draw(const Course &a_course, const Game &a_game)
                           assert(a_tint != Tint::Gold && a_size.x < 1000);
                       }
                   });
-    assert(covered == (a_game.stage == 5 || a_game.stage == 6));
+    assert(covered == (a_game.stage == 5));
+    if (a_game.stage == 6)
+    {
+        const auto visible = [&](Shape part)
+        { return used[static_cast<int>(part)][static_cast<int>(Tint::White)] != 0; };
+        if (a_game.s < 1750)
+            assert(visible(Shape::Inlet) && !visible(Shape::Outlet));
+        else if (a_game.s >= 11750)
+            assert(visible(Shape::Outlet) && !visible(Shape::Inlet));
+        else
+            assert(visible(static_cast<Shape>(static_cast<int>(Shape::Intake) + int((a_game.s - 1750) / 1000))));
+    }
     if (a_game.stage == 5)
         assert(used[static_cast<std::size_t>(Shape::Ball)][static_cast<std::size_t>(Tint::Cyan)] >= 1);
     assert(total > 0 && total <= 200);

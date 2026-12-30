@@ -123,6 +123,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Materials/BayDeck.cuemat'
 foreach ($scene in 'Title','Carrier','Stage01_Sea','Stage02_Canyon','Stage03_City','Stage04_Cloud','Stage05_Industry','Stage06_Tunnel','Stage07_Final') {
     if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Scenes/$scene.cuescene"))) { throw "追加シーンがありません。$scene" }
 }
+if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Models/Outlet_White.cuemodel')) -or
+    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Stage06_Tunnel.cuescene') -Pattern '^name=Outlet_White_0$' -Quiet)){
+    throw '地下基地のデータがありません。素材側の #36 を同期するか、-ArtRoot を指定してください。'
+}
 $logo = Join-Path $dataRoot 'Materials/TitleLogo.cuemat'
 if (-not (Test-Path (Join-Path $dataRoot 'Effects/TitleRefraction.cuefx')) -or
     ((Test-Path $logo) -and -not (Select-String -LiteralPath $logo -Pattern 'TrailProgress' -Quiet))) {

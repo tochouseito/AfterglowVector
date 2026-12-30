@@ -793,7 +793,7 @@ class Interface final
                     ui.path(on ? k_amber : k_cyan, 1, {{u - 6, y + 17}, {u, y + 11}, {u + 6, y + 17}, {u, y + 23}});
                     const char *label = step == 0 ? (i == 0 ? "03    都市上空   /   追撃" : "04    雲海   /   護衛")
                                                   : (step == 1 ? (i == 0 ? "05    夜間工業地帯   /   施設破壊"
-                                                                         : "06    地下トンネル   /   隔壁突破")
+                                                                         : "06    地下基地   /   隔壁突破")
                                                                : "07    最終決戦");
                     ui.caption(x + 61, y, 314, label, step == 2 ? k_pale : k_white);
                 }

@@ -10,6 +10,7 @@ import struct
 import subprocess
 import uuid
 
+import CoastalBase
 from CarrierBay import PALETTE, build_bay, deck_finish, island_pose, tug_pose
 from TitleMaterials import face_graph, light_graph
 
@@ -543,7 +544,14 @@ def scene(root):
         "Stage07_Final": ("Bomber", "Ace", "Boss", "Drone")
     }
     for area, shapes in areas.items():
-        save(area, {k: POOLS[k] for k in ("Box", "Ball", "Fighter", *shapes)})
+        groups = {k: POOLS[k] for k in ("Box", "Ball", "Fighter", *shapes)}
+        if area == "Stage06_Tunnel":
+            for index, name in enumerate(CoastalBase.NAMES):
+                model = Model()
+                CoastalBase.section(model, index)
+                model.write(root, name + "_White", ((0, 0, 0), (1000, 1000, 1000)))
+                groups[name] = dict(White=1)
+        save(area, groups)
 
 
 def shadow_mask(png):

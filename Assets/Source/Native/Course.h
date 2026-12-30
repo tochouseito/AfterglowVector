@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "BaseRoute.h"
 #include "GameTypes.h"
 
 namespace av
@@ -206,6 +207,8 @@ class Course
                    [&](Feature, Block a_b) { touched = touched || intersects(a_from, a_to, a_b, a_half); });
         if (a_stage == 6)
         {
+            if (std::max(a_to.s, a_from.s) < 1750 || std::min(a_to.s, a_from.s) > 11750)
+                return touched;
             return touched || std::max(std::abs(a_from.x), std::abs(a_to.x)) + a_half.x >= 30 ||
                    std::max(std::abs(a_from.y), std::abs(a_to.y)) + a_half.y >= 16;
         }
@@ -278,15 +281,7 @@ class Course
             return route(
                 {{0, 24, 0}, {105, 43, 3300}, {-38, 24, 6400}, {-38, 24, 8150}, {140, 36, 10800}, {0, 80, 13500}}, a_s);
         case 6:
-            return route({{0, 12, 0},
-                          {-36, 0, 1800},
-                          {80, -14, 4100},
-                          {0, -30, 5600},
-                          {0, -30, 7300},
-                          {64, -15, 9600},
-                          {-52, 8, 11100},
-                          {0, 32, 13500}},
-                         a_s);
+            return route(k_basePath, a_s);
         case 7:
             return route({{0, 38, 0}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}}, a_s);
         default:
@@ -605,26 +600,27 @@ class Course
         }
     }
 
-    /// @brief 地下導水路のライナー、誘導灯、隔壁の案内表示
-    template <class Draw> void draw_tunnel(const Game &a_g, Draw &a_draw) const
+    /// @brief 可動隔壁と同じ経路の周囲に、出入口と 1 km ごとの基地設備を配置する
+    template <class Draw> void draw_base(const Game &a_g, Draw &a_draw) const
     {
-        // 曲線部の壁の継ぎ目と描画範囲の奥に屋外の Skybox を映さない
-        a_draw(Shape::Box, Tint::Steel, {0, 0, a_g.s + 1050}, {6200, 3600, 8}, {});
-        const int first = static_cast<int>(a_g.s / 112) - 1;
-        for (int i = first; i < first + 6; ++i)
+        const float distance = a_g.s;
+        if (distance < 2500 || distance > 9800)
+            a_draw(Shape::Box, Tint::Sea, {0, -center(6, distance).y - 2, distance}, {5400, 4, 5400}, {});
+        for (int i = 0; i < 12; ++i)
         {
-            const float z = i * 112.f + 56;
-            for (float sign : {-1.f, 1.f})
-            {
-                // 内壁は左右30 m、上下16 mのまま外側に厚みを持たせる
-                a_draw(Shape::Box, Tint::Dark, {0, sign * 22, z}, {88, 12, 122}, {});
-                a_draw(Shape::Box, Tint::Dark, {sign * 38, 0, z}, {16, 38, 122}, {});
-                a_draw(Shape::Box, Tint::Steel, {sign * 30, 0, z}, {2, 32, 4}, {});
-                a_draw(Shape::Box, Tint::Glass, {sign * 22, -15.6f, z}, {.5f, .35f, 113}, {});
-                a_draw(Shape::Box, Tint::Cyan, {sign * 29, 6, z}, {1, .4f, 84}, {});
-                a_draw(Shape::Box, Tint::White, {sign * 15, 15.6f, z}, {2, .4f, 34}, {});
-                a_draw(Shape::Box, Tint::Gold, {sign * 29, -6, z - 7}, {1, .5f, 16}, {});
-            }
+            const float origin = 1250 + 1000.f * i;
+            if (origin + (i == 11 ? 2600 : 560) < distance || origin - 2800 > distance)
+                continue;
+            const auto shape = static_cast<Shape>(static_cast<int>(Shape::Inlet) + i);
+            a_draw(shape, Tint::White, {0, 0, origin}, {1000, 1000, 1000}, {});
+        }
+        // 駐機列は敵編隊の照準・判定に含めない
+        for (int i = 0; i < 6; ++i)
+        {
+            const float z = 93 + 100.f * (std::floor(distance / 100) + i);
+            if ((z > 2750 && z < 4750) || (z > 9750 && z < 10750))
+                for (float side : {-1.f, 1.f})
+                    a_draw(Shape::Fighter, Tint::White, {side * 35, -15.6f, z}, {12, 4, 17}, {0, side * 62, 0});
         }
         for (std::size_t i = 0; i < k_gates.size(); ++i)
         {
@@ -686,7 +682,7 @@ class Course
             draw_clouds(a_g, a_draw);
             break;
         case 6:
-            draw_tunnel(a_g, a_draw);
+            draw_base(a_g, a_draw);
             break;
         case 7:
             draw_sea(a_g, a_draw);

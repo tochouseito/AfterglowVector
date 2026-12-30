@@ -38,6 +38,27 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
+        if (count == 7 && name[0] == 'B')
+        {
+            int distance = 0;
+            for (int i = 1; i <= 5; ++i)
+            {
+                if (name[i] < '0' || name[i] > '9')
+                    return false;
+                distance = 10 * distance + name[i] - '0';
+            }
+            if (distance > 13500)
+                return false;
+            auto &s = m_session;
+            s.stage_select(6);
+            s.g.stage = 6;
+            s.begin();
+            s.g.s = static_cast<float>(distance);
+            s.course.constrain(s.g, 0);
+            s.flight.camera(s.g, s.course, 0);
+            m_screenShot = true;
+            return true;
+        }
         if (count == 4 && (name[0] == 'U' || name[0] == 'V') && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' &&
             name[2] <= '9')
         {

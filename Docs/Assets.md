@@ -58,6 +58,8 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 ## 空母の格納庫
 
+06「地下基地」は `Tools/CoastalBase.py` と `Assets/Source/Native/BaseRoute.h` の節点から両岸・基地の断面を組み立てます。入口 1,750 m から出口 11,750 m までは 1 km ごとの10区画です。両端の外景を含む12モデルと `Stage06_Tunnel.cuescene` は素材側 #36 で揃えます。シーン ID とファイル名は旧版から維持しています。既存の機体・材質を再利用しています。
+
 ゲームでは `Main.cuescene`、`Title.cuescene`、`Carrier.cuescene`、7つの `Stage*.cuescene` を同じ版で揃えます。素材リポジトリの #34 以降が対象です。Blenderで確認するための海面は飛行甲板モデルに含めず、ゲーム内では空域側が海面を描きます。
 
 発艦用の編集データは素材リポジトリの `Art/Hangar/Sortie.blend` です。格納庫、格納庫側の可動柵、17 m四方の昇降機、8 m上の飛行甲板、艦橋、牽引車を同一座標系に配置しています。Blenderの再出力には `Tools/ExportCarrierBay.py` と未使用の出力名を使います。元の `Bay02.blend` はそのまま残しています。
