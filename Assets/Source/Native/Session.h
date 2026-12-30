@@ -32,8 +32,11 @@ struct Session
         g.hangarRemaining = 0;
         g.cursor = a_cursor;
         g.timer = hold = g.skipProgress = g.hudReveal = 0;
-        if (a_page == Page::MainMenu)
+        if (a_page == Page::MainMenu || a_page == Page::Title)
+        {
             restart = false;
+            g.debugPlay = false;
+        }
         if (a_page == Page::Fly)
             holdFire = true;
     }
@@ -47,6 +50,17 @@ struct Session
         page(a_page, a_page == Page::Select ? g.craft : a_page == Page::MainMenu && g.practice ? 1 : 0);
         g.hangarRemaining = remaining;
         g.timer = time;
+    }
+
+    /// @brief 再選択時は直前の空域と機体にカーソルを合わせる
+    void stage_select(int a_stage)
+    {
+        const float idle = g.page == Page::MainMenu ? g.timer : 0;
+        g.debugPlay = true;
+        g.practice = false;
+        g.previous = Page::MainMenu;
+        page(Page::StageSelect, a_stage - 1);
+        g.timer = idle;
     }
 
     void stage(int a_number)
@@ -68,7 +82,7 @@ struct Session
         course.reset();
         combat.reset(g);
         flight.camera(g, course, 0);
-        page(a_number == 1 || g.practice ? Page::Launch : Page::Transit);
+        page(g.debugPlay ? Page::Fly : (a_number == 1 || g.practice ? Page::Launch : Page::Transit));
     }
     void begin(bool a_retry = false)
     {
@@ -78,8 +92,9 @@ struct Session
         g.gauge = g.elapsed = sum = 0;
         g.armor = g.hp = k_armor[g.craft];
         g.special = g.lost = false;
-        stage(g.practice ? 2 : 1);
-        g.timer = a_retry || restart ? k_shoot : g.practice ? k_sortieEnd - 5 : 0;
+        stage(g.debugPlay ? g.stage : g.practice ? 2 : 1);
+        if (!g.debugPlay)
+            g.timer = a_retry || restart ? k_shoot : g.practice ? k_sortieEnd - 5 : 0;
         restart = skipReady = false;
     }
     static int rank(float v)
@@ -289,7 +304,7 @@ struct Session
                     g.menuTime = k_menuDuration;
                 break;
             }
-            select(5, v);
+            select(k_menuCount, v);
             g.previous = Page::MainMenu;
             if (i.cancel)
                 page(Page::Title);
@@ -310,8 +325,25 @@ struct Session
                     g.route = 1;
                     page(Page::Ranking);
                 }
+                else if (g.cursor == k_debugMenu)
+                    stage_select(1);
                 else
                     page(Page::Quit);
+            }
+            break;
+        case Page::StageSelect:
+            select(7, v);
+            g.craft = (g.craft + 3 + h) % 3;
+            if (i.cancel)
+            {
+                const float idle = g.timer;
+                page(Page::MainMenu, k_debugMenu);
+                g.timer = idle;
+            }
+            else if (i.ok)
+            {
+                g.stage = g.cursor + 1;
+                begin();
             }
             break;
         case Page::Select:
@@ -359,7 +391,7 @@ struct Session
                     page(Page::Fly);
                 break;
             }
-            select(g.practice ? 4 : 3, v);
+            select(g.single_stage() ? 4 : 3, v);
             g.previous = Page::Pause;
             if (i.cancel || i.pause || (i.ok && g.cursor == 0))
                 g.resume = 1;
@@ -379,7 +411,7 @@ struct Session
             {
                 if (i.ok || i.cancel)
                 {
-                    page(Page::MainMenu, 4);
+                    page(Page::MainMenu, k_menuCount - 1);
                 }
             }
             else if (i.cancel || (i.ok && !g.cursor))
@@ -388,6 +420,8 @@ struct Session
             {
                 if (g.page == Page::Retry)
                     begin(true);
+                else if (g.debugPlay)
+                    stage_select(g.stage);
                 else
                     page(Page::Title);
             }
@@ -409,12 +443,12 @@ struct Session
             break;
         case Page::Clear:
             if (g.timer >= 2 || hold >= .5f)
-                page(Page::Grade);
+                page(g.debugPlay ? Page::Result : Page::Grade);
             break;
         case Page::Grade:
             if (g.timer >= 4 || i.ok)
             {
-                if (g.practice)
+                if (g.single_stage())
                     page(Page::Result);
                 else if (g.stage == 2)
                     page(Page::Branch, automatic() - 1);
@@ -466,7 +500,7 @@ struct Session
             break;
         case Page::Failed:
         case Page::Result:
-            if (g.page == Page::Result && !g.practice && g.previous == Page::Credits)
+            if (g.page == Page::Result && !g.single_stage() && g.previous == Page::Credits)
             {
                 if (i.ok || i.cancel)
                 {
@@ -477,10 +511,15 @@ struct Session
             }
             select(2, h ? h : v);
             if (i.cancel || (i.ok && g.cursor))
-                page(Page::Title);
+            {
+                if (g.debugPlay)
+                    stage_select(g.stage);
+                else
+                    page(Page::Title);
+            }
             else if (i.ok)
             {
-                if (g.practice)
+                if (g.single_stage())
                     begin(true);
                 else
                 {

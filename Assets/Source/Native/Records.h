@@ -46,8 +46,8 @@ class Records final
     /// @brief 得点と評価点がともに等しければ先着順を守り、経路内の11位だけを除く
     void insert(Game &a_game) const
     {
-        if (a_game.practice || a_game.page == Page::Failed || a_game.lost || a_game.lives <= 0 || a_game.route < 1 ||
-            a_game.route > 2)
+        if (a_game.single_stage() || a_game.page == Page::Failed || a_game.lost || a_game.lives <= 0 ||
+            a_game.route < 1 || a_game.route > 2)
             return;
         Score item;
         item.points = a_game.points;

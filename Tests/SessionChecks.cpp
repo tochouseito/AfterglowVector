@@ -89,10 +89,10 @@ struct Pilot
     }
 
     /// @brief 面内の残弾・得点・撃破履歴が初期化されたか確認する
-    void fresh(int a_craft, bool a_practice) const
+    void fresh(int a_craft, bool a_practice, int a_stage = 1) const
     {
         assert(g.craft == a_craft && g.practice == a_practice);
-        assert(g.stage == (a_practice ? 2 : 1) && g.route == 0 && g.points == 0);
+        assert(g.stage == (a_practice ? 2 : a_stage) && g.route == 0 && g.points == 0);
         assert(g.armor == av::k_armor[a_craft] && g.hp == g.armor && g.lives == 3);
         assert(g.gauge == 0 && g.ammo == 12 && g.speed == 100 && g.mission == 0);
         assert(g.spawned == 0 && g.combo == 0 && g.shots.empty() && g.enemies.empty());
@@ -162,7 +162,7 @@ struct Pilot
         }
         assert(g.page == Page::Clear && g.points >= points + 2000);
         const int done = g.points;
-        await_page(Page::Grade, 125);
+        await_page(g.debugPlay ? Page::Result : Page::Grade, 125);
         assert(g.points == done && g.grade >= 0 && g.grade <= 100);
         if (!g.practice)
             assert(g.successes == startSuccesses + (a_skipMission ? 0 : 1));
@@ -311,6 +311,80 @@ void game_over()
     p.await_page(Page::Fly, 123);
 }
 
+/// @brief メニューから全空域へ直接入り、結果・中断・失敗から同じ機体で戻れることを確かめる
+void debug_stages()
+{
+    Pilot p;
+    const auto &g = p.g;
+    p.press(&Input::ok);
+    p.press(&Input::up);
+    p.press(&Input::up);
+    p.press(&Input::ok);
+    assert(g.page == Page::StageSelect && g.debugPlay && !g.practice);
+    p.press(&Input::up);
+    p.press(&Input::left);
+    assert(g.cursor == 6 && g.craft == 2);
+    p.press(&Input::down);
+    p.press(&Input::right);
+    for (int stage = 1; stage <= 7; ++stage)
+    {
+        const int craft = (stage - 1) % 3;
+        assert(g.cursor == stage - 1 && g.craft == craft);
+        const av::ScenePlan selection(g);
+        assert(selection.current == av::ScenePlan::k_carrier && selection.wanted[av::ScenePlan::area(stage)]);
+        p.press(&Input::ok);
+        assert(g.page == Page::Fly && g.s < 2 && g.timer < .02f);
+        p.fresh(craft, false, stage);
+        assert(av::ScenePlan(g).current == av::ScenePlan::area(stage));
+        p.clear(false, false);
+        assert(!p.registration && !p.session.save && g.records.empty() && !g.lost);
+        const av::ScenePlan result(g);
+        assert(std::count(result.wanted.begin(), result.wanted.end(), true) == 1);
+        if (stage == 2)
+        {
+            p.press(&Input::cancel);
+            assert(g.page == Page::StageSelect && g.cursor == 1 && g.craft == craft);
+        }
+        p.press(&Input::ok);
+        p.fresh(craft, false, stage);
+        if (stage == 7)
+        {
+            p.clear(false, true);
+            p.press(&Input::right);
+            p.press(&Input::ok);
+        }
+        else
+        {
+            p.press(&Input::pause);
+            p.press(&Input::up);
+            p.press(&Input::ok);
+            assert(g.page == Page::Retry);
+            p.press(&Input::right);
+            p.press(&Input::ok);
+            assert(g.page == Page::Fly && g.s < 2);
+            p.fresh(craft, false, stage);
+            p.press(&Input::pause);
+            p.press(&Input::down);
+            p.press(&Input::down);
+            p.press(&Input::ok);
+            assert(g.page == Page::Quit);
+            p.press(&Input::right);
+            p.press(&Input::ok);
+        }
+        assert(g.page == Page::StageSelect && g.cursor == stage - 1 && g.craft == craft && !p.registration);
+        p.press(&Input::down);
+        p.press(&Input::right);
+    }
+    p.press(&Input::cancel);
+    assert(!g.debugPlay && g.page == Page::MainMenu && g.cursor == av::k_debugMenu);
+    p.press(&Input::down);
+    p.press(&Input::down);
+    p.press(&Input::ok);
+    p.press(&Input::ok);
+    p.press(&Input::ok);
+    assert(g.page == Page::Launch && g.stage == 1 && !g.single_stage());
+}
+
 /// @brief 開始待ち、各項目からの復帰、タイトルへの戻りを確かめる
 void menu_navigation()
 {
@@ -320,7 +394,7 @@ void menu_navigation()
     assert(g.page == Page::Title);
     p.press(&Input::start);
     int cursor = 0;
-    for (Page destination : {Page::Select, Page::Select, Page::Settings, Page::Ranking, Page::Quit})
+    for (Page destination : {Page::Select, Page::Select, Page::Settings, Page::Ranking, Page::StageSelect, Page::Quit})
     {
         p.press(&Input::ok);
         assert(g.page == destination);
@@ -540,6 +614,7 @@ int main()
     practice_retry();
     game_over();
     menu_navigation();
+    debug_stages();
     display_options();
     special_and_skip();
     return 0;

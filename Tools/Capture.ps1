@@ -7,14 +7,14 @@ param(
     [switch]$LocalArt,
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick,
-    [Parameter(ParameterSetName='Menu')][ValidateRange(0,4)][int]$MenuCursor = 0,
+    [Parameter(ParameterSetName='Menu')][ValidateRange(0,5)][int]$MenuCursor = 0,
     [Parameter(ParameterSetName='Menu')][switch]$MenuPad,
     [Parameter(ParameterSetName='Selection',Mandatory)][ValidateRange(0,9999)][int]$SelectionTick,
     [Parameter(ParameterSetName='Launch',Mandatory)][ValidateRange(0,1499)][int]$LaunchTick,
     [Parameter(ParameterSetName='Launch')][switch]$Practice,
     [Parameter(ParameterSetName='Launch')][Parameter(ParameterSetName='Selection')][ValidateRange(0,2)][int]$Craft = 0,
     [Parameter(ParameterSetName='Selection')][switch]$ReturnToMenu,
-    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,27)][int]$Screen,
+    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,37)][int]$Screen,
     [Parameter(ParameterSetName='Screen')][switch]$ScreenPad
 )
 $ErrorActionPreference='Stop'

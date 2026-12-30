@@ -9,6 +9,36 @@ namespace av
 /// @brief 定点撮影用の状態をメモリ内にだけ構成する。実際の記録の読み込みと保存は行わない
 inline bool preview_screen(Session &a_session, int a_number, bool a_pad)
 {
+    // 28 は選択画面、29～35 は実際の出撃入力直後、36・37 は中断と結果
+    if (a_number >= 28 && a_number <= 37)
+    {
+        const int stage = a_number >= 29 && a_number <= 35 ? a_number - 28 : 5;
+        a_session.stage_select(stage);
+        a_session.g.pad = a_pad;
+        if (a_number == 28)
+            return true;
+        Input start{};
+        start.ok = true;
+        start.pad = a_pad;
+        a_session.update(start, 1.f / 60);
+        if (a_number == 36)
+            a_session.page(Page::Pause, 2);
+        if (a_number == 37)
+        {
+            auto &g = a_session.g;
+            g.s = g.length;
+            g.grade = 87;
+            g.rank = Session::rank(static_cast<float>(g.grade));
+            g.points = 19400;
+            g.spawned = 24;
+            g.kills = 19;
+            g.maxCombo = 10;
+            g.mission = 2;
+            a_session.flight.camera(g, a_session.course, 0);
+            a_session.page(Page::Result);
+        }
+        return true;
+    }
     constexpr std::array k_pages{
         Page::Title,    Page::MainMenu, Page::Select,  Page::Confirm, Page::Launch,  Page::Fly,    Page::Pause,
         Page::Settings, Page::Retry,    Page::Quit,    Page::Respawn, Page::Clear,   Page::Grade,  Page::Branch,

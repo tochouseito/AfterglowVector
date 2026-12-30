@@ -48,7 +48,7 @@ class Director : public cue::Behaviour
         const bool selection = count == 7 && (name[0] == 'S' || name[0] == 'R') && name[5] >= '0' && name[5] <= '2';
         const bool launch = count == 7 && (name[0] == 'L' || name[0] == 'Q') && name[5] >= '0' && name[5] <= '2';
         if (launch || (count == 6 && (name[0] == 'T' || name[0] == 'M')) || selection ||
-            (count == 7 && (name[0] == 'M' || name[0] == 'P') && name[5] >= '0' && name[5] <= '4'))
+            (count == 7 && (name[0] == 'M' || name[0] == 'P') && name[5] >= '0' && name[5] < '0' + k_menuCount))
         {
             int tick = 0;
             for (int i = 1; i <= 4; ++i)

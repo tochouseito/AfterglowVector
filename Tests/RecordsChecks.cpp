@@ -22,6 +22,9 @@ int main()
     game.practice = true;
     records.insert(game);
     game.practice = false;
+    game.debugPlay = true;
+    records.insert(game);
+    game.debugPlay = false;
     game.lost = true;
     records.insert(game);
     game.lost = false;

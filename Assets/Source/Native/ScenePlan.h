@@ -27,6 +27,11 @@ struct ScenePlan
             if (g.page != Page::Credits)
                 wanted[k_carrier] = true;
         }
+        else if (g.page == Page::StageSelect)
+        {
+            current = k_carrier;
+            wanted[area(g.cursor + 1)] = true;
+        }
         else if (menu || select || options || g.page == Page::Launch)
         {
             current = k_carrier;
@@ -44,7 +49,7 @@ struct ScenePlan
         else
         {
             current = area(g.stage);
-            if (!g.practice && g.stage < 7 && g.length > 0 && g.s >= g.length - 1500)
+            if (!g.single_stage() && g.stage < 7 && g.length > 0 && g.s >= g.length - 1500)
             {
                 if (g.stage == 2)
                 {

@@ -220,6 +220,38 @@ class Interface final
         }
 
         inline static constexpr const char *k_types[] = {"高速型", "標準型", "重装甲型"};
+        /// @brief 空域と機体を同じ画面で選び、出撃前に単独プレイの条件を示す
+        void stage_select() const
+        {
+            header("ステージ選択   /   DEBUG", "単独プレイ    ・    ランキング登録なし");
+            for (int i = 0; i < 7; ++i)
+            {
+                const bool on = game.cursor == i;
+                const float x = on ? 60.f : 48.f, y = 103 + 51.f * i;
+                const auto color = on ? k_ink : k_white;
+                ui.button(x, y, on ? 327.f : 310.f, on);
+                ui.caption(x + 23, y + 2, 34, digits(i + 1, 2), on ? k_ink : k_cyan, on);
+                ui.band(x + 61, y + 8, 2, 23, on ? k_ink : k_cyan);
+                ui.caption(x + 79, y + 2, 151, k_stage[i + 1], color, true);
+                ui.caption(x + 212, y + 2, 80, tenth(k_length[i + 1] / 1000) + " km", on ? k_ink : k_pale);
+            }
+            constexpr const char *k_objectives[] = {"爆撃機を10秒以内に迎撃",     "敵編隊３機を６秒以内に撃墜",
+                                                    "エース機を12秒以内に撃墜",   "輸送機を10秒間護衛",
+                                                    "施設２か所を12秒以内に破壊", "1,500 m を無接触で突破",
+                                                    "爆撃機を迎撃し、環塔を破壊"};
+            ui.plate(448, 354, 464, 96, k_ink, .94f);
+            ui.band(448, 354, 103, 44, k_cyan);
+            ui.caption(471, 359, 74, "機体", k_ink, true);
+            ui.caption(582, 359, 310,
+                       std::string("◀    ") + k_craft[game.craft] + "    /    " + k_types[game.craft] + "    ▶",
+                       k_white, true);
+            ui.band(448, 398, 464, 2, k_cyan);
+            ui.caption(471, 406, 97, "目標", k_amber, true);
+            ui.caption(573, 406, 332, k_objectives[game.cursor], k_white);
+            hint("↑ ↓   ステージ      ← →   機体      Enter   出撃      Esc   戻る",
+                 "十字キー上下   ステージ      左右   機体      A   出撃      B   戻る");
+        }
+
         /// @brief 機体選択と発艦前の最終確認は同じ能力表を共有する
         void select_craft() const
         {
@@ -309,9 +341,9 @@ class Interface final
             header("中断中   /   PAUSE", stage());
             option(0, 88, 154, 264, "再開");
             option(1, 88, 200, 264, "設定");
-            option(2, 88, 246, 264, "タイトルへ戻る");
-            if (game.practice)
-                option(3, 88, 292, 264, "大渓谷をやり直す");
+            option(2, 88, 246, 264, game.debugPlay ? "ステージ選択へ" : "タイトルへ戻る");
+            if (game.single_stage())
+                option(3, 88, 292, 264, game.debugPlay ? "この面をやり直す" : "大渓谷をやり直す");
             ui.plate(467, 108, 410, 275);
             ui.band(467, 108, 395, 39, k_cyan);
             ui.caption(492, 110, 300, "操縦ガイド", k_ink, true);
@@ -340,8 +372,10 @@ class Interface final
                 hint("Esc   メニューへ戻る", "B   メニューへ戻る");
                 return;
             }
-            const auto question =
-                game.page == Page::Retry ? "練習を最初からやり直しますか？" : "作戦を中断してタイトルへ戻りますか？";
+            const auto question = game.debugPlay ? (game.page == Page::Retry ? "このステージをやり直しますか？"
+                                                                             : "ステージ選択に戻りますか？")
+                                  : game.page == Page::Retry ? "練習を最初からやり直しますか？"
+                                                             : "作戦を中断してタイトルへ戻りますか？";
             strip(208, 162, 544, 4);
             text(208, 166, 544, question, 55, k_cyan, true);
             option(0, 273, 255, 414, "いいえ");
@@ -518,7 +552,9 @@ class Interface final
                 ui.caption(x + 115, 20, 121, digits(points, 8), k_white, true);
             };
             score(30, "SCORE", game.points, k_cyan);
-            if (!game.practice)
+            if (game.debugPlay)
+                text(691, 20, 236, "DEBUG    /    記録なし", 36, k_amber, true);
+            else if (!game.practice)
                 score(691, "BEST", game.best, k_amber);
             if (warning)
             {
@@ -772,10 +808,12 @@ class Interface final
         {
             const bool failed = game.page == Page::Failed;
             const bool grade = game.page == Page::Grade;
-            const bool single = game.practice || grade || failed;
+            const bool single = game.single_stage() || grade || failed;
             const auto route = game.route == 1 ? "市街救援" : (game.route == 2 ? "雲上突破" : "共通航路");
             const auto failure = game.lives == 0 ? "ゲームオーバー" : "作戦失敗";
-            const auto heading = failed ? failure : (game.practice ? "演習結果" : (grade ? "区間成績" : "総合成績"));
+            const auto heading = failed           ? failure
+                                 : game.debugPlay ? "単独結果   /   DEBUG"
+                                                  : (game.practice ? "演習結果" : (grade ? "区間成績" : "総合成績"));
             header(heading, single ? stage() : std::string("航路    /    ") + route);
             const auto stat = [&](int a_row, std::string_view a_label, std::string_view a_value)
             {
@@ -787,7 +825,8 @@ class Interface final
                 ui.caption(420, y, 351, a_value, accent ? k_amber : k_white, accent);
             };
             stat(0, "使用機体", k_craft[game.craft]);
-            stat(1, grade ? "区間スコア" : "累計スコア", digits(game.points - (grade ? game.stageBaseline : 0), 8));
+            stat(1, grade || game.debugPlay ? "区間スコア" : "累計スコア",
+                 digits(game.points - (grade ? game.stageBaseline : 0), 8));
             if (single)
             {
                 const float ratio = 100.0f * game.kills / std::max(1, game.spawned);
@@ -822,8 +861,11 @@ class Interface final
                     hint("Enter   航路別ランキングへ", "A   航路別ランキングへ");
                     return;
                 }
-                option(0, 183, 398, 277, game.practice ? "大渓谷を再挑戦" : "再出撃");
-                option(1, 500, 398, 277, "タイトルへ");
+                option(0, 183, 398, 277,
+                       game.debugPlay  ? "同じ面を再挑戦"
+                       : game.practice ? "大渓谷を再挑戦"
+                                       : "再出撃");
+                option(1, 500, 398, 277, game.debugPlay ? "ステージ選択へ" : "タイトルへ");
                 if (!single && game.noticeTime > 0 && !game.notice.empty())
                     hint(game.notice, game.notice);
                 else
@@ -895,6 +937,7 @@ class Interface final
             {
             case Page::Title:
             case Page::MainMenu:
+            case Page::StageSelect:
             case Page::Select:
             case Page::Confirm:
             case Page::Fly:
@@ -928,6 +971,9 @@ class Interface final
                     ui.path(0, TitleSequence::blackout(game.menuTime), {{0, 0}, {960, 0}, {960, 540}, {0, 540}});
                 ui.draw();
                 break;
+            case Page::StageSelect:
+                stage_select();
+                break;
             case Page::Select:
             case Page::Confirm:
                 select_craft();
@@ -959,7 +1005,7 @@ class Interface final
             case Page::Clear:
                 header("STAGE CLEAR", stage());
                 text(48, 290, 327, "SCORE    " + digits(game.points, 8), 42, k_amber, true);
-                if (!game.practice)
+                if (!game.single_stage())
                     route_map();
                 advance(2, true);
                 break;

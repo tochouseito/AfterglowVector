@@ -95,7 +95,7 @@ void transitions()
     av::Game game;
     assert(Frame(game).contains("PRESS START BUTTON") && !Frame(game).contains("作戦開始"));
     game.page = av::Page::MainMenu;
-    for (int choice = 0; choice < 5; ++choice)
+    for (int choice = 0; choice < av::k_menuCount; ++choice)
     {
         game.cursor = choice;
         for (bool pad : {false, true})
@@ -106,9 +106,9 @@ void transitions()
             assert(menu.arrows == 1 && menu.contains("Alt+F4") && !menu.contains("PRESS START BUTTON"));
             assert(menu.contains(pad ? "十字キー" : "Enter") && menu.contains("戻る"));
             assert(!menu.contains(pad ? "Esc" : "十字キー"));
-            constexpr const char *tips[]{"救援航空隊", "単独飛行", "画面と操縦", "ハイスコア", "ウィンドウ"};
+            constexpr const char *tips[]{"救援航空隊", "単独飛行", "画面と操縦", "ハイスコア", "DEBUG", "ウィンドウ"};
             assert(menu.contains(tips[choice]));
-            for (auto name : {"作戦開始", "大渓谷練習", "設定", "ランキング", "終了"})
+            for (auto name : {"作戦開始", "大渓谷練習", "設定", "ランキング", "ステージ選択", "終了"})
                 assert(menu.contains(name));
         }
     }
@@ -178,7 +178,7 @@ void previews()
     std::array<bool, static_cast<int>(av::Page::Failed) + 1> pages{};
     for (bool pad : {false, true})
     {
-        for (int i = 0; i <= 27; ++i)
+        for (int i = 0; i <= 37; ++i)
         {
             av::Session session;
             assert(av::preview_screen(session, i, pad));
@@ -193,13 +193,24 @@ void previews()
             if (i == 24)
                 assert(screen.contains("誘導弾接近") && screen.contains(pad ? "[ Y ]" : "[ Space ]") &&
                        screen.contains("! HP"));
+            if (i == 28)
+            {
+                for (int n = 1; n <= 7; ++n)
+                    assert(screen.contains(av::k_stage[n]));
+                assert(screen.contains(pad ? "十字キー" : "Enter"));
+            }
+            if (i >= 29 && i <= 35)
+                assert(game.stage == i - 28 && game.page == av::Page::Fly && screen.contains("DEBUG") &&
+                       !screen.contains("BEST"));
+            if (i == 36 || i == 37)
+                assert(screen.contains("ステージ選択へ"));
             if (i == 27)
                 assert(screen.contains("∞") && screen.contains("輸送機より先導機へ"));
         }
     }
     assert(std::all_of(pages.begin(), pages.end(), [](bool covered) { return covered; }));
     av::Session session;
-    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 28, true));
+    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 38, true));
 }
 } // namespace
 
@@ -251,7 +262,9 @@ int main()
             game.pad = i % 2 != 0;
             game.route = i % 3;
             game.practice = i % 5 == 0;
-            game.cursor = i % (game.page == av::Page::MainMenu ? 5 : 8);
+            game.cursor = i % (game.page == av::Page::MainMenu      ? av::k_menuCount
+                               : game.page == av::Page::StageSelect ? 7
+                                                                    : 8);
             game.gauge = i % 2 == 0 ? 100.0f : 18.0f;
             game.hp = i % 2 == 0 ? 2 : 100;
             game.invincible = static_cast<float>(i % 3);

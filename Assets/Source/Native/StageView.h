@@ -237,7 +237,8 @@ class StageView
                            ((g.page == Page::Settings || g.page == Page::Quit) && g.previous == Page::MainMenu);
         m_view = s.flight.view;
         m_fov = g.fov;
-        const bool hangar = select || (g.page == Page::MainMenu && g.menuTime >= k_blackStart);
+        const bool hangar =
+            select || g.page == Page::StageSelect || (g.page == Page::MainMenu && g.menuTime >= k_blackStart);
         const bool launch = g.page == Page::Launch;
         const Sortie pose(launch ? g.timer : 0);
         const DeckFrame deck{launch ? g.stage : g.practice ? 2 : 1};

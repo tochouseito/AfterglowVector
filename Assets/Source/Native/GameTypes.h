@@ -85,6 +85,7 @@ enum class Page
 {
     Title,
     MainMenu,
+    StageSelect,
     Select,
     Confirm,
     Launch,
@@ -150,6 +151,7 @@ struct Settings
     int resolution{}, quality{1}, shake{1};
     bool vsync{true}, invert{}, bank{true}, rumble{true};
 };
+inline constexpr int k_debugMenu = 4, k_menuCount = 6;
 inline constexpr float k_introDuration = 4.5f;
 inline constexpr float k_blackStart = .5f, k_hangarReveal = .8f, k_hangarVisible = 1.6f;
 inline constexpr float k_menuStart = 1.3f, k_menuDuration = 1.8f;
@@ -173,7 +175,7 @@ struct Game
         world{}, elapsed{}, timer{};
     float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};
-    bool special{}, practice{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
+    bool special{}, practice{}, debugPlay{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
     bool confirming{}, changingSize{};
     float resume{}, sortieIdle{}, skipProgress{}, hudReveal{};
     int terrainDamage{};
@@ -184,6 +186,12 @@ struct Game
     std::vector<Enemy> enemies{};
     std::vector<Shot> shots{};
     std::vector<Flash> flashes{};
+
+    /// @brief 単独プレイは作戦進行と記録登録から除外する
+    bool single_stage() const
+    {
+        return practice || debugPlay;
+    }
 
     float hud_opacity() const
     {

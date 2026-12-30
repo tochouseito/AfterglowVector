@@ -127,6 +127,17 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
             line(0, 8, 0, -10, 6);
             line(8, 8, 8, 1, 6);
             break;
+        case k_debugMenu:
+            for (float d : {-1.f, 1.f})
+            {
+                line(5 * d, -10, 11 * d, -10);
+                line(11 * d, -10, 11 * d, -4);
+                line(5 * d, 10, 11 * d, 10);
+                line(11 * d, 10, 11 * d, 4);
+            }
+            line(-5, 0, 5, 0);
+            line(0, -5, 0, 5);
+            break;
         default:
             for (int i = 0; i < 14; ++i)
             {
@@ -224,10 +235,10 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
     /// @brief 文字と選択パネルはほかのページでも同じ陰影と発光を使う
     void row(int index, float x, float y, bool on) const
     {
-        constexpr const char *k_names[]{"作戦開始", "大渓谷練習", "設定", "ランキング", "終了"};
+        constexpr const char *k_names[]{"作戦開始", "大渓谷練習", "設定", "ランキング", "ステージ選択", "終了"};
         button(x, y, on ? 293.f : 265.f, on, index);
         caption(x + 70, y + 2, 150, k_names[index], on ? k_ink : k_white, true);
-        if (index == 4)
+        if (index == k_menuCount - 1)
             caption(x + 162, y + 2, 78, "Alt+F4", on ? k_ink : 0xaad5f3);
     }
 
@@ -244,9 +255,9 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
     void draw() const
     {
         const int cursor = game.page == Page::Select ? int(game.practice) : game.cursor;
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < k_menuCount; ++i)
         {
-            const float start = k_menuStart + i * .065f;
+            const float start = k_menuStart + i * .05f;
             if (game.menuTime < start)
                 return;
             const float slide = 26 * (1 - TitleSequence::ease(game.menuTime, start, start + .24f));
@@ -257,11 +268,13 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
 
         constexpr const char *k_tips[]{"救援航空隊を先導し、５つの戦場を飛び抜けろ。",
                                        "大渓谷を単独飛行。練習のスコアは記録されません。",
-                                       "画面と操縦の設定を変更します。", "航路ごとのハイスコアを確認します。",
+                                       "画面と操縦の設定を変更します。",
+                                       "航路ごとのハイスコアを確認します。",
+                                       "DEBUG    /    全７ステージから選んで単独出撃。",
                                        "Alt+F4 またはウィンドウの × で終了します。"};
         footer();
         const bool notice = game.noticeTime > 0 && !game.notice.empty();
-        caption(48, 493, 536, notice ? game.notice : k_tips[std::clamp(cursor, 0, 4)], k_white);
+        caption(48, 493, 536, notice ? game.notice : k_tips[std::clamp(cursor, 0, k_menuCount - 1)], k_white);
         path(0x103677, 1, {{613, 482}, {960, 482}, {960, 540}, {591, 540}});
         band(591, 482, 3, 58, k_cyan);
         path(k_cyan, .95f, {{0, 482}, {960, 482}}, 2);
