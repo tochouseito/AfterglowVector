@@ -73,7 +73,9 @@ enum class Shape
     Reactor,
     Assembly,
     Spillway,
-    Outlet
+    Outlet,
+    RockLeft,
+    RockRight
 };
 enum class Tint
 {

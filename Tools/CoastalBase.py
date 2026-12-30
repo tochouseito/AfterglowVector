@@ -19,6 +19,30 @@ def center(s):
     return KNOTS[-1][:2]
 
 
+def rock_door(mesh, side):
+    # 左右で同じ割れ目を共有し、閉鎖時に奥の蛍光灯が隙間から漏れないようにする
+    seam = (-2, 1, 0, 3, -1, 2, -2, -3, 1, 0, 3, 1, -2)
+    rng = random.Random(3800 + side)
+    previous = None
+    for j, crack in enumerate(seam):
+        y = (j-6)*6
+        row = [(crack, y, 4+j%3)]
+        for i in range(1, 8):
+            row.append((side*(i*8+rng.uniform(-2,2)), y+rng.uniform(-1,1), rng.uniform(.6,7)))
+        if previous:
+            for k in range(7):
+                a,b,c,d = previous[k],previous[k+1],row[k+1],row[k]
+                if side < 0:
+                    b,d = d,b
+                mesh.face(rng.choice(("Dark","Navy","Navy")), a,b,c)
+                mesh.face(rng.choice(("Dark","Navy","Steel")), a,c,d)
+            edge = [previous[0],row[0],(crack,y,-3),(seam[j-1],y-6,-3)]
+            if side > 0:
+                edge.reverse()
+            mesh.face("Steel", *edge)
+        previous = row
+
+
 def section(mesh, index):
     # 独立して表示できる 1 km の区画。端面は隣区画と同じ断面を評価する。
     origin = 1250 + index*1000
@@ -67,62 +91,88 @@ def section(mesh, index):
                 face(tone,lo[k-1],hi[k],hi[k-1])
         face("White",*rings[-1])
 
-    def tower(x, z, h):
-        b = lambda m,x,y,z,w,h,d: beam(m,x,y,z,w,h,d,fixed=True)
-        b("Navy",x,h*.5,z,22,h,24)
-        for y in (h*.35,h*.8,h):
-            b("Hull",x,y,z,26,2,28)
-        b("Steel",x,h+6,z,35,10,32)
-        b("Canopy",x,h+8,z,36,4,33)
-        for j in range(-3,4):
-            b("Jet",x+j*4.9,h+8,z-16.6,3.9,1.2,.4)
-        b("Hull",x,h+12,z,38,2,36)
-        b("Navy",x,h+26,z,1,28,1)
-        b("Orange",x,h+40,z,1.7,2,1.7)
-
-    if index in (0,11):
+    if index in (0, 11):
         portal = 1750 if index == 0 else 11750
         sign = -1 if index == 0 else 1
-        b = lambda m,x,y,z,w,h,d: beam(m,x,y,z,w,h,d,fixed=True)
-        for side in (-1,1):
-            for j in range(17):
-                crag(side*rng.uniform(390,850), portal+sign*rng.uniform(-100,1680),
-                     rng.uniform(125,265),rng.uniform(145,405))
-            for j in range(6):
-                crag(side*(180+80*j),portal-sign*230,110+20*j,rng.randrange(130,280))
-            b("Steel",side*203,53,portal-sign*104,320,110,208)
-            b("Navy",side*204,9,portal+sign*22,310,18,46)
-            for j in range(11):
-                x=side*(57+28*j)
-                b("Hull",x,53,portal+sign*4,6,107,9)
-                b("Gold",x,83,portal+sign*9,5,7,1)
-                b("Orange",x,108,portal+sign*4,2,2,2)
-            for j in range(8):
-                z = portal+sign*(74+j*97)
-                x = side*(73+j*9)
-                b("Navy",x,4,z,22,9,34)
-                b("Hull",x,10,z,16,4,24)
-                b("Steel",x,17,z,3,15,3)
-                b("Jet",x,25,z,6,2,5)
-            tower(side*119,portal-sign*36,146 if side>0 else 119)
-            for j in range(5):
-                z=portal+sign*(220+j*275)
-                crag(side*(247+j*26),z,80,45+rng.randrange(70))
-                tower(side*(192+j*26),z,35+rng.randrange(48))
-        b("Steel",0,86,portal-sign*104,94,54,208)
-        b("Navy",0,5,portal-sign*90,88,12,180)
-        for side in (-1,1):
-            b("Navy",side*41,36,portal,9,54,25)
-            b("Jet",side*38,34,portal+sign*13,1.3,37,1)
-            for j in range(5):
-                beam("Gold",side*52,19+8*j,portal+sign*8,7,3,1,-side*.48,True)
-        b("Navy",0,65,portal,94,15,28)
-        b("Orange",0,59,portal+sign*15,72,2,1)
-        for j in range(-5,6):
-            b("Jet",j*6,68,portal+sign*15,4,1,1)
-        for j in range(260):
-            b("Ice" if j%4==0 else "Glass",rng.uniform(-500,500),.22,portal+sign*rng.uniform(10,1850),
-              rng.uniform(2,31),.12,rng.uniform(.32,1.65))
+
+        def strip(row, other, palette, reverse):
+            # 入口側と出口側で奥行きが逆になるため法線を揃える
+            for j in range(len(row)-1):
+                a, b, c, d = row[j], other[j], other[j+1], row[j+1]
+                if reverse:
+                    b, d = d, b
+                face(rng.choice(palette[j]), a, b, c)
+                face(rng.choice(palette[j]), a, c, d)
+
+        # 入り江を掘り込む岸壁。屈曲部の内側が遠方からの視線を遮る
+        for side in (-1, 1):
+            for j in range(19):
+                z = portal + sign*rng.uniform(-140, 1640)
+                crag(side*rng.uniform(560, 990), z, rng.uniform(155, 275), rng.uniform(190, 465))
+            previous = None
+            for j in range(41):
+                distance = -45 + j*43 + rng.uniform(-9, 9)
+                z = portal + sign*distance
+                x, y = center(z)
+                t = max(0, (distance-920)/740)
+                span = 49 + 240*t*t + 14*math.sin(distance/153+side)**2
+                if sign > 0:
+                    span += max(0, distance-270)*.20
+                high = 215 + 47*math.sin(distance/104+side) + rng.uniform(-32, 44)
+                if sign > 0:
+                    high *= max(.24, 1-max(0, distance-330)/1450)
+                high = max(high, y+32)
+                row = [(x+side*(span+dx+rng.uniform(-7, 8)), h, z+rng.uniform(-7, 7))
+                       for dx,h in ((-4,-9),(-3,rng.uniform(3,10)),(6,high*.18),
+                                    (0,high*.35),(14,high*.51),(9,high*.59),
+                                    (42,high*.75),(52,high*.81),(103,high),(214,high*.68),
+                                    (265,-12))]
+                if previous:
+                    slate = ("Steel", "Steel", "Navy")
+                    snow = ("White", "Ice", "White")
+                    strip(previous, row, [("Navy",), slate, slate, slate, ("Navy","Steel"),
+                                          ("Hull","Steel"), ("Ice","Hull"), snow, snow, slate], sign == side)
+                previous = row
+                if j % 3 == 0 and distance > 280:
+                    crag(x + side*(span+21), z, 22, rng.uniform(21, 54))
+
+        # 峡谷の奥は天然の岩洞。裾を海面下まで伸ばし、外から設備を見せない
+        previous = None
+        for j in range(10):
+            z = portal + sign*(j*32-1)
+            x, y = center(z)
+            rim = [(x+dx+rng.uniform(-3, 3), h+rng.uniform(-2, 2), z+sign*rng.uniform(-7, 8))
+                   for dx,h in ((-44,-7),(-39,18),(-43,y+8),(-36,y+21),(-19,y+31),
+                                (-6,y+29),(13,y+34),(32,y+23),(42,y+13),(39,17),(48,-7))]
+            if previous:
+                strip(previous, rim, [("Dark","Navy","Navy")]*10, sign < 0)
+            previous = rim
+
+        # 洞口から山頂へ傾く不規則な岩庇。両肩は左右の岸壁に埋め込む
+        for stretch, lift, depth, tones in ((1.14, 10, 19, ("Navy","Steel")),
+                                             (1.62, 35, 31, ("Navy","Steel","Steel")),
+                                             (2.8, 78, 15, ("Hull","Steel","Steel")),
+                                             (4.4, 124, -18, ("Ice","Hull","Steel")),
+                                             (6, 171, -85, ("Ice","White"))):
+            row = []
+            for px, py, pz in rim:
+                h = py + lift + rng.uniform(-7, 9) if py > 0 else -9
+                row.append((x+(px-x)*stretch, h, pz+sign*(depth+rng.uniform(-13, 14))))
+            strip(previous, row, [tones]*10, sign < 0)
+            previous = row
+
+        # 奥にだけ防水扉の枠と小さな位置灯。開口は内部の飛行断面より一回り広く取る
+        for side in (-1, 1):
+            beam("Dark", side*52, 0, portal, 38, 88, 8)
+            beam("Steel", side*33, 0, portal+sign*3, 3, 38, 7)
+            for h in (-12, 12):
+                beam("Orange", side*32, h, portal+sign*7, 1.3, 1.1, 1)
+        beam("Dark", 0, 47, portal, 98, 56, 8)
+        beam("Navy", 0, -28, portal, 94, 20, 8)
+        for j in range(175):
+            z = portal+sign*rng.uniform(12, 1760)
+            beam("Ice" if j%6==0 else "Glass", center(z)[0]+rng.uniform(-230,230), .22, z,
+                 rng.uniform(2,22), .12, rng.uniform(.32,1.25), fixed=True)
         return
 
     dock = index in (2,3,9)

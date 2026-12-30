@@ -18,7 +18,7 @@ using av::Shape;
 using av::Tint;
 using av::V;
 
-constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::Outlet) + 1;
+constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::RockRight) + 1;
 constexpr std::size_t k_tints = static_cast<std::size_t>(Tint::Purple) + 1;
 using Pool = std::array<std::array<int, k_tints>, k_shapes>;
 
@@ -29,7 +29,7 @@ constexpr Pool course_limits()
     auto reserve = [&](Shape a_shape, Tint a_tint, int a_count)
     { limits[static_cast<std::size_t>(a_shape)][static_cast<std::size_t>(a_tint)] = a_count; };
     reserve(Shape::Fighter, Tint::White, 12);
-    for (int n = static_cast<int>(Shape::Inlet); n <= static_cast<int>(Shape::Outlet); ++n)
+    for (int n = static_cast<int>(Shape::Inlet); n <= static_cast<int>(Shape::RockRight); ++n)
         reserve(static_cast<Shape>(n), Tint::White, 1);
     reserve(Shape::Floor, Tint::Sand, 10);
     reserve(Shape::WallA, Tint::Sand, 10);
@@ -71,6 +71,15 @@ int check_draw(const Course &a_course, const Game &a_game)
                       assert(a_size.x > 0 && a_size.y > 0 && a_size.s > 0);
                       const auto i = static_cast<std::size_t>(a_shape);
                       const auto j = static_cast<std::size_t>(a_tint);
+                      if (a_shape == Shape::RockLeft || a_shape == Shape::RockRight)
+                      {
+                          const float shift = a_shape == Shape::RockLeft ? -a_p.x : a_p.x;
+                          assert(a_game.stage == 6 && a_p.s == 1730 && shift >= 0 && shift <= 43);
+                          if (a_game.s <= 1190)
+                              assert(shift == 0);
+                          if (a_game.s >= 1450)
+                              assert(shift == 43);
+                      }
                       ++used[i][j];
                       assert(used[i][j] <= limits[i][j]);
                       if (a_shape == Shape::Ball && a_game.stage != 5)
@@ -83,6 +92,8 @@ int check_draw(const Course &a_course, const Game &a_game)
     {
         const auto visible = [&](Shape part)
         { return used[static_cast<int>(part)][static_cast<int>(Tint::White)] != 0; };
+        assert(visible(Shape::RockLeft) == (a_game.s <= 1790));
+        assert(visible(Shape::RockRight) == (a_game.s <= 1790));
         if (a_game.s < 1750)
             assert(visible(Shape::Inlet) && !visible(Shape::Outlet));
         else if (a_game.s >= 11750)

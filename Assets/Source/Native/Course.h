@@ -621,6 +621,13 @@ class Course
             const auto shape = static_cast<Shape>(static_cast<int>(Shape::Inlet) + i);
             a_draw(shape, Tint::White, {0, 0, origin}, {1000, 1000, 1000}, {});
         }
+        // 岩肌の割れ目が左右に開く。機速や描画頻度によらず洞内の編隊に届く前に退避する
+        if (distance <= 1790)
+        {
+            const float shift = 43 * ease((distance - 1190) / 260);
+            a_draw(Shape::RockLeft, Tint::White, {-shift, 0, 1730}, {1000, 1000, 1000}, {});
+            a_draw(Shape::RockRight, Tint::White, {shift, 0, 1730}, {1000, 1000, 1000}, {});
+        }
         // 駐機列は敵編隊の照準・判定に含めない
         for (int i = 0; i < 6; ++i)
         {

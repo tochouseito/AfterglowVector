@@ -127,6 +127,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Models/Outlet_White.cuemo
     -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Stage06_Tunnel.cuescene') -Pattern '^name=Outlet_White_0$' -Quiet)){
     throw '地下基地のデータがありません。素材側の #36 を同期するか、-ArtRoot を指定してください。'
 }
+foreach ($door in 'RockLeft','RockRight') {
+    if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Models/${door}_White.cuemodel")) -or
+        -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Stage06_Tunnel.cuescene') -Pattern "^name=${door}_White_0$" -Quiet)) {
+        throw '隠し基地の岩扉がありません。素材側の #38 を同期するか、-ArtRoot を指定してください。'
+    }
+}
 $logo = Join-Path $dataRoot 'Materials/TitleLogo.cuemat'
 if (-not (Test-Path (Join-Path $dataRoot 'Effects/TitleRefraction.cuefx')) -or
     ((Test-Path $logo) -and -not (Select-String -LiteralPath $logo -Pattern 'TrailProgress' -Quiet))) {

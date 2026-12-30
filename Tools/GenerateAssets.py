@@ -551,6 +551,11 @@ def scene(root):
                 CoastalBase.section(model, index)
                 model.write(root, name + "_White", ((0, 0, 0), (1000, 1000, 1000)))
                 groups[name] = dict(White=1)
+            for name, side in (("RockLeft", -1), ("RockRight", 1)):
+                model = Model()
+                CoastalBase.rock_door(model, side)
+                model.write(root, name + "_White", ((0, 0, 0), (1000, 1000, 1000)))
+                groups[name] = dict(White=1)
         save(area, groups)
 
 
