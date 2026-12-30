@@ -258,7 +258,7 @@ void previews()
     std::array<bool, static_cast<int>(av::Page::Failed) + 1> pages{};
     for (bool pad : {false, true})
     {
-        for (int i = 0; i <= 59; ++i)
+        for (int i = 0; i <= 61; ++i)
         {
             av::Session session;
             assert(av::preview_screen(session, i, pad));
@@ -290,6 +290,29 @@ void previews()
                 assert(game.page == av::Page::Fly && screen.contains("航路分岐"));
             if (i == 15 || i == 56 || i == 57)
                 assert(screen.contains(i == 15 ? "全船帰還" : i == 56 ? "航路再開" : "残された航跡"));
+            if (i == 60 || i == 61)
+            {
+                assert(screen.contains("中間リザルト") && screen.contains(i == 60 ? "救援成功" : "未達成"));
+                assert(screen.contains(i == 60 ? "+020750" : "+010200"));
+                assert(screen.contains(i == 60 ? "37/40" : "10/20"));
+                assert(screen.contains(i == 60 ? "地下基地" : "夕暮れの艦隊戦"));
+                assert(screen.contains(i == 60 ? "夕暮れの艦隊戦" : "砂漠地帯"));
+                assert(!game.maxCombo && !game.kills && !game.guided);
+                const float left = game.interim.remaining;
+                session.page(av::Page::Pause);
+                session.update({}, 1);
+                assert(game.interim.remaining == left && !Frame(game).contains("中間リザルト"));
+                session.page(av::Page::Fly);
+                game.points += 500;
+                game.notice = "閃航";
+                game.noticeTime = 1;
+                session.update({}, .05f);
+                const Frame resumed(game);
+                assert(resumed.contains("閃航") && resumed.contains(i == 60 ? "+020750" : "+010200"));
+                for (int tick = 0; tick < 220; ++tick)
+                    session.update({}, 1.f / 60);
+                assert(game.interim.remaining == 0 && !Frame(game).contains("中間リザルト"));
+            }
             if (i == 59)
             {
                 assert(screen.contains("巡洋艦撃沈") && screen.contains("左右の装甲を破壊"));
@@ -308,7 +331,7 @@ void previews()
     }
     assert(std::all_of(pages.begin(), pages.end(), [](bool covered) { return covered; }));
     av::Session session;
-    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 60, true));
+    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 62, true));
 }
 } // namespace
 

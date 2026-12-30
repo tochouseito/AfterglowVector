@@ -543,7 +543,7 @@ class Interface final
                 text(17, 76, 306, std::string(k_missions[game.stage]) + progress + time);
             }
             if (game.noticeTime > 0 && !game.notice.empty())
-                text(29, 110, 333, game.notice);
+                text(game.interim.remaining > 0 ? 594.f : 29.f, 110, 333, game.notice);
             const int gate = Course::gate_ahead(game.stage, game.s);
             if (gate != 0)
                 text(706, 76, 206, gate < 0 ? "隔壁   /   ← 左へ" : "隔壁   /   右へ →");
@@ -639,6 +639,46 @@ class Interface final
                      true);
         }
 
+        /// @brief 直前の成績を左に寄せ、次の空域の照準と警告を隠さない
+        void interim_result() const
+        {
+            const auto &result = game.interim;
+            const float age = k_interimDuration - result.remaining;
+            auto panel = ui;
+            const float reveal = TitleSequence::ease(age, 0, .24f) * TitleSequence::ease(result.remaining, 0, .34f);
+            panel.opacity *= reveal;
+            if (panel.opacity <= 0)
+                return;
+            const float x = 5 + 17 * reveal;
+            const int id = game.clearedStage;
+            const auto accent = game.rank <= 1 ? k_amber : k_cyan;
+            panel.plate(x, 77, 264, 248, k_ink, .92f);
+            panel.band(x, 77, 247, 32, k_cyan);
+            panel.band(x + 6, 77, 247, 15, k_white, .33f);
+            panel.caption(x + 16, 77, 224, "中間リザルト", k_ink, true, 32);
+            for (int i = 0; i < 3; ++i)
+                panel.band(x + 196 + i * 13.f, 77, 7, 32, i == 2 ? k_amber : k_ink);
+            panel.caption(x + 14, 111, 237, std::string(k_code[id]) + "    " + k_stage[id], k_white, false, 30);
+
+            panel.plate(x + 10, 144, 62, 66, accent, 1);
+            panel.caption(x + 29, 144, 42, k_rank[game.rank], k_ink, true, 63);
+            panel.caption(x + 85, 144, 162, "評価   " + digits(game.grade) + " pt", accent, false, 30);
+            panel.caption(x + 85, 172, 170, "+" + digits(result.score, 6), k_white, true, 37);
+            panel.band(x + 10, 214, 242, 1, k_cyan, .65f);
+
+            panel.caption(x + 14, 218, 123, "撃墜 " + digits(result.kills) + "/" + digits(result.spawned), k_pale,
+                          false, 29);
+            panel.caption(x + 142, 218, 119, "MAX " + digits(result.maxCombo) + " HIT", k_pale, false, 29);
+            panel.caption(x + 14, 248, 224, result.missionSuccess ? "緊急任務      達成" : "緊急任務      未達成",
+                          result.missionSuccess ? k_cyan : k_pale, false, 30);
+            const auto support = id == 1                 ? std::string("残光誘導      対象外")
+                                 : result.guided         ? std::string("残光誘導      救援成功")
+                                 : result.missionSuccess ? "残光誘導      光環 " + digits(result.rings) + "/3"
+                                                         : std::string("残光誘導      未発生");
+            panel.caption(x + 14, 278, 236, support, result.guided ? k_amber : k_pale, false, 30);
+            panel.meter(x + 10, 314, 242, 4, result.remaining / k_interimDuration, accent);
+        }
+
         /// @brief 警告を画面上端に優先し、進路と照準の周辺を空ける
         void flight() const
         {
@@ -683,8 +723,12 @@ class Interface final
             if (game.branchTime > 0 && game.branch_index() >= 0)
                 branch();
 
-            text(21, 209, 135, digits(static_cast<int>(std::round(game.speed * 3.6f))) + " km/h", 31, k_white, true);
-            ui.meter(21, 240, 135, 5, game.speed / k_top[game.craft], k_cyan, true);
+            const bool showResult = game.interim.remaining > 0;
+            if (showResult)
+                interim_result();
+            const float speedY = showResult ? 335.f : 209.f;
+            text(21, speedY, 135, digits(static_cast<int>(std::round(game.speed * 3.6f))) + " km/h", 31, k_white, true);
+            ui.meter(21, speedY + 31, 135, 5, game.speed / k_top[game.craft], k_cyan, true);
             if (game.stage == 6 && game.s >= 4575 && game.s < 11500)
             {
                 const int height = static_cast<int>(std::round(Course::center(6, game.s).y + game.y));

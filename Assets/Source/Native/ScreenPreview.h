@@ -9,6 +9,26 @@ namespace av
 /// @brief 定点撮影用の状態をメモリ内にだけ構成する。実際の記録の読み込みと保存は行わない
 inline bool preview_screen(Session &a_session, int a_number, bool a_pad)
 {
+    // 撮影時も通常の集計を通して直前の区間と現在の空域を分ける
+    if (a_number == 60 || a_number == 61)
+    {
+        auto &g = a_session.g;
+        const bool success = a_number == 60;
+        a_session.stage(success ? 6 : 8);
+        a_session.page(Page::Fly);
+        g.pad = a_pad;
+        g.points = success ? 15750 : 8200;
+        g.kills = success ? 37 : 10;
+        g.spawned = success ? 40 : 20;
+        g.maxCombo = success ? 16 : 6;
+        g.mission = success ? 2 : 3;
+        g.hit = !success;
+        g.rings = success ? 3 : 0;
+        g.guided = success;
+        a_session.finish(100);
+        g.interim.remaining = k_interimDuration - 1;
+        return true;
+    }
     // 既存の撮影番号を維持し、新しい14面と選択の２・３ページ目を末尾に追加する
     if (a_number >= 28 && a_number <= 53)
     {

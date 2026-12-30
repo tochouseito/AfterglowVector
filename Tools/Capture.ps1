@@ -17,7 +17,7 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$Practice,
     [Parameter(ParameterSetName='Launch')][Parameter(ParameterSetName='Selection')][ValidateRange(0,2)][int]$Craft = 0,
     [Parameter(ParameterSetName='Selection')][switch]$ReturnToMenu,
-    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,59)][int]$Screen,
+    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,61)][int]$Screen,
     [Parameter(ParameterSetName='Screen')][switch]$ScreenPad
 )
 $ErrorActionPreference='Stop'

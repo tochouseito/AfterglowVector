@@ -66,6 +66,12 @@ struct Session
     void stage(int a_number, bool a_continuous = false, float a_carry = 0)
     {
         g.clearedStage = a_continuous ? g.stage : 0;
+        g.interim = {};
+        if (a_continuous)
+        {
+            g.interim = {g.points - g.stageBaseline, g.kills, g.spawned, g.maxCombo, g.rings, g.mission == 2, g.guided,
+                         k_interimDuration};
+        }
         g.stage = a_number;
         g.visitedS1 |= a_number == 9;
         g.visitedS2 |= a_number == 15;
@@ -94,13 +100,7 @@ struct Session
         combat.reset(g);
         flight.camera(g, course, 0);
         if (a_continuous)
-        {
-            // 操縦中のロール、射撃入力、カメラの追従状態を保ったまま評価を伝える。
-            g.notice = std::string(k_code[g.clearedStage]) + "  CLEAR    /    " + k_rank[g.rank] + "   " +
-                       std::to_string(g.grade) + " pt";
-            g.noticeTime = 3;
             return;
-        }
         page(g.debugPlay ? Page::Fly : (a_number == 1 || g.practice ? Page::Launch : Page::Transit));
     }
     void begin(bool a_retry = false)
@@ -166,6 +166,7 @@ struct Session
             page(Page::Pause);
             return;
         }
+        g.interim.remaining = std::max(0.f, g.interim.remaining - real);
         if (!g.branchStarted && g.branch_index() >= 0 && g.length - g.s <= 620)
         {
             g.branchStarted = true;

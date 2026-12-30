@@ -185,7 +185,10 @@ struct Pilot
         {
             assert(!g.single_stage() && stage != 7);
             assert(g.page == Page::Fly && g.stage == expected && g.s < 3);
-            assert(g.clearedStage == stage && g.noticeTime > 0 && g.points >= points + 2000);
+            assert(g.clearedStage == stage && g.interim.remaining == av::k_interimDuration &&
+                   g.points >= points + 2000);
+            assert(g.interim.score == g.points - points && g.interim.guided == guided);
+            assert(g.interim.missionSuccess == (mission == 2));
             if (stage < 8)
                 assert(guided == guide && mission == (a_skipMission ? 3 : 2));
             else
@@ -197,6 +200,7 @@ struct Pilot
         std::printf("craft=%d stage=%d route=%d mission=%d score=%d hp=%d life=%d ring=%d kills=%d/%d page=%d\n",
                     g.craft, g.stage, g.route, g.mission, g.points, g.hp, g.lives, g.rings, g.kills, g.spawned,
                     int(g.page));
+        assert(g.interim.remaining == 0);
         assert(g.stage == stage && g.s >= g.length - .01f);
         assert(g.shots.empty() && g.enemies.empty());
         if (stage < 8)

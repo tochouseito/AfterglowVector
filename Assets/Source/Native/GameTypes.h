@@ -182,8 +182,19 @@ inline constexpr int stage_cursor(int id)
             return i;
     return 0;
 }
+inline constexpr float k_interimDuration = 4.5f;
+
+/// @brief 次の空域の戦闘で上書きされる前に直前の区間成績を保持する
+struct InterimResult
+{
+    int score{}, kills{}, spawned{}, maxCombo{}, rings{};
+    bool missionSuccess{}, guided{};
+    float remaining{};
+};
+
 struct Game
 {
+    InterimResult interim{};
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
     float intro = k_introDuration;
     float menuTime = k_menuDuration;
