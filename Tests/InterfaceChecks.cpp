@@ -252,6 +252,35 @@ void campaign()
     assert(session.g.cursor == 0);
 }
 
+/// @brief 移動中も照準の中心を保ち、通常と閃航で四隅の幅と線幅を切り替える
+void reticle_size()
+{
+    av::Game game;
+    game.page = av::Page::Fly;
+    game.aimX = .36f;
+    game.aimY = .64f;
+    for (bool special : {false, true})
+    {
+        game.special = special;
+        const float half = special ? 43.2f * std::sqrt(3.f) : 8.f;
+        std::array<int, 4> corners{};
+        const auto line = [&](float x, float y, float u, float v, float width, av::Tint tint)
+        {
+            if (tint != av::Tint::Cyan)
+                return;
+            const float dx = (u - game.aimX) * 960, dy = (v - game.aimY) * 540;
+            assert(std::abs(std::abs(dx) - half) < .001f && std::abs(std::abs(dy) - half) < .001f);
+            assert(std::abs(width * 540 - (special ? 2.3f : 1.2f)) < .001f);
+            const float length = std::hypot((u - x) * 960, (v - y) * 540);
+            assert(std::abs(length - (special ? half * .33f : 4.f)) < .001f);
+            ++corners[(dx > 0 ? 1 : 0) + (dy > 0 ? 2 : 0)];
+        };
+        av::Interface{}.draw(game, line, [](const av::MenuElement &) {});
+        for (int n : corners)
+            assert(n == 2);
+    }
+}
+
 /// @brief 撮影用の全状態でも入力機器の切り替えや順位表が上限を超えないことを確認する
 void previews()
 {
@@ -340,6 +369,7 @@ int main()
 {
     transitions();
     campaign();
+    reticle_size();
     previews();
     av::Game game;
     for (int i = 0; i < 20; ++i)

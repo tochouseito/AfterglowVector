@@ -517,17 +517,19 @@ class Interface final
             return locks;
         }
 
-        /// @brief 照準は判定と同じ一辺を持つ四隅だけを表示し、中心を遮らない
+        /// @brief 通常時は照準中心を小さく示し、閃航中は拡大した捕捉範囲の四隅を示す
         void sight() const
         {
             const float x = game.aimX * 960, y = game.aimY * 540;
-            const float half = 540 * 0.08f * (game.special ? std::sqrt(3.0f) : 1.0f);
-            const float inner = half * 0.67f;
+            // 960×540 基準。通常時の捕捉判定は機体を追いやすい広さに保つ
+            const float half = game.special ? 540 * 0.08f * std::sqrt(3.0f) : 8.f;
+            const float inner = game.special ? half * 0.67f : 4.f;
+            const float width = game.special ? 2.3f : 1.2f;
             for (const float dx : {-1.0f, 1.0f})
                 for (const float dy : {-1.0f, 1.0f})
                 {
-                    stroke(x + dx * inner, y + dy * half, x + dx * half, y + dy * half, 2.3f, Tint::Cyan);
-                    stroke(x + dx * half, y + dy * inner, x + dx * half, y + dy * half, 2.3f, Tint::Cyan);
+                    stroke(x + dx * inner, y + dy * half, x + dx * half, y + dy * half, width, Tint::Cyan);
+                    stroke(x + dx * half, y + dy * inner, x + dx * half, y + dy * half, width, Tint::Cyan);
                 }
         }
 
