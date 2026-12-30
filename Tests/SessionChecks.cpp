@@ -711,6 +711,40 @@ void check_streaming()
     assert(Plan(g).wanted[Plan::area(2)]);
 }
 
+/// @brief 3回それぞれ独立に進路を入力して本線全8通りを通常プレイと同じ操作で飛ぶ
+void mixed_routes()
+{
+    for (int mask = 0; mask < 8; ++mask)
+    {
+        Pilot p;
+        const auto &g = p.g;
+        p.start(mask % 3);
+        std::array<int, 3> expected{1 + (mask & 1), 1 + ((mask >> 1) & 1), 1 + ((mask >> 2) & 1)};
+        int count = 0;
+        while (g.page == Page::Fly)
+        {
+            assert(++count <= 15);
+            const int index = g.branch_index();
+            p.manual = index < 0 ? 0 : expected[index];
+            const int stage = g.stage;
+            if (stage == 3 || stage == 4)
+                assert(stage == 2 + expected[0]);
+            if (stage == 10 || stage == 11)
+                assert(stage == 9 + expected[1]);
+            if (stage == 16 || stage == 17)
+                assert(stage == 15 + expected[2]);
+            p.clear(false, false);
+        }
+        assert(g.page == Page::Grade && g.bossKilled && g.choices == expected);
+        assert(count == 15 && g.visitedS1 && g.visitedS2);
+        assert(g.supplyCut && g.radarIntel && g.guidedCount == 13 && g.successes == 15);
+        p.await_page(Page::Ending, 245);
+        assert(g.ending() == 0);
+        std::printf("route %d%d%d cleared=%d successes=%d guided=%d rank=%d ending=%d\n", g.choices[0], g.choices[1],
+                    g.choices[2], count, g.successes, g.guidedCount, g.rank, g.ending());
+    }
+}
+
 /// @brief 作戦、分岐、敗北、練習を画面操作から検証する
 int main()
 {
@@ -721,6 +755,7 @@ int main()
         campaign(craft, 2, craft == 0, craft == 0);
     }
     campaign(2, 1, false, false, true);
+    mixed_routes();
     check_base_flight();
     check_handoff();
     check_streaming();

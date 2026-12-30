@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(AfterglowChecks LANGUAGES CXX)
 enable_testing()
-foreach(test IN ITEMS CourseChecks CombatChecks InterfaceChecks RecordsChecks SessionChecks TitleChecks)
+foreach(test IN ITEMS BranchChecks CourseChecks CombatChecks InterfaceChecks RecordsChecks SessionChecks TitleChecks)
     add_executable(${test} ${test}.cpp)
     target_compile_features(${test} PRIVATE cxx_std_20)
     if(MSVC)
