@@ -260,6 +260,55 @@ void turn_sight()
     assert(hasOppositeBank && !g.shots.empty());
 }
 
+/// @brief 上下左右と四隅で押し続けても直進に戻り、逆入力ですぐ内側を向くことを検査する
+void limit_sight()
+{
+    for (int hz : {30, 60, 120})
+        for (int craft = 0; craft < 3; ++craft)
+            for (float x : {-1.f, 0.f, 1.f})
+                for (float y : {-1.f, 0.f, 1.f})
+                {
+                    if (x == 0 && y == 0)
+                        continue;
+                    Scenario run(4);
+                    auto &g = run.game;
+                    g.page = av::Page::Fly;
+                    g.craft = craft;
+                    run.frame = 1.f / hz;
+                    auto &input = run.input;
+                    input.x = x;
+                    input.y = y;
+                    input.throttle = static_cast<float>(craft - 1);
+                    const auto move = [&]()
+                    {
+                        run.flight.move(g, input, run.terrain, run.frame, run.frame);
+                    };
+                    for (int i = 0; i < hz * 3; ++i)
+                        move();
+                    const auto body = av::Flight::aircraft(g);
+                    assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f && std::abs(g.bank) < .01f);
+                    assert(g.aimX == .5f + x * av::Flight::k_rangeX && g.aimY == .5f - y * av::Flight::k_rangeY);
+                    const auto limits = av::Course::flight_limits(g.stage);
+                    assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - y * limits.y) < .001f);
+                    input.gun = true;
+                    run.combat.update(g, input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
+                    assert(!g.shots.empty());
+                    check_sight(run);
+                    const auto near = run.flight.sight_at(g, 45);
+                    assert(std::abs(near.screen.x - g.aimX) < .00001f && std::abs(near.screen.y - g.aimY) < .00001f);
+                    const float heldX = g.aimX, heldY = g.aimY;
+                    input = {};
+                    for (int i = 0; i < hz / 2; ++i)
+                        move();
+                    assert(g.aimX == heldX && g.aimY == heldY);
+                    input.x = -x;
+                    input.y = -y;
+                    move();
+                    const auto reverse = av::Flight::aircraft(g);
+                    assert((x == 0 || reverse.yaw * x < 0) && (y == 0 || reverse.pitch * y < 0));
+                }
+}
+
 /// @brief 画面端、被弾時、バンクとロールの組み合わせでも照準を保持する
 void shared_sight()
 {
@@ -576,6 +625,7 @@ int main()
     damage_and_failure();
     shared_sight();
     turn_sight();
+    limit_sight();
     gun_and_roll();
     missed_objectives();
     special_support();
