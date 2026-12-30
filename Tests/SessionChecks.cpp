@@ -867,6 +867,35 @@ void check_turn_inertia()
     }
 }
 
+/// @brief 姿勢の揺り戻しは短時間で収まり、微振動を切っても射線が変わらないことを確認する
+void check_settling()
+{
+    for (int hz : {30, 60, 120})
+    {
+        av::Game g;
+        av::Flight flight;
+        av::Course course;
+        g.stage = 1;
+        g.length = av::k_length[1];
+        g.page = Page::Fly;
+        g.bank = 30.f;
+        g.world = .32f;
+        float lowest = 0;
+        for (int i = 0; i < hz * 2; ++i)
+        {
+            flight.move(g, {}, course, 1.f / hz, 1.f / hz);
+            lowest = std::min(lowest, g.bank);
+        }
+        assert(lowest < -.3f && lowest > -4.f && g.bank == 0);
+        g.settings.shake = 0;
+        const auto still = av::Flight::aircraft(g);
+        g.settings.shake = 2;
+        const auto live = av::Flight::aircraft(g);
+        assert(still.roll == 0 && live.roll != 0 && std::abs(live.roll) < .42f * av::k_rad);
+        assert(av::dot(live.forward, still.forward) > .99999f);
+    }
+}
+
 /// @brief 加速に伴う噴射と旋回で生まれる左右の航跡を検査し、空域間に筋が残らないことを確認する
 void check_flight_effects()
 {
@@ -907,6 +936,10 @@ void check_flight_effects()
             flight.move(g, {}, course, dt, dt);
             draw();
             assert(!lines && lights > 0);
+            g.speed = av::k_top[craft];
+            draw();
+            assert(lines > 0 && lights > 0);
+            g.speed = av::k_cruise;
             Input input{};
             input.x = 1;
             for (int tick = 0; tick < hz / 3; ++tick)
@@ -989,12 +1022,27 @@ void check_camera_framing()
                         if (axis.x == 0)
                             assert(std::abs(p.y - .56f) * 540 < .1f);
                         else
-                            assert(p.y >= .504f && p.y <= .561f);
+                            assert(p.y >= .47f && p.y <= .561f);
+                    }
+                    if (tick == 2 * hz - 1 && axis.x == 1 && axis.y == 0)
+                    {
+                        // 端では視点も回るため、奥行き倍率と横軸上の見かけの翼幅は別々に検査する
+                        const float scale = av::Flight::k_cruiseArm / flight.camera_arm();
+                        assert(std::abs(scale - .94f) < .001f);
+                        assert(span >= cruise * .99f && span <= cruise * 1.02f);
                     }
                     if (tick == 5 * hz - 1)
-                        assert(g.fov > 67.9f && span >= cruise * .79f);
+                    {
+                        assert(g.fov > 67.9f && span >= cruise * .85f);
+                        if (axis.x == 0 && axis.y == 0)
+                            assert(flight.distance > 13.3f && flight.distance < 13.4f);
+                    }
                     if (tick == 7 * hz - 1)
-                        assert(g.fov < 54.5f && span >= cruise * .79f);
+                    {
+                        assert(g.fov < 54.5f && span >= cruise * .92f);
+                        if (axis.x == 0 && axis.y == 0)
+                            assert(flight.distance > 15.f && flight.distance < 15.1f);
+                    }
                 }
             }
 }
@@ -1119,7 +1167,7 @@ void check_base_flight()
                 input.throttle = 1;
                 av::Flight::steer(input, g, gap, 1.f / hz);
                 flight.move(g, input, course, dt, dt);
-                assert(!g.terrainHit && flight.distance >= av::Flight::k_cruiseArm - .01f);
+                assert(!g.terrainHit && std::abs(flight.distance - flight.camera_arm()) < .01f);
                 left = std::min(left, flight.view.yaw);
                 right = std::max(right, flight.view.yaw);
                 dive = std::min(dive, flight.view.pitch);
@@ -1265,6 +1313,7 @@ int main()
     check_reticle_flight();
     check_turn_response();
     check_turn_inertia();
+    check_settling();
     check_flight_effects();
     check_camera_framing();
     check_manual_flight();

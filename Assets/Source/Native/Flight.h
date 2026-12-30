@@ -62,6 +62,8 @@ struct Flight
     static constexpr float k_cruiseArm = 14.2f;
     static constexpr float k_cruiseY = .56f;
     static constexpr float k_cameraRoll = 22.f;
+    static constexpr float k_edgeScale = .94f;
+    float thrust{}, thrustRate{}, heave{}, heaveRate{};
     float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
@@ -155,8 +157,13 @@ struct Flight
     {
         const V delta = offset(a_game.sight.point, {a_game.x, a_game.y, a_game.s}, -1);
         View body;
+        // 微振動は機首軸回りの表示姿勢だけに足し、操作、照準と当たり判定を維持する
+        const float tremor = a_game.page == Page::Fly
+                                 ? .5f * a_game.settings.shake * (.28f * std::sin(3.7f * a_game.world) +
+                                                                  .13f * std::sin(6.1f * a_game.world))
+                                 : 0.f;
         body.orient(std::atan2(delta.x, delta.s), std::atan2(delta.y, std::hypot(delta.x, delta.s)),
-                    (a_game.bank + a_game.roll) * k_rad, a_game.fov);
+                    (a_game.bank + a_game.roll + tremor) * k_rad, a_game.fov);
         return body;
     }
 
@@ -197,14 +204,14 @@ struct Flight
 
     /// @brief 速度と加速度を制限した減衰ばねを短い時間幅で積分し、移動後の位置または角度を返す
     static float track(float a_value, float &a_rate, float a_target, float a_omega, float a_maxRate,
-                       float a_maxAccel, float a_dt)
+                       float a_maxAccel, float a_dt, float a_damping = 1.f)
     {
         const int steps = std::max(1, static_cast<int>(std::ceil(a_dt * 240.f)));
         const float dt = a_dt / steps;
         for (int i = 0; i < steps; ++i)
         {
             const float error = a_target - a_value;
-            const float accel = a_omega * (a_omega * error - 2.f * a_rate);
+            const float accel = a_omega * (a_omega * error - 2.f * a_damping * a_rate);
             const float next = std::clamp(a_rate + std::clamp(accel, -a_maxAccel, a_maxAccel) * dt,
                                           -a_maxRate, a_maxRate);
             a_value += .5f * (a_rate + next) * dt;
@@ -219,7 +226,12 @@ struct Flight
         const V limits = Course::flight_limits(a_game.stage);
         const float x = a_game.x / limits.x, y = a_game.y / limits.y;
         spring(cx, cxRate, x, 21.f, a_dt);
-        spring(cy, cyRate, y, 19.f, a_dt);
+        spring(cy, cyRate, y, 15.f, a_dt);
+        // 上昇開始時は機体が先に動き、水平に戻ると遅れて視点が追いつく
+        spring(heave, heaveRate, std::clamp(vy / 21.f, -1.f, 1.f), 11.f, a_dt);
+        const float speed = a_game.speed - k_cruise;
+        const float scale = speed > 0 ? k_top[a_game.craft] - k_cruise : 35.f;
+        spring(thrust, thrustRate, std::clamp(speed / scale, -1.f, 1.f), 9.f, a_dt);
         // 追従後の位置を再び平滑化すると、照準が止まった後から視点が回り始める
         limitX = approach(limitX, x * limit_weight(x), 1.6f * a_dt);
         limitY = approach(limitY, y * limit_weight(y), 2.f * a_dt);
@@ -227,14 +239,14 @@ struct Flight
         spring(frameY, frameRateY, limitY, 17.f, a_dt);
     }
 
-    /// @brief 広角時の後退を抑え、機体中心の奥行きで巡航時の投影倍率の 80% を確保する
+    /// @brief 加速時には広角化を少し相殺し、画面端では巡航時の投影倍率の 94% を目標にする
     float camera_arm() const
     {
         const float edge = std::clamp((std::abs(cx) - .4f) / .6f, 0.f, 1.f);
         const float lower = std::clamp(-cy, 0.f, 1.f);
         const float weight = 1.f - (1.f - edge * edge) * (1.f - lower * lower);
-        const float edgeArm = k_cruiseArm * std::tan(29.f * k_rad) / (.80f * view.tangent);
-        return std::lerp(k_cruiseArm, edgeArm, weight);
+        const float edgeArm = k_cruiseArm * std::tan(29.f * k_rad) / (k_edgeScale * view.tangent);
+        return std::lerp(k_cruiseArm - .86f * thrust, edgeArm, weight);
     }
 
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
@@ -259,8 +271,18 @@ struct Flight
         const float edgeY = frameY > 0 ? .41f : .67f;
         // 旋回の内側の翼が下端の計器に入らないよう、追従済みの傾きに応じて構図を少し上げる
         const float tilt = cameraBank / k_cameraRoll;
-        const float lift = .055f * tilt * tilt;
-        const float height = span * (std::lerp(k_cruiseY - vertical, edgeY, std::abs(frameY)) - lift - .5f);
+        const float lift = (.055f + .033f * cx * cx) * tilt * tilt;
+        const float rise = vertical + .018f * heave;
+        // 斜め下降の終端でも左右の計器より上に翼を収める
+        const float sideWeight = std::clamp((std::abs(cx) - .27f) * 2.f, 0.f, 1.f);
+        const float downWeight = std::clamp(-cy * 1.6f, 0.f, 1.f);
+        // 端で視点が正面を向いた後は余白を戻し、照準より下に尾部を残す
+        // 切り返しの瞬間に横速度がゼロを通っても、傾いた翼のための余白は維持する
+        const float motion = std::min(1.f, 4.f * cxRate * cxRate + 16.f * tilt * tilt);
+        const float drift = motion * (2 - motion) * (1.f - frameX * frameX);
+        const float clearance = .032f + .095f * drift + .024f * std::abs(heave);
+        const float margin = clearance * sideWeight * sideWeight * (3 - 2 * sideWeight) * downWeight;
+        const float height = span * (std::lerp(k_cruiseY - rise, edgeY, std::abs(frameY)) - lift - margin - .5f);
         const float side = span * k_aspect * lateral;
         frame_limits(arm, side, height, g.fov);
         // 回転後の視点から機体を同じ画面位置に収め、その経路に沿って壁を検査する
@@ -322,7 +344,9 @@ struct Flight
         // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
         const float turn = x * g.x > 0 ? x * (1.f - limit_weight(g.x / limits.x)) : x;
         const float targetBank = -k_maxBank * (.72f * turn + .28f * vx / sx);
-        g.bank = track(g.bank, bankRate, targetBank, 18.f, 300.f, 3800.f, dt);
+        // 中立への復帰だけを弱い減衰にし、反転入力の応答と最大傾斜を維持する
+        const float damping = std::abs(targetBank) < 2.f ? .62f : 1.f;
+        g.bank = track(g.bank, bankRate, targetBank, 18.f, 300.f, 3800.f, dt, damping);
         if (std::abs(targetBank) < .001f && std::abs(g.bank) < .005f && std::abs(bankRate) < .05f)
             g.bank = bankRate = 0;
         g.x = nextX;

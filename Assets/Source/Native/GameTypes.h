@@ -82,7 +82,9 @@ enum class Shape
     Outlet,
     RockLeft,
     RockRight,
-    Landscape
+    Landscape,
+    JetLight,
+    JetHeat
 };
 enum class Tint
 {

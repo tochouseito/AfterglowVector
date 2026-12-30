@@ -45,11 +45,12 @@ class StageView
             "Ace",       "Ship",     "Logo",      "TitleLight", "TitleWave", "Hangar",  "FlightDeck", "Lift",
             "LaunchBay", "Gate",     "Tug",       "Rolling",    "Gear",      "Inlet",   "Intake",     "FlightHall",
             "Depot",     "Conduit",  "Airlock",   "Bulkhead",   "Generator", "Reactor", "Assembly",   "Spillway",
-            "Outlet",    "RockLeft", "RockRight", "Landscape"};
+            "Outlet",    "RockLeft", "RockRight", "Landscape", "JetLight", "JetHeat"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         const bool persistent =
-            shape == Shape::Line || shape == Shape::Player || shape == Shape::PlayerB || shape == Shape::PlayerC;
+            shape == Shape::Line || shape == Shape::Player || shape == Shape::PlayerB || shape == Shape::PlayerC ||
+            shape == Shape::JetLight || shape == Shape::JetHeat;
         const int layer = persistent ? ScenePlan::k_main : m_layer;
         auto &pool = m_pools[layer][{shape, tint}];
         if (pool.used == pool.objects.size())
@@ -68,7 +69,8 @@ class StageView
             pool.objects.push_back(object.try_value()->handle());
         }
         auto obj = cue::script::require(root.resolve(pool.objects[pool.used++]));
-        cue::script::require(obj.set_transform(transform(p, size, angles)));
+        // 描画だけを視点基準にし、長い空域でも屈折用の逆 ViewProjection の精度を保つ
+        cue::script::require(obj.set_transform(transform(offset(p, m_view.eye, -1), size, angles)));
         if (a_light)
         {
             cue::script::require(obj.set_material_float(0, "Strength", a_light->alpha));
@@ -76,6 +78,42 @@ class StageView
             if (!a_light->wave)
                 cue::script::require(obj.set_material_color(0, "LightColor", {rgb.x, rgb.y, rgb.s, 1}));
         }
+    }
+
+    /// @brief 白い芯から後方へ半透明の外炎を重ね、排気口の後ろだけ背景を屈折させる
+    void draw_exhaust(Object a_root, V a_nozzle, V a_axis, JetFlame a_flame, const Game &a_game)
+    {
+        const float power = a_flame.boost;
+        const float length = a_flame.length;
+        const float pulse = std::sin(a_game.world * 29.f + a_nozzle.x);
+        const V tip = offset(a_nozzle, a_axis, -.94f * length);
+        const float depth = m_view.project(tip).depth;
+        if (depth < 2.f)
+            return;
+        const float reach = std::min(2.15f * power, depth - 2.f);
+        const auto light = [&](V pos, float width, float height, float alpha, V color)
+        {
+            const TitleLight glow{0, 0, 0, 0, 0, alpha, color};
+            place(a_root, Shape::JetLight, Tint::White, pos, {width, height, .001f}, angles(), &glow);
+        };
+        const V warm = a_game.special ? V{.12f, .86f, 1.9f} : V{1.9f, .52f, .085f};
+        const V core = offset(tip, m_view.forward, -.06f);
+        const float size = a_flame.width * (1.f + .14f * power);
+        light(core, 6 * size, 6 * size, .23f + .32f * power, warm);
+        light(core, 2.5f * size, 2.5f * size, .84f + .1f * power, {2.f, 1.84f, 1.41f});
+        light(core, (4 + 3 * power) * size, .39f * size, .19f + .5f * power, {1.7f, 1.6f, 1.36f});
+        if (power < .03f)
+            return;
+        for (int i = 1; i <= 3; ++i)
+        {
+            const float t = i / 3.f;
+            const V pos = offset(tip, a_axis, -t * reach * (.96f + .04f * pulse));
+            const float w = size * (2.75f - t);
+            light(pos, w, w, power * (.64f - .43f * t), {.49f, .42f + .32f * (1 - t), 1.95f});
+        }
+        const V wake = offset(tip, a_axis, -reach * .8f);
+        const float radius = .55f + .48f * power + .07f * pulse;
+        place(a_root, Shape::JetHeat, Tint::White, wake, {radius, radius, radius});
     }
 
     /// @brief 空母の照明とモデルを一緒に空域へ配置する
@@ -293,7 +331,7 @@ class StageView
         if (hangar || launch)
             deck.camera(m_view, m_fov, pose, s.flight.view, g.fov);
         auto camera = cue::script::require(root.find_by_name("Camera"));
-        cue::script::require(camera.set_transform(transform(m_view.eye, {1, 1, 1}, angles())));
+        cue::script::require(camera.set_transform(transform({}, {1, 1, 1}, angles())));
         cue::script::require(camera.set_camera({m_fov * k_rad, .08f, 3500}));
         cue::script::require(camera.set_main_camera());
         if (hangar || launch)
@@ -354,6 +392,8 @@ class StageView
                 for (float side : {-1.f, 1.f})
                 {
                     const V nozzle = JetMounts::point(p, body, mounts.nozzle, side);
+                    if (g.page == Page::Fly)
+                        draw_exhaust(root, nozzle, body.forward, flame, g);
                     flame.draw(nozzle, body.forward, rot, g.special ? Tint::Cyan : Tint::Orange,
                                [&](Shape shape, Tint tint, V pos, V size, V angles)
                                { place(root, shape, tint, pos, size, angles); });

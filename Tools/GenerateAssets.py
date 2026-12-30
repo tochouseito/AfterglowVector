@@ -631,6 +631,52 @@ def logo_plate(mat):
     return model
 
 
+def engine_lights(root):
+    # 常駐シーンに噴射口ごとの発光板と陽炎を確保し、空域をまたいでも同じ実体を動かす。
+    effect = asset_id("effect/JetHeat")
+    emitter = """name=JetHeat
+count=1
+lifetime=0.23
+speed=0
+size=1.1
+color=0,0,0,0.68
+startDelay=0
+emissionDuration=0.23
+emissionRate=0
+loop=true
+blend=additive
+renderMode=sprite
+drag=0
+noise=0
+attractor=0
+node=1,0,emitter,1,1,1,1,0
+transform=0,0,0,0,0,0,1,1,1
+light=1,4,45
+particles=0,0,1,0,1,4,1,0,0,0,0,1,1,1
+modules=-
+simulation=0,0,0.5
+atlas=1,1,0,1
+events=0,0,1
+shape=0.3,2,0,4,1
+surface=0,0.24,0
+budget=0,0,0,0,0"""
+    put(root / "Effects/JetHeat.cuefx",
+        f"formatVersion=7\nassetId={effect}\ntype=Effect\nemitterCount=1\n"
+        + "".join(f"emitter.0.{line}\n" for line in emitter.splitlines()))
+    path = root / "Scenes/Main.cuescene"
+    text = path.read_text(encoding="utf-8")
+    for prefix, count, component in (
+            ("JetLight_", 12, "mesh.assetId=" + asset_id("mesh/TitleLight")),
+            ("JetHeat_White_", 2, f"effect.assetId={effect}\neffect.playOnStart=true")):
+        for i in range(count):
+            label = prefix + str(i)
+            if f"\nname={label}\n" not in text:
+                text += (f"\n[object {asset_id('object/' + label)}]\nname={label}\nactive=true\n"
+                         "transform.position=0,0,4000\ntransform.rotation=0,0,0,1\ntransform.scale=1,1,1\n"
+                         f"{component}\n")
+    put(path, text)
+
+
 def title_lights(root):
     scene_path = root / "Scenes/Title.cuescene"
     text = scene_path.read_text(encoding="utf-8")
@@ -814,6 +860,7 @@ def title_logo(root, art=None):
     scene(root)
     hangar(root, art)
     title_lights(root)
+    engine_lights(root)
     # 原画をそのまま格納する。素材を持たない単体ビルドは線画のロゴに戻せる。
     png = (art or PROJECT.parent / "AfterglowVectorAssets" / "Art") / "HUD/AfterglowVectorLogo.png"
     if not png.is_file():

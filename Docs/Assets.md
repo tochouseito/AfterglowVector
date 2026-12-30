@@ -56,6 +56,10 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 光芒は `TitleLight` を最大12枚、波面は `TitleWave` を最大2枚使います。いずれもカメラ正面の板で、透明度をグラフで計算します。START 後は黒いフェードで格納庫に切り替えます。従来の `TitleRefraction.cuefx` は既存データとの互換性のため登録のみ行います。
 
+### 飛行時の噴射（#56）
+
+`Tools/GenerateAssets.py` の `engine_lights` が `Scenes/Main.cuescene` に発光板12枚と陽炎2個を登録します。発光板は `TitleLight` のモデルとマテリアルを共有し、左右の排気口で各6枚まで使用します。陽炎は `Effects/JetHeat.cuefx` で再生します。制作素材版では素材側の同名ブランチからこの2ファイルを揃えてください。公開用の簡易モデル版は通常のビルド時に生成します。
+
 ## 空母の格納庫
 
 04B「地下基地」（内部ID 6）は `Tools/CoastalBase.py` と `Assets/Source/Native/BaseRoute.h` の節点から両岸・基地の断面を組み立てます。入口 1,750 m から出口 11,750 m までは 1 km ごとの10区画です。両端の外景を含む12モデルに岩扉の左右2モデルを加えました。変更した `Inlet`、`Outlet`、`RockLeft`、`RockRight` と `Stage06_Tunnel.cuescene` は素材側 #38 で揃えます。シーン ID とファイル名は旧版から維持しています。既存の機体・材質を再利用しています。

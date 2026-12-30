@@ -116,6 +116,10 @@ if ($LocalArt) {
 
 # 旧データと新しい Script が混在したまま START で失敗するのを防ぐ。
 $dataRoot = if ($LocalArt) { Join-Path $source 'Content' } else { Join-Path $source 'Assets/Content' }
+if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Effects/JetHeat.cuefx')) -or
+    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Main.cuescene') -Pattern '^name=JetLight_11$' -Quiet)) {
+    Write-Warning '噴射光と陽炎のデータが古いため、素材側の #56 を同期してください。'
+}
 if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Materials/BayDeck.cuemat')) -or
     -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Carrier.cuescene') -Pattern '^name=LaunchBay_White_0$' -Quiet)){
     throw '格納庫のデータが古いため、素材側の #33 を同期するか --hangar-only で再生成してください。'
