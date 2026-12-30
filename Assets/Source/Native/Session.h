@@ -63,25 +63,39 @@ struct Session
         g.timer = idle;
     }
 
-    void stage(int a_number)
+    void stage(int a_number, bool a_continuous = false, float a_carry = 0)
     {
+        g.clearedStage = a_continuous ? g.stage : 0;
         g.stage = a_number;
         g.stageBaseline = g.points;
         g.length = k_length[a_number];
-        g.s = g.x = g.y = g.roll = g.bank = g.world = 0;
+        g.s = a_carry;
         g.hp = std::min(g.armor, g.hp + (g.armor + 3) / 4);
         g.ammo = 12;
-        g.speed = k_cruise;
-        g.fov = 58;
-        g.aimX = g.aimY = .5f;
+        if (!a_continuous)
+        {
+            g.x = g.y = g.roll = g.bank = g.world = 0;
+            g.invincible = g.damageTime = 0;
+            g.speed = k_cruise;
+            g.fov = 58;
+            g.aimX = g.aimY = .5f;
+            flight = {};
+        }
         g.hit = g.guided = g.terrainHit = false;
         g.rings = g.terrainDamage = 0;
-        g.invincible = g.damageTime = g.terrainWarning = g.radioTime = g.noticeTime = 0;
-        flight = {};
+        g.terrainWarning = g.radioTime = g.noticeTime = 0;
         guidance = {};
         course.reset();
         combat.reset(g);
         flight.camera(g, course, 0);
+        if (a_continuous)
+        {
+            // 操縦中のロール、射撃入力、カメラの追従状態を保ったまま評価を伝える。
+            g.notice = std::string("0") + std::to_string(g.clearedStage) + "  CLEAR    /    " + k_rank[g.rank] + "   " +
+                       std::to_string(g.grade) + " pt";
+            g.noticeTime = 3;
+            return;
+        }
         page(g.debugPlay ? Page::Fly : (a_number == 1 || g.practice ? Page::Launch : Page::Transit));
     }
     void begin(bool a_retry = false)
@@ -105,9 +119,11 @@ struct Session
     {
         return g.grade >= 60 && g.mission == 2 ? 1 : 2;
     }
-    void finish()
+    void finish(float a_carry)
     {
-        g.special = false;
+        const int next = g.next_flight();
+        if (!next || g.lives == 0)
+            g.special = false;
         if (g.mission != 2)
             g.mission = 3;
         g.enemies.clear();
@@ -126,7 +142,10 @@ struct Session
         g.grade = static_cast<int>(grade);
         g.rank = rank(grade);
         sum += grade;
-        page(Page::Clear);
+        if (next)
+            stage(next, true, a_carry);
+        else
+            page(Page::Clear);
     }
     void fly(Input i, float real)
     {
@@ -184,7 +203,7 @@ struct Session
             }
         }
         if (g.lives <= 0 || g.s >= g.length)
-            finish();
+            finish(std::max(0.f, before.s + g.speed * dt - g.length));
     }
     void settings(Input i, int horizontal, int vertical)
     {

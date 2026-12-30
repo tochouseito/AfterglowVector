@@ -23,7 +23,7 @@ class Director : public cue::Behaviour
     SceneStream::State m_sceneState{SceneStream::State::Ready};
     bool m_replay{};
     int m_frame{};
-    bool m_screenShot{};
+    bool m_screenShot{}, m_joinShot{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -38,6 +38,18 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
+        if (count == 3 && name[0] == 'J' && (name[1] == '4' || name[1] == '6'))
+        {
+            auto &s = m_session;
+            s.g.route = 2;
+            s.stage(name[1] - '0');
+            s.page(Page::Fly);
+            s.g.s = s.g.length - 800;
+            s.combat.seek(s.g);
+            s.flight.camera(s.g, s.course, 0);
+            m_joinShot = true;
+            return true;
+        }
         if (count == 7 && name[0] == 'B')
         {
             int distance = 0;
@@ -263,10 +275,25 @@ class Director : public cue::Behaviour
             else if (m_replay && !m_screenShot)
             {
                 Input demo{};
-                demo.gun = m_frame >= 470;
-                demo.missile = m_frame >= 455 && m_frame % 45 == 5;
-                demo.rightRoll = m_frame >= 500 && m_frame % 210 == 157;
-                demo.leftRoll = m_frame >= 500 && m_frame % 210 == 52;
+                if (m_joinShot)
+                {
+                    float target = 0;
+                    if (g.stage == 6 && g.s >= 5500 && g.s < 7070)
+                        target = g.s < 6070 ? -4.f : g.s < 6570 ? 4.f : -4.f;
+                    if (g.stage == 6 && g.s > 11950 && g.s < 12740)
+                        target = g.s < 12340 ? -4.f : 4.f;
+                    demo.x = std::clamp((target - g.x - .09f * s.flight.vx) / 5.f, -.74f, .74f);
+                    demo.gun = !g.enemies.empty();
+                    demo.missile = m_frame % 24 == 0;
+                    demo.throttle = g.stage == 6 ? 1.f : 0.f;
+                }
+                else
+                {
+                    demo.gun = m_frame >= 470;
+                    demo.missile = m_frame >= 455 && m_frame % 45 == 5;
+                    demo.rightRoll = m_frame >= 500 && m_frame % 210 == 157;
+                    demo.leftRoll = m_frame >= 500 && m_frame % 210 == 52;
+                }
                 ++m_frame;
                 s.update(demo, 1.f / 60);
             }

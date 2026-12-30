@@ -178,8 +178,8 @@ struct Game
     float hangarRemaining{};
     bool imageLogo{};
     Page page{Page::Title}, previous{Page::Title};
-    int cursor{}, craft{}, stage{2}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{}, stageBaseline{},
-        best{};
+    int cursor{}, craft{}, stage{2}, clearedStage{}, route{}, lives{3}, hp{100}, armor{100}, ammo{12}, points{},
+        stageBaseline{}, best{};
     int combo{}, maxCombo{}, kills{}, spawned{}, mission{}, progress{}, goal{}, successes{}, rings{}, rank{}, grade{},
         totalGrade{};
     // mission は 0 未発令、1 進行中、2 成功、3 失敗。rank は S=0..D=4
@@ -203,6 +203,14 @@ struct Game
     bool single_stage() const
     {
         return practice || debugPlay;
+    }
+
+    /// @brief 操縦を継続する接続だけを返す。単独出撃では必ずリザルトへ進む
+    int next_flight() const
+    {
+        if (single_stage())
+            return 0;
+        return stage == 4 ? 6 : stage == 6 ? 7 : 0;
     }
 
     float hud_opacity() const

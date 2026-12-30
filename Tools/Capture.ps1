@@ -5,6 +5,7 @@ param(
     [Parameter(ParameterSetName='Stage')][ValidateRange(0,7)][int]$Stage = 2,
     [ValidateRange(1,3600)][int]$Frames = 415,
     [switch]$LocalArt,
+    [Parameter(ParameterSetName='Join',Mandatory)][ValidateSet(4,6)][int]$JoinFrom,
     [Parameter(ParameterSetName='Base',Mandatory)][ValidateRange(0,13500)][int]$BaseDistance,
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
     [Parameter(ParameterSetName='Menu')][ValidateRange(0,9999)][int]$MenuTick,
@@ -27,6 +28,10 @@ $mode="$Stage"
 if($PSCmdlet.ParameterSetName -eq 'Base'){
     $mode='B{0:D5}' -f $BaseDistance
     $base=Join-Path $source "Intermediate/Base-$mode"
+}
+elseif($PSCmdlet.ParameterSetName -eq 'Join'){
+    $mode="J$JoinFrom"
+    $base=Join-Path $source "Intermediate/Join-$mode-$Frames"
 }
 elseif($TitleTick -ge 0){
     $mode='T{0:D4}' -f $TitleTick

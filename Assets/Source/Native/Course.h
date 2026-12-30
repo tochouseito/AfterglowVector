@@ -283,7 +283,8 @@ class Course
         case 6:
             return route(k_basePath, a_s);
         case 7:
-            return route({{0, 38, 0}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}}, a_s);
+            return route({{0, 38, 0}, {0, 38, 150}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}},
+                         a_s);
         default:
             return {0, 0, a_s};
         }
@@ -447,6 +448,8 @@ class Course
         {
             const int i = first + j;
             const float s = 96.f * i;
+            if (s > k_length[4] - 350)
+                break;
             const float side = i % 2 ? -1.f : 1.f;
             const float x = side * (120 + 94 * variation(i));
             constexpr float y = -53.f;
@@ -583,6 +586,8 @@ class Course
         for (int i = first; i < first + 4; ++i)
         {
             const float z = 128.f * i + 30;
+            if (z > k_length[4] - 350)
+                break;
             const bool cloud = visibility(4, z) < 200;
             const float x = i % 2 ? -1.f : 1.f;
             a_draw(Shape::Ball, Tint::White, {x * (cloud ? 82 : 130), cloud ? 15.f : -40.f, z}, {100, 94, 125}, {});
@@ -591,6 +596,8 @@ class Course
         for (int i = first; i < first + 6; ++i)
         {
             const float z = 128.f * i;
+            if (z > k_length[4] - 350)
+                break;
             for (float side : {-1.f, 1.f})
             {
                 a_draw(Shape::Box, Tint::Gold, {side * 34, -10, z}, {.7f, 5, .7f}, {0, 0, side * 20});
@@ -680,6 +687,8 @@ class Course
             break;
         case 4:
             draw_clouds(a_g, a_draw);
+            if (a_g.s > 9600)
+                a_draw(Shape::Box, Tint::Sea, {0, -center(4, a_g.s).y - 2, a_g.s}, {5400, 4, 5400}, {});
             break;
         case 6:
             draw_base(a_g, a_draw);

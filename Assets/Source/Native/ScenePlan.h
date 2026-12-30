@@ -49,7 +49,11 @@ struct ScenePlan
         else
         {
             current = area(g.stage);
-            if (!g.single_stage() && g.stage < 7 && g.length > 0 && g.s >= g.length - 1500)
+            if (g.stage == 7 && g.clearedStage == 6 && g.s < 400)
+                wanted[area(6)] = true;
+            if (g.next_flight() && g.s >= g.length - 3600)
+                wanted[area(g.next_flight())] = true;
+            else if (!g.single_stage() && g.stage < 7 && g.length > 0 && g.s >= g.length - 1500)
             {
                 if (g.stage == 2)
                 {

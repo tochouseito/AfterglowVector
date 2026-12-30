@@ -135,7 +135,9 @@ struct Pilot
         const int begin = frames;
         const bool guide = !a_skipMission && stage >= 2 && stage <= 6;
         const int startSuccesses = g.successes;
-        while (g.page == Page::Fly || g.page == Page::Respawn)
+        bool guided = false;
+        int mission = 0;
+        while (g.stage == stage && (g.page == Page::Fly || g.page == Page::Respawn))
         {
             assert(frames - begin < 60 * 260);
             if (g.page == Page::Respawn)
@@ -144,8 +146,20 @@ struct Pilot
             {
                 const bool window = stage == 2 ? g.s > 1650 && g.s < 2900 : g.s > 3700 && g.s < 5200;
                 const bool skip = (a_skipMission && window) || (a_skipBoss && g.s > 9700);
+                guided = g.guided && g.rings == 3;
+                mission = g.mission;
                 fly(!skip);
             }
+        }
+        if (g.stage != stage)
+        {
+            assert(!g.single_stage() && (stage == 4 || stage == 6));
+            assert(g.page == Page::Fly && g.stage == (stage == 4 ? 6 : 7) && g.s < 3);
+            assert(g.clearedStage == stage && g.noticeTime > 0 && g.points >= points + 2000);
+            assert(guided == guide && mission == (a_skipMission ? 3 : 2));
+            assert(g.successes == startSuccesses + (a_skipMission ? 0 : 1));
+            assert(g.shots.empty() && g.enemies.empty() && g.grade >= 0 && g.grade <= 100);
+            return;
         }
         std::printf("craft=%d stage=%d route=%d mission=%d score=%d hp=%d life=%d ring=%d kills=%d/%d page=%d\n",
                     g.craft, g.stage, g.route, g.mission, g.points, g.hp, g.lives, g.rings, g.kills, g.spawned,
@@ -185,6 +199,8 @@ void campaign(int a_craft, int a_route, bool a_automatic, bool a_skipMission = f
         p.clear(missed, stage == 7 && a_skipBoss);
         if (stage == 7)
             break;
+        if (stage == 4 || stage == 6)
+            continue;
         const int score = g.points, lives = g.lives;
         const int healed = std::min(g.armor, g.hp + (g.armor + 3) / 4);
         const float gauge = g.gauge;
@@ -562,6 +578,47 @@ void canyon_timing()
 }
 } // namespace
 
+/// @brief 閃航中のロールと視点、境界を越えた距離が次の面に引き継がれる
+void check_handoff()
+{
+    using Plan = av::ScenePlan;
+    for (int stage : {4, 6})
+    {
+        av::Session s;
+        auto &g = s.g;
+        s.stage(stage);
+        s.page(Page::Fly);
+        g.s = g.length - 3300;
+        const int next = stage == 4 ? 6 : 7;
+        assert(Plan(g).wanted[Plan::area(next)] && !Plan(g).required[Plan::area(next)]);
+        g.s = g.length - .25f;
+        s.combat.seek(g);
+        g.speed = 135;
+        g.hp = 45;
+        g.x = 2;
+        g.y = 1;
+        g.gauge = 80;
+        g.special = true;
+        g.world = 20;
+        s.flight.camera(g, s.course, 0);
+        auto eye = s.flight.view.eye;
+        Input in{};
+        in.x = .6f;
+        in.rightRoll = true;
+        in.throttle = 1;
+        s.update(in, 1.f / 60);
+        assert(g.stage == next && g.page == Page::Fly && g.s > .4f && g.s < .5f);
+        assert(g.special && g.gauge < 80 && g.speed > 135 && g.world > 20 && g.hp == 70);
+        assert(g.roll != 0 && g.bank < 0 && g.x > 2 && g.y == 1 && s.flight.vx > 0);
+        assert(std::abs(s.flight.view.eye.x - eye.x) < .1f && std::abs(s.flight.view.eye.y - eye.y) < .1f);
+        assert(std::abs(s.flight.view.eye.s + av::k_length[stage] - eye.s - .68f) < .01f);
+        assert(g.stageBaseline == g.points && g.points >= 2000 && g.successes == 0);
+        assert(Plan(g).wanted[Plan::area(stage)] == (stage == 6));
+        g.s = 405;
+        assert(!Plan(g).wanted[Plan::area(stage)]);
+    }
+}
+
 /// @brief 先読みと必須シーンを区別し、分岐確定まで両方の候補を保持する
 void check_streaming()
 {
@@ -608,6 +665,7 @@ int main()
         campaign(craft, 2, craft == 0, craft == 0);
     }
     campaign(2, 1, false, false, true);
+    check_handoff();
     check_streaming();
     guidance_points();
     canyon_timing();

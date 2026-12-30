@@ -295,6 +295,30 @@ class StageView
         s.course.draw(g, draw);
         if (launch)
             return;
+
+        // 隣接空域は現在の原点から描き、海面だけは両方に重ねない。
+        const int next = g.next_flight();
+        if (next && g.s >= g.length - 2000 && m_stream.instance(ScenePlan::area(next)).world)
+        {
+            Game preview;
+            preview.stage = next;
+            preview.length = k_length[next];
+            m_layer = ScenePlan::area(next);
+            s.course.draw(preview,
+                          [&](Shape type, Tint tint, V pos, V size, V rot = V{})
+                          {
+                              if (tint != Tint::Sea)
+                                  place(root, type, tint, offset(absolute(next, pos), {0, 0, g.length}), size, rot);
+                          });
+            m_layer = ScenePlan::area(g.stage);
+        }
+        if (g.stage == 7 && g.clearedStage == 6 && g.s < 400 && m_stream.instance(ScenePlan::area(6)).world)
+        {
+            m_layer = ScenePlan::area(6);
+            place(root, Shape::Outlet, Tint::White, offset(Course::center(6, 12250), {0, 0, -k_length[6]}),
+                  {1000, 1000, 1000});
+            m_layer = ScenePlan::area(g.stage);
+        }
         for (auto &e : g.enemies)
             enemy(root, g, e);
         if (g.page != Page::Respawn && (g.invincible <= .5f || int(12 * g.world) % 3 != 0))
