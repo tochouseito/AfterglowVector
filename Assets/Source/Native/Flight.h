@@ -58,6 +58,43 @@ struct Flight
     int direction{};
     View view{};
 
+    /// @brief 入力中の速度と、離した後に減速できる時間を軸ごとに保持する
+    struct ReticleAxis
+    {
+        static constexpr float k_brakeTime = .10f;
+        float speed{}, remaining{};
+
+        /// @brief 直接入力を優先し、無入力時だけ速度を二次曲線でゼロまで落とす
+        float advance(float a_position, float a_speed, float a_range, float a_real)
+        {
+            if (a_real <= 0)
+                return a_position;
+            if (a_speed != 0)
+            {
+                // 短いタップで大きく滑らないよう、同方向に押した時間だけ余韻を与える
+                remaining = std::min(k_brakeTime, (speed * a_speed > 0 ? remaining : 0.f) + a_real);
+                speed = a_speed;
+                a_position += speed * a_real;
+            }
+            else if (remaining > 0)
+            {
+                // v(t) = v0 (1 - t/T)^2 を区間積分し、停止距離を更新頻度に依存させない
+                const float step = std::min(remaining, a_real);
+                const float t = step / remaining;
+                a_position += speed * step * (1 - t + t * t / 3);
+                speed *= (1 - t) * (1 - t);
+                remaining -= step;
+            }
+            if (a_position <= .5f - a_range || a_position >= .5f + a_range)
+            {
+                *this = {};
+                return std::clamp(a_position, .5f - a_range, .5f + a_range);
+            }
+            return a_position;
+        }
+    };
+    ReticleAxis aimHorizontal{}, aimVertical{};
+
     static constexpr float k_rangeX = .18f, k_rangeY = .22f;
     static constexpr float k_rateX = k_rangeX / .50f, k_rateY = k_rangeY / .375f;
 
@@ -138,8 +175,8 @@ struct Flight
     {
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
-        g.aimX = std::clamp(g.aimX + x * k_rateX * a_real, .5f - k_rangeX, .5f + k_rangeX);
-        g.aimY = std::clamp(g.aimY - y * k_rateY * a_real, .5f - k_rangeY, .5f + k_rangeY);
+        g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_rangeX, a_real);
+        g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_rangeY, a_real);
         const V limits = Course::flight_limits(g.stage);
         const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
         const float targetY = (.5f - g.aimY) * limits.y / k_rangeY;

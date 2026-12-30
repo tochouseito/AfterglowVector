@@ -627,7 +627,50 @@ void canyon_timing()
 }
 } // namespace
 
-/// @brief 照準を離した後も位置を保ち、自機だけが遅れて追いつくことを検査する
+/// @brief タップ、切り返し、可動端での停止と異なる実時間刻みでの停止距離を検査する
+void check_reticle_braking()
+{
+    using Axis = av::Flight::ReticleAxis;
+    constexpr float rate = av::Flight::k_rateX;
+    constexpr float range = av::Flight::k_rangeX;
+    for (int hz : {30, 60, 120, 144})
+    {
+        Axis axis;
+        const float dt = 1.f / hz;
+        float x = .5f;
+        for (int i = 0; i < hz / 3; ++i)
+            x = axis.advance(x, rate, range, dt);
+        const float release = x;
+        float delta = rate * dt;
+        for (int i = 0; i < hz; ++i)
+        {
+            const float next = axis.advance(x, 0, range, dt);
+            assert(next >= x && next - x <= delta + 1.e-7f);
+            if (i == 0)
+                assert(next > x && next - x < delta);
+            delta = next - x;
+            x = next;
+        }
+        assert(std::abs(x - release - .012f) < 1.e-6f);
+        assert(axis.advance(x, 0, range, dt) == x);
+
+        Axis tap;
+        const float end = tap.advance(.5f, rate, range, dt);
+        const float stop = tap.advance(end, 0, range, .2f);
+        assert(std::abs(stop - end - rate * dt / 3) < 1.e-6f);
+    }
+    Axis axis;
+    float x = axis.advance(.5f, rate, range, .1f);
+    x = axis.advance(x, 0, range, .02f);
+    assert(axis.advance(x, 0, range, 0) == x);
+    const float reversed = axis.advance(x, -rate, range, .01f);
+    assert(std::abs(reversed - (x - rate * .01f)) < 1.e-6f);
+    x = axis.advance(.64f, rate, range, .1f);
+    x = axis.advance(x, 0, range, .08f);
+    assert(x == .5f + range && axis.speed == 0 && axis.remaining == 0);
+}
+
+/// @brief 斜め入力を離すと減速して止まり、その位置へ自機が追いつくことを検査する
 void check_reticle_flight()
 {
     for (int hz : {30, 60, 120})
@@ -645,11 +688,21 @@ void check_reticle_flight()
             input.y = .6f;
             for (int i = 0; i < hz / 5; ++i)
                 flight.move(g, input, course, dt, dt);
-            const float x = g.aimX, y = g.aimY, sign = invert ? -1.f : 1.f;
-            assert(std::abs(x - .5576f) < .0001f && std::abs(y - (.5f - sign * .0704f)) < .0001f);
-            const float targetX = 22 * .32f, targetY = 10 * .32f;
-            assert(g.x > 0 && g.x < targetX && g.y * sign > 0 && g.y * sign < targetY);
+            const float sign = invert ? -1.f : 1.f;
+            assert(std::abs(g.aimX - .5576f) < .0001f && std::abs(g.aimY - (.5f - sign * .0704f)) < .0001f);
+            assert(g.x > 0 && g.x < 22 * .32f && g.y * sign > 0 && g.y * sign < 10 * .32f);
             const float before = g.x;
+            for (int i = 0; i < hz / 10; ++i)
+            {
+                const float lastX = g.aimX, lastY = g.aimY;
+                flight.move(g, {}, course, dt, dt);
+                assert(g.aimX > lastX && (lastY - g.aimY) * sign > 0);
+            }
+            const float x = g.aimX, y = g.aimY;
+            const float fraction = .32f * (1 + 1.f / 6);
+            assert(std::abs(x - (.5f + .18f * fraction)) < .00001f);
+            assert(std::abs(y - (.5f - sign * .22f * fraction)) < .00001f);
+            const float targetX = 22 * fraction, targetY = 10 * fraction;
             for (int i = 0; i < hz * 2; ++i)
             {
                 flight.move(g, {}, course, dt, dt);
@@ -969,6 +1022,7 @@ int main()
     }
     campaign(2, 1, false, false, true);
     mixed_routes();
+    check_reticle_braking();
     check_reticle_flight();
     check_manual_flight();
     check_canyon_flight();
