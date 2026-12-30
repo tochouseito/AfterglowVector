@@ -107,11 +107,13 @@ struct Pilot
         in.missile = a_fire && (frames % 24 == 0);
         const float remaining = g.length - g.s;
         const bool rings = a_guide && g.mission == 2 && g.stage >= 2 && g.stage <= 6 && remaining <= 1500;
-        const float target = rings ? (remaining > 1200 ? -4.f : (remaining > 800 ? 4.f : 0.f)) : 0.f;
+        const auto gap = av::Course::bypass(g.stage, g.s);
+        in.y = std::clamp((gap.y - g.y - .09f * session.flight.vy) / 3.f, -1.f, 1.f);
+        const float target = gap.s ? gap.x : rings ? (remaining > 1200 ? -4.f : (remaining > 800 ? 4.f : 0.f)) : 0.f;
         const float correction = target - g.x - (g.x - previousX) * 5.f;
         if (std::abs(correction) > 0.2f)
             in.x = std::clamp(correction / 5.f, -1.f, 1.f);
-        if (!rings && frames - lastRoll > 86 && !g.special)
+        if (!rings && !gap.s && frames - lastRoll > 86 && !g.special)
         {
             for (const auto &shot : g.shots)
             {
@@ -125,6 +127,8 @@ struct Pilot
             }
         }
         step(in);
+        if (gap.s)
+            assert(!g.terrainHit);
     }
 
     /// @brief プレイ入力だけで終端に到達し、敵弾や得点の持ち越しを検査する
@@ -578,6 +582,42 @@ void canyon_timing()
 }
 } // namespace
 
+/// @brief 最高速で回避指示に従ったとき、各機体が全開口を通りカメラも追従できることを検査する
+void check_base_flight()
+{
+    for (int craft = 0; craft < 3; ++craft)
+    {
+        for (int hz : {30, 60, 120})
+        {
+            av::Game g;
+            av::Course course;
+            av::Flight flight;
+            g.craft = craft;
+            g.stage = 6;
+            g.s = 3100;
+            g.length = av::k_length[6];
+            g.speed = av::k_top[craft];
+            const float dt = 1.f / hz;
+            float left = 0, right = 0, dive = 0, climb = 0;
+            while (g.s < 11600)
+            {
+                const auto gap = av::Course::bypass(6, g.s);
+                Input input{};
+                input.throttle = 1;
+                input.x = std::clamp((gap.x - g.x - .09f * flight.vx) / 5.f, -.74f, .74f);
+                input.y = std::clamp((gap.y - g.y - .09f * flight.vy) / 3.f, -.9f, .9f);
+                flight.move(g, input, course, dt, dt);
+                assert(!g.terrainHit && flight.distance > 17.99f);
+                left = std::min(left, flight.view.yaw);
+                right = std::max(right, flight.view.yaw);
+                dive = std::min(dive, flight.view.pitch);
+                climb = std::max(climb, flight.view.pitch);
+            }
+            assert(left < -.47f && right > .60f && dive < -.56f && climb > .65f);
+        }
+    }
+}
+
 /// @brief 閃航中のロールと視点、境界を越えた距離が次の面に引き継がれる
 void check_handoff()
 {
@@ -665,6 +705,7 @@ int main()
         campaign(craft, 2, craft == 0, craft == 0);
     }
     campaign(2, 1, false, false, true);
+    check_base_flight();
     check_handoff();
     check_streaming();
     guidance_points();

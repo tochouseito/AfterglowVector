@@ -125,9 +125,13 @@ void check_flight(int a_stage)
             game.world = game.s / speed;
             const V center = course.center(a_stage, game.s);
             assert(std::isfinite(center.x + center.y + center.s));
+            const V gap = Course::bypass(a_stage, game.s);
+            game.x = gap.x;
+            game.y = gap.y;
             course.constrain(game, dt);
             assert(!game.terrainHit);
-            assert(course.camera_distance(a_stage, {0, 0, game.s}, {0, 4, game.s - 18}) >= 17.99f);
+            const V player{game.x, game.y, game.s};
+            assert(course.camera_distance(a_stage, player, {game.x, game.y + 4, game.s - 18}) >= 17.99f);
             maxDraw = std::max(maxDraw, check_draw(course, game));
         }
     }
@@ -223,6 +227,31 @@ void check_gates()
     assert(blocked(-4));
 }
 
+/// @brief 中央での接触、退避後の安全性と遮蔽を検査する
+void check_service()
+{
+    Course course;
+    for (V gap : av::k_baseBypass)
+    {
+        course.reset();
+        Game g;
+        g.stage = 6;
+        g.s = gap.s - 100;
+        course.constrain(g, .016f);
+        assert(g.terrainWarning > 0 && !g.terrainHit);
+        assert(course.blocked(6, {0, 0, g.s}, {0, 0, gap.s + 30}));
+        assert(!course.blocked(6, {gap.x, gap.y, g.s}, {gap.x, gap.y, gap.s + 30}));
+        g.s = gap.s;
+        course.constrain(g, .016f);
+        assert(g.terrainDamage == 40 && g.terrainHit && g.x * gap.x + g.y * gap.y > 0);
+        course.constrain(g, .016f);
+        assert(!g.terrainHit && !g.terrainDamage);
+    }
+    assert(course.blocked(6, {0, 0, 3300}, {0, 0, 4080}));
+    assert(course.blocked(6, {0, 0, 4600}, {0, 0, 5200}));
+    assert(!course.blocked(6, {0, 0, 7900}, {0, 0, 9600}));
+}
+
 /// @brief 傾きと速度を変えながら進み、接触後の位置と警告時間を検査
 void check_recovery(int a_stage)
 {
@@ -256,6 +285,7 @@ int main()
     check_exit();
     check_canyon();
     check_gates();
+    check_service();
     for (float entry : {3000.f, 8000.f})
     {
         assert(Course::visibility(4, entry - 1) == 850);

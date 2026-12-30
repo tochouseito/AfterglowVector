@@ -282,6 +282,10 @@ class Director : public cue::Behaviour
                         target = g.s < 6070 ? -4.f : g.s < 6570 ? 4.f : -4.f;
                     if (g.stage == 6 && g.s > 11950 && g.s < 12740)
                         target = g.s < 12340 ? -4.f : 4.f;
+                    const V gap = Course::bypass(g.stage, g.s);
+                    if (gap.s)
+                        target = gap.x;
+                    demo.y = std::clamp((gap.y - g.y - .09f * s.flight.vy) / 3.f, -.9f, .9f);
                     demo.x = std::clamp((target - g.x - .09f * s.flight.vx) / 5.f, -.74f, .74f);
                     demo.gun = !g.enemies.empty();
                     demo.missile = m_frame % 24 == 0;

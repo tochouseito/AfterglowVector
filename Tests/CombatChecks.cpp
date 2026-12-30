@@ -96,6 +96,12 @@ void stage_checks(int a_stage, float a_speed)
             }
         }
         s.game.roll = s.game.world - lastRoll < 0.60f ? (s.game.world - lastRoll) * 600.0f : 0.0f;
+        if (a_stage == 6)
+        {
+            const auto gap = av::Course::bypass(a_stage, s.game.s);
+            s.game.x = av::approach(s.game.x, gap.x, 18 * s.frame);
+            s.game.y = av::approach(s.game.y, gap.y, 14 * s.frame);
+        }
         s.input.missile = (++frameCount % 24) == 0;
         s.step();
         if (a_stage == 7 && s.game.s > 10000 && s.game.s < 15000)

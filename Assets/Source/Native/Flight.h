@@ -54,7 +54,7 @@ struct View
 
 struct Flight
 {
-    float vx{}, vy{}, cx{}, cy{}, distance{18}, spin{}, cool{}, recover{};
+    float vx{}, vy{}, cx{}, cy{}, distance{18}, spin{}, cool{}, recover{}, routeBank{};
     int direction{};
     View view{};
 
@@ -67,12 +67,23 @@ struct Flight
         float d = a_course.camera_distance(g.stage, player, {cx, cy + 4, g.s - 18});
         distance = std::clamp(d, .5f, distance + 60 * a_dt);
         V center = Course::center(g.stage, g.s);
-        float lead = 100;
+        const bool interior = g.stage == 6 && g.s >= 2750 && g.s < 11650;
+        const float blend = std::clamp(std::min(g.s - 2750, 11650 - g.s) / 200, 0.f, 1.f);
+        float lead = interior ? std::lerp(100.f, 54.f, blend) : 100.f;
         while (lead > 20 && a_course.blocked(g.stage, player, {0, 0, g.s + lead}))
             lead -= 10;
         V line = offset(Course::center(g.stage, g.s + lead), center, -1);
         float yaw = std::atan2(line.x, lead), pitch = std::atan2(line.y, lead);
-        view.orient(yaw, pitch + .02f, g.settings.bank ? std::clamp(g.bank * .25f, -8.f, 8.f) * k_rad : 0, g.fov);
+        routeBank = 0;
+        if (interior)
+        {
+            const float ahead = Course::center(6, g.s + 95).x - center.x;
+            const float behind = center.x - Course::center(6, g.s - 95).x;
+            routeBank = blend * std::clamp((behind - ahead) * .72f, -24.f, 24.f);
+        }
+        const float limit = interior ? 10.f : 8.f;
+        const float roll = g.settings.bank ? std::clamp((g.bank + routeBank) * .25f, -limit, limit) : 0;
+        view.orient(yaw, pitch + .02f, roll * k_rad, g.fov);
         view.eye = offset(offset(center, {cx, cy + 4 * distance / 18, 0}), view.forward, -distance);
     }
 

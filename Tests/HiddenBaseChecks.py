@@ -1,4 +1,4 @@
-"""地下基地の外景メッシュから岩壁の遮蔽と飛行断面の空きを検査する。"""
+"""地下基地の生成メッシュから岩壁の遮蔽と、回避経路の空きを検査する。"""
 from pathlib import Path
 import math
 import sys
@@ -19,14 +19,24 @@ def sections(index):
             yield [points[p] for p in indices[i:i+3]]
 
 
-def check_passage(triangles, start, end):
+def check_passage(triangles, start, end, service=False):
+    def clearance(s):
+        x, y = base.center(s)
+        if service:
+            for dx, dy, z in base.BYPASS:
+                if abs(s-z) <= 15:
+                    # 通過目標の周囲に翼とロールの余裕を確保する
+                    return x+dx, y+dy, (6, 5)
+        return x, y, (28, 15)
+
+    samples = {s: clearance(s) for s in range(start, end+1)}
     # 1 m ごとの断面に対し、三角形の切断線と飛行範囲を照合する
     for tri in triangles:
         (a,b,lo), (c,d,mid), (e,f,hi) = sorted(tri, key=lambda p: p[2])
         if hi == lo:
             continue
         for s in range(max(start, math.ceil(lo)), min(end, math.floor(hi))+1):
-            x, y = base.center(s)
+            x, y, limits = samples[s]
             t = (s-lo)/(hi-lo)
             left = (a+(e-a)*t-x, b+(f-b)*t-y)
             if s < mid:
@@ -39,8 +49,12 @@ def check_passage(triangles, start, end):
                 right = (c-x, d-y)
             # 操縦範囲 ±22 m / ±10 m に翼半幅とロール時の余裕を加える
             if not any(min(left[k], right[k]) >= r or max(left[k], right[k]) <= -r
-                       for k,r in enumerate((28, 15))):
-                raise AssertionError((s, left, right))
+                       for k,r in enumerate(limits)):
+                # 斜材は外接矩形が重なるだけの場合があるため、切断線の法線でも分離を調べる
+                nx, ny = left[1]-right[1], right[0]-left[0]
+                support = abs(nx)*limits[0] + abs(ny)*limits[1]
+                if not support or abs(nx*left[0]+ny*left[1]) < support:
+                    raise AssertionError((s, left, right))
 
 
 def obstructed(triangles, distance, target):
@@ -62,6 +76,9 @@ if __name__ == "__main__":
     inlet = list(sections(0))
     check_passage(inlet, 0, 1750)
     check_passage(sections(11), 11750, 13500)
+    for index in range(1, 11):
+        start = 750 + index*1000
+        check_passage(sections(index), start, start+1000, index == 9)
     for s in (0, 350, 700):
         for x in (-32, 0, 32):
             for y in (22, 34, 46):

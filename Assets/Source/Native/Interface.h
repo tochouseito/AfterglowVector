@@ -482,6 +482,15 @@ class Interface final
             const int gate = Course::gate_ahead(game.stage, game.s);
             if (gate != 0)
                 text(706, 76, 206, gate < 0 ? "隔壁   /   ← 左へ" : "隔壁   /   右へ →");
+            const V gap = Course::bypass(game.stage, game.s);
+            if (gap.s)
+            {
+                const char *hint = gap.x > 0   ? "支柱   /   右へ →"
+                                   : gap.x < 0 ? "支柱   /   ← 左へ"
+                                   : gap.y > 0 ? "配管   /   ↑ 上へ"
+                                               : "配管   /   ↓ 下へ";
+                text(684, 76, 240, hint, 32, k_amber, true);
+            }
             if (!a_warning && game.radioTime > 0 && !game.radio.empty())
             {
                 // 長い無線は全角空白で話者と本文に分離し、固定幅のラベル内で末尾が切れるのを防ぐ
@@ -582,6 +591,18 @@ class Interface final
 
             text(21, 209, 135, digits(static_cast<int>(std::round(game.speed * 3.6f))) + " km/h", 31, k_white, true);
             ui.meter(21, 240, 135, 5, game.speed / k_top[game.craft], k_cyan, true);
+            if (game.stage == 6 && game.s >= 4575 && game.s < 11500)
+            {
+                const int height = static_cast<int>(std::round(Course::center(6, game.s).y + game.y));
+                const bool dive = game.s < 5575;
+                const bool climb = game.s >= 10750;
+                const auto color = dive ? k_amber : k_cyan;
+                text(21, 255, 154, std::string(height > 0 ? "海抜  " : "深度  ") + digits(std::abs(height), 3) + " m",
+                     30, k_white, true);
+                ui.meter(21, 285, 154, 4, std::clamp(-height / 420.f, 0.f, 1.f), color, true);
+                if (dive || climb)
+                    text(21, 294, 154, dive ? "↓  急降下" : "↑  急上昇", 29, color, true);
+            }
             if (game.combo >= 2)
             {
                 text(778, 209, 161, "COMBO   " + digits(game.combo, 2), 31, k_amber, true);

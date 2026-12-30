@@ -5,7 +5,13 @@ import re
 from pathlib import Path
 
 ROUTE = Path(__file__).resolve().parents[1] / "Assets/Source/Native/BaseRoute.h"
-KNOTS = [tuple(map(int, m)) for m in re.findall(r"\{\s*(-?\d+),\s*(-?\d+),\s*(\d+)\s*\}", ROUTE.read_text(encoding="utf8"))]
+def route_points(name):
+    section = ROUTE.read_text(encoding="utf8").split(name+"[]",1)[1].split("};",1)[0]
+    return [tuple(map(int, m)) for m in re.findall(r"\{\s*(-?\d+),\s*(-?\d+),\s*(\d+)\s*\}", section)]
+
+
+KNOTS = route_points("k_basePath")
+BYPASS = route_points("k_baseBypass")
 NAMES = ("Inlet", "Intake", "FlightHall", "Depot", "Conduit", "Airlock", "Bulkhead",
          "Generator", "Reactor", "Assembly", "Spillway", "Outlet")
 
@@ -175,12 +181,134 @@ def section(mesh, index):
                  rng.uniform(2,22), .12, rng.uniform(.32,1.25), fixed=True)
         return
 
-    dock = index in (2,3,9)
-    plant = index in (7,8)
+    if index in (7, 8):
+        # 二つのモデルで一つの空洞を構成する。中央の継ぎ目には隔壁を置かない
+        def fixed(mat, x, y, z, w, h, d, angle=0):
+            beam(mat, x, y, z, w, h, d, angle, True)
+
+        start = origin-500
+        fixed("Dark", 0, -544, origin, 820, 12, 1000)
+        fixed("Navy", 0, -171, origin, 820, 12, 1000)
+        for side in (-1, 1):
+            fixed("Dark", side*390, -360, origin, 70, 390, 1000)
+            # 囲岩の割れ目に発光する冷却水路と保守区画を通す
+            last = None
+            for j in range(21):
+                z = start+50*j
+                row = [(side*(radius+rng.uniform(-26,26)), y, z)
+                       for radius,y in ((317,-550),(343,-483),(321,-408),(370,-354),
+                                        (338,-275),(325,-250),(280,-202),(269,-160))]
+                if last:
+                    for k in range(7):
+                        a,b,c,d = last[k], row[k], row[k+1], last[k+1]
+                        if side == 1:
+                            b,d = d,b
+                        face(rng.choice(("Dark","Navy","Steel")), a,b,c)
+                        face(rng.choice(("Dark","Navy")), a,c,d)
+                last = row
+            for level in (-466, -286):
+                fixed("Steel", side*294, level, origin, 73, 14, 1000)
+                fixed("Cyan", side*257, level, origin, 1, 1.4, 1000)
+                for j in range(25):
+                    z = start+20+j*40
+                    fixed("Navy",side*288,level+19,z,48,28,34)
+                    for k in range(4):
+                        fixed("Gold",side*263,level+20,z+7*k-11,2,3,4)
+
+        for i in range(5):
+            z = start+100+i*200
+            # 橋の上下を交互に抜ける。発電塔は上下に突き抜け、下層にも設備を見せる
+            cx, cy = center(z)
+            level = cy+87 if i%2 else cy-77
+            fixed("Navy",0,level,z,650,12,23)
+            fixed("Gold",0,level+6,z-12,645,1.4,1)
+            for j in range(-14,15):
+                fixed("Steel", j*22,level,z-13,3,19,3,(-1)**j*.98)
+                fixed("Ice",j*22,level+9,z,4,2,2)
+            fixed("Steel",0,-203,z,620,13,18)
+            for j in range(-4,5):
+                fixed("White",j*60,-211,z,42,3,6)
+            for side in (-1,1):
+                offset = side*(125 if side == (-1)**i else 171)
+                for y,r,h,mat in ((-3,38,374,"Navy"),(0,32,133,"Cyan"),
+                                  (0,41,108,"Glass"),(-83,49,36,"Steel"),(83,49,36,"Steel")):
+                    cylinder(mat,offset,y,z,r,h,18)
+                for y in (-121,-99,-69,-57,57,69,99,121):
+                    cylinder("Jet" if abs(y) in (57,99) else "Hull",offset,y,z,50,3,18)
+                for j in range(12):
+                    angle = math.tau*j/12
+                    x = cx+offset+42*math.cos(angle)
+                    depth = z+42*math.sin(angle)
+                    fixed("Steel",x,cy,depth,6,137,6)
+                    fixed("Jet",x,cy,depth,6.4,89,6.4)
+                for y in (-130,131):
+                    fixed("Steel",cx+offset,cy+y,z,74,11,73)
+                    fixed("Orange",cx+offset,cy+y,z-37,58,2,2)
+        # 左右一対の標識で遠方の出口まで奥行きを示す
+        for j in range(10):
+            z = start+50+j*100
+            for side in (-1,1):
+                beam("Navy",side*43,-22,z,3,17,4)
+                beam("Jet",side*43,-14,z,7,1.5,4)
+                beam("Steel",side*57,-31,z,31,3,8)
+                beam("Navy",side*71,-93,z,4,124,6)
+
+        # 外壁を閉じて入口と出口だけを残す
+        end = 7750 if index == 7 else 9750
+        cx, cy = center(end)
+        for side in (-1,1):
+            fixed("Navy",cx+side*317,cy,end,574,450,5)
+            fixed("Navy",cx,cy+side*116,end,60,200,5)
+        if index == 8:
+            for side in (-1,1):
+                fixed("Steel",side*62,cy,end-6,57,134,11)
+                fixed("Gold",side*34,cy,end-12,3,54,2)
+                for j in range(4):
+                    fixed("Jet",side*62,cy-45+j*30,end-12,34,3,2)
+            fixed("Gold",0,cy+18,end-8,70,3,2)
+            fixed("Steel",0,cy-22,end-8,70,10,12)
+            # 固定砲2基の台座を同じ経路上の配置に合わせる
+            for side, z in ((-1,9190),(1,9380)):
+                beam("Steel",side*18,-17,z,13,2,14)
+                beam("Navy",side*18,-90,z,6,144,7)
+        return
+
+    if index == 9:
+        # 配管の円筒と継ぎ手。手前側の矢印が回避する側を向く
+        def pipe(z, y, x0, x1, r, mat):
+            def loop(x):
+                return [(x, center(z)[1]+y+r*math.cos(k*math.pi/8), z+r*math.sin(k*math.pi/8)) for k in range(16)]
+            a, b = loop(x0), loop(x1)
+            for k in range(16):
+                face(mat, a[k-1], b[k-1], b[k], a[k])
+
+        for dx,dy,z in BYPASS:
+            if dx:
+                side = 1 if dx > 0 else -1
+                beam("Navy",-side*18.5,3,z,41,42,12)
+                for j in range(5):
+                    beam("Steel",-side*(3+8*j),3,z-6,5,42,1)
+                beam("Orange",side*1,3,z-6,2,42,1)
+                for j in (-8,0,8):
+                    for h in (-1,1):
+                        beam("Gold",-side*7,j+h*1.7,z-6.8,8,1.6,1,-h*side*.52)
+                beam("Jet",side*18,-17,z,15,.6,4)
+            else:
+                side = 1 if dy > 0 else -1
+                beam("Dark",0,-side*12,z,78,12,8)
+                for h in (5,14):
+                    pipe(z,-side*h,-39,39,4.8,"Steel")
+                    for j in range(-3,4):
+                        pipe(z,-side*h,j*11-1,j*11+1,5,"Orange" if h==5 else "Hull")
+                for j in (-17,0,17):
+                    for h in (-1,1):
+                        beam("Gold",j+h*2.5,-side*5,z-5.5,7,1.5,.7,-side*h*.6)
+
+    dock = index == 2
     lock = index in (5,6)
-    width = 79 if dock else 58 if plant else 32 if lock else 39
-    roof = 40 if dock else 52 if plant else 19 if lock else 24
-    light = "Gold" if dock else "Jet" if plant else "Orange" if lock else "Cyan"
+    width = 79 if dock else 32 if lock else 39
+    roof = 40 if dock else 19 if lock else 24
+    light = {2:"Gold", 3:"Gold", 4:"Orange", 5:"Orange", 6:"Orange", 9:"Ice", 10:"Jet"}.get(index,"Cyan")
     # 基地断面。壁や天井の距離を変え、床と誘導帯は高さを揃える。
     for i in range(40):
         z=origin-487.5+i*25
@@ -197,13 +325,20 @@ def section(mesh, index):
             if i%2==0:
                 beam("White",side*14,roof-1,z,2,1,19)
                 beam("Navy",side*14,roof-1.1,z,1,.5,2)
+        # 下降・上昇角が深い区間では矢印と横桟で勾配を強調する
+        if index in (4,10) and i%4 == 1:
+            direction = 1 if index == 10 else -1
+            for side in (-1,1):
+                for half in (-1,1):
+                    beam(light,side*35+half*2.7,0,z,8,1.3,1,-direction*half*.6)
+                beam("Dark",side*35,0,z+1,13,9,.7)
         if i%2==1:
             continue
         beam("Steel",0,roof-1.8,z,width*2,2,2)
         beam(light,0,roof-2.9,z,10,.2,1)
         for side in (-1,1):
             beam("Steel",side*(width-1),roof*.5-9,z,2,roof+18,4)
-            beam("Hull",side*(width-3),roof-5,z,3,10,4,side*.74)
+            beam("Hull",side*(width if lock else width-3),roof-5,z,3,10,4,side*.74)
             beam(light,side*(width-2.1),4,z,1,13,1)
             if dock:
                 beam("Dark",side*71,0,z,12,32,41)
@@ -226,15 +361,6 @@ def section(mesh, index):
                 beam("Gold",side*51,5,z-18,1,31,3)
                 beam("Gold",side*40,26,z,18,2,5)
                 beam("Jet",side*33,24,z,2,2,4)
-            elif plant:
-                cylinder("Dark",side*45,9,z,11,53)
-                for y in (-12,0,24,33):
-                    cylinder("Steel",side*45,y,z,12,3)
-                    cylinder(light,side*45,y+2,z,11.6,.8)
-                for j in range(5):
-                    angle=(j-2)*.46
-                    beam("Cyan",side*(45-11*math.cos(angle)),12,z+11*math.sin(angle),1,19,.8)
-                beam("Hull",side*43,42,z,8,16,8)
             else:
                 for j in range(3):
                     beam(("Steel",light,"Hull")[j],side*(width-1.9),8+2*j,z,1.5,1.4,50)

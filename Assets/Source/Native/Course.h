@@ -78,6 +78,7 @@ class Course
         Tower,
         Stack,
         Gate,
+        Service,
         Pylon
     };
 
@@ -86,6 +87,15 @@ class Course
     {
         if (a_stage == 6)
         {
+            for (const V gap : k_baseBypass)
+            {
+                if (gap.s < a_from || gap.s > a_to)
+                    continue;
+                if (gap.x != 0)
+                    a_take(Feature::Service, Block{{gap.x > 0 ? -18.5f : 18.5f, 3, gap.s}, {41, 42, 12}});
+                else
+                    a_take(Feature::Service, Block{{0, gap.y > 0 ? -9.f : 9.f, gap.s}, {78, 18, 10}});
+            }
             for (std::size_t i = 0; i < k_gates.size(); ++i)
             {
                 const float z = k_gates[i];
@@ -312,10 +322,41 @@ class Course
         return 0;
     }
 
+    /// @brief 支柱を抜けて尾翼が離れるまで同じ誘導を保つ
+    static V bypass(int a_stage, float a_s)
+    {
+        if (a_stage == 6)
+            for (const V gap : k_baseBypass)
+                if (a_s >= gap.s - 230 && a_s <= gap.s + 28)
+                    return gap;
+        return {};
+    }
+
     /// @brief 経路座標での弾・照準の遮蔽判定
     bool blocked(int a_stage, V a_from, V a_to) const
     {
-        return swept(a_stage, a_from, a_to, {});
+        if (swept(a_stage, a_from, a_to, {}))
+            return true;
+        // 急カーブをまたぐ照準は、実際の直線が壁の外に抜けないかも確かめる
+        const float span = a_to.s - a_from.s;
+        if (a_stage == 6 && std::abs(span) > 36)
+        {
+            const V start = center(6, a_from.s), end = center(6, a_to.s);
+            const int steps = static_cast<int>(std::ceil(std::abs(span) / 32));
+            for (int i = 1; i < steps; ++i)
+            {
+                const float t = float(i) / steps;
+                const float s = a_from.s + span * t;
+                if (s < 1750 || s > 11750 || (s > 7750 && s < 9750))
+                    continue;
+                const V axis = center(6, s);
+                const float x = std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x;
+                const float y = std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y;
+                if (std::abs(x) > (s >= 2750 && s < 3750 ? 79 : 39) || y < -18 || y > 24)
+                    return true;
+            }
+        }
+        return false;
     }
 
     /// @brief 背後へ引ける安全距離を s 軸上の正値で返す
@@ -386,12 +427,15 @@ class Course
                 a_g.terrainDamage = 40;
                 m_cooldown = 1;
             }
-            // x,y のみ内側へ逃がし、同一フレームで進路イベントを再発火させない
-            const float length = std::max(std::abs(a_g.x), std::abs(a_g.y));
+            // 回避区間では中心が塞がるため、接触した軸だけを開口側に戻す
+            const V gap = bypass(a_g.stage, a_g.s);
+            const float safeX = gap.s && !gap.x ? pos.x : gap.x;
+            const float safeY = gap.s && !gap.y ? pos.y : gap.y;
+            const float length = std::max(std::abs(pos.x - safeX), std::abs(pos.y - safeY));
             for (float back = .5f; back < length + .6f; back += .5f)
             {
                 const float scale = length > .001f ? std::max(0.f, 1.f - back / length) : 0;
-                const V escape{pos.x * scale, pos.y * scale, pos.s};
+                const V escape{std::lerp(safeX, pos.x, scale), std::lerp(safeY, pos.y, scale), pos.s};
                 a_g.x = escape.x;
                 a_g.y = escape.y;
                 if (!plane_hit(a_g.stage, escape, escape, wings))
@@ -611,7 +655,7 @@ class Course
     template <class Draw> void draw_base(const Game &a_g, Draw &a_draw) const
     {
         const float distance = a_g.s;
-        if (distance < 2500 || distance > 9800)
+        if (distance < 2500 || distance > 11350)
             a_draw(Shape::Box, Tint::Sea, {0, -center(6, distance).y - 2, distance}, {5400, 4, 5400}, {});
         for (int i = 0; i < 12; ++i)
         {
@@ -632,7 +676,7 @@ class Course
         for (int i = 0; i < 6; ++i)
         {
             const float z = 93 + 100.f * (std::floor(distance / 100) + i);
-            if ((z > 2750 && z < 4750) || (z > 9750 && z < 10750))
+            if (z > 2750 && z < 3750)
                 for (float side : {-1.f, 1.f})
                     a_draw(Shape::Fighter, Tint::White, {side * 35, -15.6f, z}, {12, 4, 17}, {0, side * 62, 0});
         }
@@ -722,6 +766,9 @@ class Course
                            a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});
                            a_draw(Shape::Box, Tint::Orange, {p.x, 4, p.s - 11}, {19, 1.4f, .5f}, {});
                            a_draw(Shape::Box, Tint::Red, {p.x, 36, p.s}, {1.5f, 2, 1.5f}, {});
+                           break;
+                       case Feature::Service:
+                           // 配管と支柱の実体は Assembly の固定メッシュに含める
                            break;
                        case Feature::Gate:
                            a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});

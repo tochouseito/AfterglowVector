@@ -189,7 +189,7 @@ class Combat
         {6, 300, Wave::Drones},     {6, 1450, Wave::Fighters},    {6, 2200, Wave::Turrets},
         {6, 2650, Wave::Drones},    {6, 3800, Wave::Fighters},    {6, 4600, Wave::Drones},
         {6, 5600, Wave::Mission},   {6, 7200, Wave::Fighters},    {6, 8350, Wave::Drones},
-        {6, 9400, Wave::Turrets},   {6, 9800, Wave::Fighters},    {6, 11100, Wave::Drones},
+        {6, 8750, Wave::Turrets},   {6, 9200, Wave::Fighters},    {6, 11100, Wave::Drones},
         {6, 12500, Wave::Fighters},
 
         {7, 250, Wave::Fighters},   {7, 1000, Wave::Drones},      {7, 1750, Wave::Hunters},
@@ -417,9 +417,12 @@ class Combat
                 add(Kind::Heli, 12, -2, 295);
                 break;
             case Wave::Turrets:
-                add(Kind::Gun, -18, -6, 440);
-                add(Kind::Gun, 18, -6, 630);
+            {
+                const float y = g.stage == 6 && event.distance == 8750 ? -10.f : -6.f;
+                add(Kind::Gun, -18, y, 440);
+                add(Kind::Gun, 18, y, 630);
                 break;
+            }
             case Wave::Carrier:
                 add(Kind::Ship, 0, -6, 620);
                 break;
