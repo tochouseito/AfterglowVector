@@ -950,7 +950,7 @@ class Interface final
             }
         }
 
-        /// @brief 飛行中は照準と左右の計器を避け、次の２面と時間切れ時の選択を下端に示す
+        /// @brief 機体と照準を挟んで左右に行き先を置き、残り時間と操作を下端に示す
         void branch() const
         {
             constexpr const char *k_names[][2] = {
@@ -962,31 +962,31 @@ class Interface final
             const int next = game.next_flight();
             if (next == 9 || next == 15)
                 text(620, 145, 305, std::string("先行突入    ") + k_code[next] + "   " + k_stage[next], 31, 0xe49bff);
-            ui.plate(246, 361, 448, 171, k_ink, .94f);
-            ui.band(249, 361, 434, 30, 0x19528a);
-            ui.caption(262, 361, 222, "航路分岐    " + digits(index + 1) + " / 3", k_white, true, 30);
-            ui.caption(441, 361, 175,
+            ui.plate(246, 461, 448, 71, k_ink, .94f);
+            ui.band(249, 461, 434, 30, 0x19528a);
+            ui.caption(262, 461, 222, "航路分岐    " + digits(index + 1) + " / 3", k_white, true, 30);
+            ui.caption(441, 461, 175,
                        std::string(selected == 1 ? "A    " : "B    ") +
                            (game.branchChoice ? "手動選択" : "自動選択予定"),
                        k_pale, false, 30);
-            ui.caption(621, 361, 64, tenth(game.branchTime) + "s", accent, true, 30);
-            ui.meter(250, 391, 440, 4, game.branchTime / 4.f, accent);
+            ui.caption(621, 461, 64, tenth(game.branchTime) + "s", accent, true, 30);
+            ui.meter(250, 491, 440, 4, game.branchTime / 4.f, accent);
             for (int i = 0; i < 2; ++i)
             {
-                const float x = 253 + i * 219.f;
+                const float x = i == 0 ? 36.f : 718.f;
+                ui.plate(x - 7, 273, 218, 103, k_ink, .94f);
                 const bool on = selected == i + 1;
-                ui.band(x, 400, 204, 31, on ? k_cyan : 0x183967);
-                ui.band(x + 6, 400, 204, 15, k_white, on ? .32f : .05f);
+                ui.band(x, 277, 204, 31, on ? k_cyan : 0x183967);
+                ui.band(x + 6, 277, 204, 15, k_white, on ? .32f : .05f);
                 const std::string name = std::string(i == 0 ? "←   A   " : "→   B   ") + k_names[index][i];
-                ui.caption(x + 15, 400, 188, name, on ? k_ink : k_pale, on, 31);
+                ui.caption(x + 15, 277, 188, name, on ? k_ink : k_pale, on, 31);
                 for (int j = 0; j < 2; ++j)
                 {
                     const int id = k_first[index] + i + 2 * j;
-                    ui.caption(x + 13, 433 + j * 29.f, 198, std::string(k_code[id]) + "   " + k_stage[id],
+                    ui.caption(x + 13, 310 + j * 29.f, 198, std::string(k_code[id]) + "   " + k_stage[id],
                                on ? k_white : 0x90abc9, false, 29);
                 }
             }
-            ui.band(256, 494, 430, 1, k_cyan, .65f);
             ui.caption(271, 496, 407,
                        game.pad ? "十字キー左右   進路変更      A   決定" : "← →   進路変更      Enter   決定",
                        k_amber);

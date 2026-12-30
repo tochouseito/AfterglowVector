@@ -41,6 +41,16 @@ struct Frame
         {
             rectangle(a_x, a_y, a_width, a_height);
             assert(!a_text.empty() && a_text.size() <= 1024);
+            // 飛行中の分岐案内は中央の自機を隠さない。
+            if (a_game.page == av::Page::Fly && a_game.branchTime > 0)
+            {
+                if (a_text.starts_with("←   A"))
+                    assert(a_x + a_width < .3f);
+                if (a_text.starts_with("→   B"))
+                    assert(a_x > .7f);
+                if (a_text.find("航路分岐") != std::string_view::npos)
+                    assert(a_y > .84f);
+            }
             captions.emplace_back(a_text);
         };
         const auto line = [&](float a_x, float a_y, float a_endX, float a_endY, float a_width, av::Tint a_tint)
