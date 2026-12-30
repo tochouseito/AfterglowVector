@@ -24,6 +24,7 @@ class Director : public cue::Behaviour
     bool m_replay{};
     int m_frame{};
     bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
+    bool m_oceanRun{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -152,7 +153,8 @@ class Director : public cue::Behaviour
         m_reticleRun = name[0] == 'A';
         m_limitRun = name[0] == 'E';
         m_cameraRun = name[0] == 'F';
-        const int stage = m_reticleRun || m_limitRun || m_cameraRun ? 2 : name[0] - '0';
+        m_oceanRun = name[0] == 'O';
+        const int stage = m_oceanRun ? 1 : (m_reticleRun || m_limitRun || m_cameraRun ? 2 : name[0] - '0');
         if (stage < 1 || stage > 7)
             return false;
         auto &s = m_session;
@@ -161,9 +163,30 @@ class Director : public cue::Behaviour
         s.page(Page::Fly);
         const float start[] = {0, 500, 3630, 1800, 5100, 5700, 5100, 9650};
         s.g.s = start[stage];
+        if (m_oceanRun)
+            s.g.settings.bank = true;
         s.combat.seek(s.g);
         s.flight.camera(s.g, s.course, 0);
         return true;
+    }
+
+    /// @brief 海上で短い切り返し、端からの反転、斜めの加減速を同じ時刻に再現する
+    static Input ocean_input(int a_tick)
+    {
+        Input demo{};
+        if (a_tick >= 60 && a_tick < 168)
+            demo.x = a_tick < 87 || a_tick >= 141 ? 1.f : -1.f;
+        if (a_tick >= 216 && a_tick < 336)
+            demo.x = 1;
+        if (a_tick >= 336 && a_tick < 366)
+            demo.x = -1;
+        if (a_tick >= 432 && a_tick < 528)
+        {
+            demo.x = a_tick < 456 || a_tick >= 504 ? -.8f : .8f;
+            demo.y = -.75f * demo.x;
+            demo.throttle = a_tick < 480 ? 1.f : -1.f;
+        }
+        return demo;
     }
 
     void notice(const char *message)
@@ -311,6 +334,14 @@ class Director : public cue::Behaviour
                     g.intro = std::min(k_introDuration, seconds);
                     g.timer = std::max(0.f, seconds - k_introDuration);
                 }
+            }
+            else if (m_oceanRun)
+            {
+                // 敵機への照準補正や被弾の差を除き、飛行と描画だけを比較する
+                constexpr float k_dt = 1.f / 60;
+                g.world += k_dt;
+                g.timer += k_dt;
+                s.flight.move(g, ocean_input(m_frame++), s.course, k_dt, k_dt);
             }
             else if (m_replay && !m_screenShot)
             {

@@ -793,7 +793,7 @@ void check_turn_response()
                 for (int i = 0; i < ticks; ++i)
                 {
                     flight.move(g, input, course, dt, dt);
-                    assert(std::abs(g.bank) <= 48 && std::abs(flight.view.roll) <= 9 * av::k_rad);
+                    assert(std::abs(g.bank) <= 48 && std::abs(flight.view.roll) <= 22 * av::k_rad);
                 }
             };
             const auto tail = [&]()
@@ -819,6 +819,51 @@ void check_turn_response()
             assert(g.aimX == held && g.bank == 0 && std::abs(flight.view.roll) < .0001f);
             assert(std::abs(tail() - held) < .001f);
         }
+}
+
+/// @brief 反転直後の慣性、実速度と先読み、水平線の連続性を大渓谷の固定入力で検査する
+void check_turn_inertia()
+{
+    for (int hz : {30, 60, 120})
+    {
+        av::Game g;
+        av::Flight flight;
+        av::Course course;
+        g.stage = 2;
+        g.s = 3630;
+        g.length = av::k_length[g.stage];
+        g.settings.bank = true;
+        const float dt = 1.f / hz;
+        const int reverse = hz * 45 / 100;
+        float lastX = 480, lastSpeed = 0, peak = 0;
+        for (int tick = 0; tick < 3 * hz; ++tick)
+        {
+            Input input{};
+            input.x = tick < reverse ? 1.f : -1.f;
+            const float vx = flight.vx, rate = flight.bankRate, roll = flight.cameraBank;
+            flight.move(g, input, course, dt, dt);
+            assert(!g.terrainHit && std::abs(flight.vx - vx) <= 421 * dt);
+            assert(std::abs(flight.bankRate - rate) <= 3801 * dt && std::abs(flight.bankRate) <= 300);
+            const auto center = av::absolute(g.stage, {g.x, g.y, g.s});
+            const float x = flight.view.project(center).x * 960;
+            const float speed = (x - lastX) / dt;
+            if (tick == reverse)
+            {
+                assert(flight.vx > 0 && flight.lookAhead > 0 && flight.cameraBank < roll);
+                assert(std::abs(speed - lastSpeed) < 700 * dt);
+            }
+            lastX = x;
+            lastSpeed = speed;
+            peak = std::max(peak, std::abs(flight.cameraBank));
+        }
+        // 機体が端に着いてから視点の慣性が収まるまでの間も確認する
+        assert(peak > 20 && peak <= 22 && std::abs(flight.cameraBank) < .25f);
+        Input held{};
+        held.x = -1;
+        for (int tick = 0; tick < hz / 4; ++tick)
+            flight.move(g, held, course, dt, dt);
+        assert(std::abs(flight.cameraBank) < .03f);
+    }
 }
 
 /// @brief 翼端と尾部が画面に収まることを確認し、翼幅の投影長を基準画面の画素で返す
@@ -867,8 +912,9 @@ void check_camera_framing()
                         input.y = -axis.y;
                     }
                     const auto &view = flight.view;
-                    const float yaw = view.yaw, fov = g.fov;
+                    const float yaw = view.yaw, fov = g.fov, vy = flight.vy;
                     flight.move(g, input, course, dt, dt);
+                    assert(std::abs(flight.vy - vy) <= 301 * dt);
                     assert(!g.terrainHit && std::abs(g.fov - fov) <= 29 * dt);
                     const float span = projected_span(g, view);
                     if (tick < 2 * hz && axis.x == 1 && axis.y == 0)
@@ -1155,6 +1201,7 @@ int main()
     check_reticle_braking();
     check_reticle_flight();
     check_turn_response();
+    check_turn_inertia();
     check_camera_framing();
     check_manual_flight();
     check_canyon_flight();

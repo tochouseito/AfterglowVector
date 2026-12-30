@@ -61,6 +61,7 @@ struct Flight
 {
     float vx{}, vy{}, cx{}, cy{}, distance{18}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
+    float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
     float limitX{}, limitY{}, frameX{}, frameY{};
     int direction{};
     View view{};
@@ -181,19 +182,46 @@ struct Flight
         view.orient(-std::asin(axis.x), -std::atan2(axis.y, axis.s), view.roll, a_fov);
     }
 
+    /// @brief 臨界減衰の解析解で、反転しても位置と速度を引き継いで視点を追従させる
+    static void spring(float &a_value, float &a_rate, float a_target, float a_omega, float a_dt)
+    {
+        const float error = a_value - a_target;
+        const float step = (a_rate + a_omega * error) * a_dt;
+        const float decay = std::exp(-a_omega * a_dt);
+        a_value = a_target + (error + step) * decay;
+        a_rate = (a_rate - a_omega * step) * decay;
+    }
+
+    /// @brief 速度と加速度を制限した減衰ばねを短い時間幅で積分し、移動後の位置または角度を返す
+    static float track(float a_value, float &a_rate, float a_target, float a_omega, float a_maxRate,
+                       float a_maxAccel, float a_dt)
+    {
+        const int steps = std::max(1, static_cast<int>(std::ceil(a_dt * 240.f)));
+        const float dt = a_dt / steps;
+        for (int i = 0; i < steps; ++i)
+        {
+            const float error = a_target - a_value;
+            const float accel = a_omega * (a_omega * error - 2.f * a_rate);
+            const float next = std::clamp(a_rate + std::clamp(accel, -a_maxAccel, a_maxAccel) * dt,
+                                          -a_maxRate, a_maxRate);
+            a_value += .5f * (a_rate + next) * dt;
+            a_rate = next;
+        }
+        return a_value;
+    }
+
     /// @brief 実位置から端の補正量を求め、変化速度を制限してから横と縦を別々に追従させる
     void follow_player(const Game &a_game, float a_dt)
     {
         const V limits = Course::flight_limits(a_game.stage);
         const float x = a_game.x / limits.x, y = a_game.y / limits.y;
-        const float lagX = std::exp2(-a_dt / .065f), lagY = std::exp2(-a_dt / .075f);
-        cx = std::lerp(x, cx, lagX);
-        cy = std::lerp(y, cy, lagY);
+        spring(cx, cxRate, x, 21.f, a_dt);
+        spring(cy, cyRate, y, 19.f, a_dt);
         // 追従後の位置を再び平滑化すると、照準が止まった後から視点が回り始める
         limitX = approach(limitX, x * limit_weight(x), 1.6f * a_dt);
         limitY = approach(limitY, y * limit_weight(y), 2.f * a_dt);
-        frameX = std::lerp(limitX, frameX, lagX);
-        frameY = std::lerp(limitY, frameY, lagY);
+        spring(frameX, frameRateX, limitX, 19.f, a_dt);
+        spring(frameY, frameRateY, limitY, 17.f, a_dt);
     }
 
     /// @brief 広角時の後退を抑え、機体中心の奥行きで巡航時の投影倍率の 80% を確保する
@@ -211,9 +239,13 @@ struct Flight
     void camera(Game &g, const Course &a_course, float a_dt)
     {
         // 回避ロールを視点に伝えず、切り返しでは機体が水平を通過した後も傾きを残す
-        // 短い旋回でも傾きが伝わるよう、追従させた後に表示角を制限する
-        cameraBank = g.settings.bank ? std::lerp(g.bank / 3.f, cameraBank, std::exp2(-a_dt / .080f)) : 0.f;
-        view.orient(0, 0, std::clamp(cameraBank, -9.f, 9.f) * k_rad, g.fov);
+        // バンクの端で勾配を緩め、水平線が途中で急に止まるのを防ぐ
+        const float bank = g.bank / k_maxBank;
+        if (g.settings.bank)
+            spring(cameraBank, cameraBankRate, 22.f * bank * (1.3f - .3f * bank * bank), 12.f, a_dt);
+        else
+            cameraBank = cameraBankRate = 0.f;
+        view.orient(0, 0, cameraBank * k_rad, g.fov);
         follow_player(g, a_dt);
 
         // 高さを画面比で指定し、画角やカメラ距離の変化で機体が上下するのを防ぐ
@@ -240,23 +272,19 @@ struct Flight
         g.sight = sight_at(g, k_sightRange);
     }
 
+    static constexpr float k_maxBank = 48.f;
+
     /// @brief 入力は実時間で照準に積算し、機体はゲーム内時間で目標へ追従する
     void move(Game &g, const Input &i, Course &a_course, float dt, float a_real)
     {
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
-        const float lastAim = g.aimX;
         g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_rangeX, a_real);
         g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_rangeY, a_real);
-        // 実際に照準が動いた側を少し広く映し、機首を向ける際の尾部の振れを引き出す
-        const float sweep = a_real > 0 ? std::clamp((g.aimX - lastAim) / (k_rateX * a_real), -1.f, 1.f) : 0.f;
-        lookAhead = std::lerp(.015f * sweep, lookAhead, std::exp2(-dt / .070f));
         const V limits = Course::flight_limits(g.stage);
         const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
         const float targetY = (.5f - g.aimY) * limits.y / k_rangeY;
         const float sx = 31.f - g.craft * 3, sy = 21.f - g.craft * 2;
-        const float follow = dt > 0 ? (1 - std::exp2(-dt / .085f)) / dt : 0;
-        vy = std::clamp((targetY - g.y) * follow, -sy, sy);
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
         float rate =
             i.throttle == 0 ? (g.speed > 100 ? top : 35) / .8f : (i.throttle > 0 ? top / (1 + .3f * g.craft) : 50);
@@ -283,16 +311,14 @@ struct Flight
         // ロールによる横ずれは回転中だけ保ち、終了後は保持した照準へ戻す
         const float shift = direction * step * 4 / .6f;
         const float rollOffset = step > 0 ? direction * (.6f - spin - step) * 4 / .6f : 0;
-        vx = std::clamp((targetX + rollOffset - g.x) * follow, -sx, sx);
+        const float nextX = track(g.x, vx, targetX + rollOffset, 18.f, sx, 420.f, dt) + shift;
+        const float nextY = track(g.y, vy, targetY, 18.f, sy, 300.f, dt);
         // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
-        constexpr float k_maxBank = 48.f;
         const float turn = x * g.x > 0 ? x * (1.f - limit_weight(g.x / limits.x)) : x;
-        const float targetBank = -k_maxBank * (.78f * turn + .22f * vx / sx);
-        const float response = std::exp2(-dt / (x == 0 ? .060f : .040f));
-        g.bank = approach(g.bank, std::lerp(targetBank, g.bank, response), 240.f * dt);
-        if (x == 0 && std::abs(g.bank) < .01f)
-            g.bank = 0;
-        const float nextX = g.x + vx * dt + shift, nextY = g.y + vy * dt;
+        const float targetBank = -k_maxBank * (.72f * turn + .28f * vx / sx);
+        g.bank = track(g.bank, bankRate, targetBank, 18.f, 300.f, 3800.f, dt);
+        if (std::abs(targetBank) < .001f && std::abs(g.bank) < .005f && std::abs(bankRate) < .05f)
+            g.bank = bankRate = 0;
         g.x = nextX;
         g.y = nextY;
         a_course.constrain(g, dt);
@@ -305,6 +331,9 @@ struct Flight
             vx = 0;
         if (g.y != nextY)
             vy = 0;
+        // 照準が反転しても、横滑りとバンクが残る間は先読み方向を維持する
+        const float lead = .015f * (.65f * vx / sx - .35f * g.bank / k_maxBank);
+        spring(lookAhead, leadRate, lead, 19.f, dt);
         camera(g, a_course, dt);
     }
 };

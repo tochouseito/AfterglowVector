@@ -11,6 +11,7 @@ param(
     [Parameter(ParameterSetName='Reticle',Mandatory)][switch]$ReticleRun,
     [Parameter(ParameterSetName='Limit',Mandatory)][switch]$LimitRun,
     [Parameter(ParameterSetName='Camera',Mandatory)][switch]$CameraRun,
+    [Parameter(ParameterSetName='Ocean',Mandatory)][switch]$OceanRun,
     [Parameter(ParameterSetName='Join',Mandatory)][ValidateSet(4,6)][int]$JoinFrom,
     [Parameter(ParameterSetName='Base',Mandatory)][ValidateRange(0,13500)][int]$BaseDistance,
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
@@ -35,6 +36,10 @@ if($PSCmdlet.ParameterSetName -eq 'Stage' -and ($Stage -gt 7 -or $PSBoundParamet
     if ($Stage -eq 0) { throw '定点撮影にはステージ番号 1..21 を指定してください。' }
     $mode='Z{0:D2}{1:D3}' -f $Stage,$Permille
     $base=Join-Path $source "Intermediate/Stage-$mode"
+}
+elseif($PSCmdlet.ParameterSetName -eq 'Ocean'){
+    $mode='O'
+    $base=Join-Path $source "Intermediate/Ocean-$Frames"
 }
 elseif($PSCmdlet.ParameterSetName -eq 'Camera'){
     $mode='F'
