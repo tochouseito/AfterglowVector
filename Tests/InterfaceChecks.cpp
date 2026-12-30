@@ -155,11 +155,11 @@ void transitions()
     game.s = 6000;
     assert(!Frame(game).contains("隔壁"));
     game.s = 5120;
-    assert(Frame(game).contains("急降下"));
+    assert(Frame(game).contains("導水路"));
     game.s = 8640;
-    assert(Frame(game).contains("402 m"));
+    assert(Frame(game).contains("発電区画"));
     game.s = 11100;
-    assert(Frame(game).contains("急上昇"));
+    assert(Frame(game).contains("出口通路"));
     game.s = 9700;
     assert(Frame(game).contains("右へ"));
     game.s = 10000;

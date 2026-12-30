@@ -70,8 +70,8 @@ class Course
         const bool dock = a_pos.s > 2750 && a_pos.s < 3750;
         const bool lock = a_pos.s >= 5750 && a_pos.s <= 7750;
         const float width = dock ? 76.f : lock ? 30.f : 36.f;
-        return std::abs(a_pos.x - route(k_baseTunnel, a_pos.s).x) + a_half.x >= width ||
-               std::abs(a_pos.y) + a_half.y >= 16;
+        const V local = route(k_baseTunnel, a_pos.s);
+        return std::abs(a_pos.x - local.x) + a_half.x >= width || std::abs(a_pos.y - local.y) + a_half.y >= 16;
     }
 
     /// @brief 隔壁の中心の横位置
@@ -84,6 +84,7 @@ class Course
     enum class Feature
     {
         Beacon,
+        Sonde,
         Pillar,
         Ledge,
         Tower,
@@ -133,6 +134,9 @@ class Course
         }
         if (a_stage == 4)
         {
+            for (const V gap : Expedition::k_passages[4])
+                if (gap.s >= a_from && gap.s <= a_to)
+                    a_take(Feature::Sonde, Block{{0, gap.y > 0 ? -4.f : 4.f, gap.s}, {24, 9, 10}});
             return;
         }
         if (a_stage == 2)
@@ -178,12 +182,14 @@ class Course
             {
                 continue;
             }
+            const auto passage = Expedition::passage(a_stage, z);
             switch (a_stage)
             {
             case 1:
                 if (z > 800)
                 {
-                    a_take(Feature::Beacon, Block{{side * 21, -8, z}, {3, 22, 3}});
+                    a_take(Feature::Beacon,
+                           Block{{passage.x ? 0.f : side * (17 + 5 * variation(i)), -8, z}, {3, 22, 3}});
                 }
                 break;
             case 3:
@@ -198,13 +204,15 @@ class Course
             case 5:
                 if (z < 6600 || z > 8100)
                 {
-                    a_take(Feature::Stack, Block{{side * 23, -1, z}, {7, 41, 7}});
+                    a_take(Feature::Stack,
+                           Block{{passage.x ? -passage.x * .2f : side * (18 + 5 * variation(i)), -1, z}, {7, 41, 7}});
                 }
                 break;
             case 7:
                 if (z < 9600)
                 {
-                    a_take(Feature::Pylon, Block{{side * 24, -4, z}, {10, 64, 10}});
+                    a_take(Feature::Pylon,
+                           Block{{passage.x ? -passage.x * .3f : side * (18 + 6 * variation(i)), -4, z}, {10, 64, 10}});
                 }
                 break;
             }
@@ -244,42 +252,53 @@ class Course
         const float width = 12 + a_half.s;
         each_block(a_stage, std::min(a_from.s, a_to.s) - width, std::max(a_from.s, a_to.s) + width,
                    [&](Feature, Block a_b) { touched = touched || intersects(a_from, a_to, a_b, a_half); });
-        if (a_stage == 6)
+        if (touched)
+            return true;
+        if (a_stage == 6 || a_stage == 12 || a_stage == 19)
         {
             const int divisions = std::max(1, static_cast<int>(std::ceil(std::abs(a_to.s - a_from.s) / 16)));
             for (int i = 0; i <= divisions; ++i)
             {
                 const float t = static_cast<float>(i) / divisions;
-                if (base_wall({std::lerp(a_from.x, a_to.x, t), std::lerp(a_from.y, a_to.y, t),
-                               std::lerp(a_from.s, a_to.s, t)},
-                              a_half))
+                const V pos{std::lerp(a_from.x, a_to.x, t), std::lerp(a_from.y, a_to.y, t),
+                            std::lerp(a_from.s, a_to.s, t)};
+                if (a_stage == 6 && base_wall(pos, a_half))
                     return true;
+                if (Expedition::interior(a_stage, pos.s))
+                {
+                    const V surface = a_stage == 12 ? route(k_relief12, pos.s) : route(k_relief19, pos.s);
+                    if (std::abs(pos.x - surface.x) + a_half.x >= (a_stage == 12 ? 31.f : 30.f) ||
+                        pos.y - surface.y - a_half.y <= -17.f ||
+                        pos.y - surface.y + a_half.y >= (a_stage == 12 ? 17.f : 23.f))
+                        return true;
+                }
             }
-            return touched;
+            return false;
         }
         if (a_stage == 1 && std::min(a_from.s, a_to.s) < 194)
         {
-            return touched || intersects(a_from, a_to, {{0, -7.4f, 45}, {45, 2, 280}}, a_half) ||
+            return intersects(a_from, a_to, {{0, -7.4f, 45}, {45, 2, 280}}, a_half) ||
                    intersects(a_from, a_to, {{-18, -3, 108}, {6, 10, 13}}, a_half) ||
                    intersects(a_from, a_to, {{-18, 2, 108}, {9, 3, 14}}, a_half);
         }
         if (a_stage == 2)
         {
             // 生成メッシュと同じ断面を参照する
-            const int divisions = std::clamp(static_cast<int>(std::abs(a_to.s - a_from.s) / 32.f), 1, 40);
+            const int divisions = std::max(1, static_cast<int>(std::ceil(std::abs(a_to.s - a_from.s) / 16)));
             for (int i = 0; i <= divisions; ++i)
             {
                 const float t = static_cast<float>(i) / divisions;
                 const V profile = route(k_canyonProfile, std::lerp(a_from.s, a_to.s, t));
-                const float height = a_from.y + t * (a_to.y - a_from.y);
-                const float side = std::lerp(a_from.x, a_to.x, t) - route(k_canyonTerrain, profile.s).x;
+                const V terrain = route(k_canyonTerrain, profile.s);
+                const float height = std::lerp(a_from.y, a_to.y, t) - terrain.y;
+                const float side = std::lerp(a_from.x, a_to.x, t) - terrain.x;
                 if (height - a_half.y <= -profile.y || std::abs(side) + a_half.x >= profile.x)
                 {
                     return true;
                 }
             }
         }
-        return touched;
+        return false;
     }
 
     /// @brief 前後に長い胴と回転する翼を個別に判定する
@@ -289,12 +308,6 @@ class Course
     }
 
   public:
-    /// @brief 地形の横位置を自機・カメラの進行方向に合成しない空域
-    static constexpr bool straight(int a_stage)
-    {
-        return a_stage == 2 || a_stage == 3 || a_stage == 6;
-    }
-
     /// @brief 敵編隊は自機の軸から独立させ、狭い区間だけ通路に合わせて横間隔を詰める
     static float formation_x(int a_stage, V a_pos)
     {
@@ -324,7 +337,22 @@ class Course
         }
         if (a_stage == 6 && a_pos.s >= 3400 && a_pos.s <= 4800)
             return route(k_baseTunnel, a_pos.s).x + std::clamp(a_pos.x, -24.f, 24.f);
+        if (a_stage >= 1 && a_stage <= k_stageCount)
+            for (const V gap : Expedition::k_passages[a_stage])
+                if (gap.x && std::abs(a_pos.s - gap.s) < 135)
+                    return avoid(gap, a_pos.x);
         return a_pos.x;
+    }
+
+    /// @brief 上下に抜ける障害物では敵編隊も開口側を通す
+    static V formation(int a_stage, V a_pos)
+    {
+        a_pos.x = formation_x(a_stage, a_pos);
+        if (a_stage >= 1 && a_stage <= k_stageCount)
+            for (const V gap : Expedition::k_passages[a_stage])
+                if (gap.y && std::abs(a_pos.s - gap.s) < 135)
+                    a_pos.y = std::lerp(a_pos.y, gap.y, ease((135.f - std::abs(a_pos.s - gap.s)) / 105.f));
+        return a_pos;
     }
 
     /// @brief 新規飛行に前ステージの接触・扉の状態を残さない
@@ -333,73 +361,10 @@ class Course
         *this = Course{};
     }
 
-    /// @brief 経路断面の原点。s は面ごとの絶対距離で、編隊戦では射線を確保する
-    static V center(int a_stage, float a_s)
+    /// @brief 全空域の飛行軸を統一し、境界でも左右と高さを変えない
+    static constexpr V center(int, float a_s)
     {
-        switch (a_stage)
-        {
-        case 1:
-            return route({{0, 19, 0},
-                          {0, 27, 800},
-                          {-70, 34, 3900},
-                          {76, 21, 7900},
-                          {0, 53, 10400},
-                          {0, 18, 10880},
-                          {0, 18, 11000}},
-                         a_s);
-        case 2:
-            return {0, route(k_canyonTerrain, a_s).y, a_s};
-        case 3:
-            return route({{0, 50, 0}, {0, 50, 120}, {0, 31, 600}, {0, 31, 11600}, {0, 24, 12380}, {0, 24, 12500}}, a_s);
-        case 4:
-            return route(
-                {{0, 50, 0}, {-180, 5, 3200}, {180, 114, 5600}, {30, 0, 8200}, {0, 155, 12380}, {0, 155, 12500}}, a_s);
-        case 5:
-            return route({{0, 24, 0},
-                          {105, 43, 3300},
-                          {-38, 24, 6400},
-                          {-38, 24, 8150},
-                          {140, 36, 10800},
-                          {0, 74, 12900},
-                          {0, 38, 13380},
-                          {0, 38, 13500}},
-                         a_s);
-        case 6:
-            return {0, route(k_baseTunnel, a_s).y, a_s};
-        case 7:
-            return route({{0, 38, 0}, {0, 38, 150}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}},
-                         a_s);
-        case 8:
-            return route(k_leg8, a_s);
-        case 9:
-            return route(k_leg9, a_s);
-        case 10:
-            return route(k_leg10, a_s);
-        case 11:
-            return route(k_leg11, a_s);
-        case 12:
-            return route(k_leg12, a_s);
-        case 13:
-            return route(k_leg13, a_s);
-        case 14:
-            return route(k_leg14, a_s);
-        case 15:
-            return route(k_leg15, a_s);
-        case 16:
-            return route(k_leg16, a_s);
-        case 17:
-            return route(k_leg17, a_s);
-        case 18:
-            return route(k_leg18, a_s);
-        case 19:
-            return route(k_leg19, a_s);
-        case 20:
-            return route(k_leg20, a_s);
-        case 21:
-            return route(k_leg21, a_s);
-        default:
-            return {0, 0, a_s};
-        }
+        return {0, k_railHeight, a_s};
     }
 
     /// @brief 雲海内部で前方の視認可能距離を制限する
@@ -427,6 +392,11 @@ class Course
     /// @brief 支柱を抜けて尾翼が離れるまで同じ誘導を保つ
     static V bypass(int a_stage, float a_s)
     {
+        if (a_stage < 1 || a_stage > k_stageCount)
+            return {};
+        for (const V gap : Expedition::k_passages[a_stage])
+            if (gap.s && a_s >= gap.s - 235 && a_s <= gap.s + 48)
+                return gap;
         if (a_stage == 3)
             for (const V gap : k_cityGaps)
                 if (a_s >= gap.s - 265 && a_s <= gap.s + 55)
@@ -450,46 +420,8 @@ class Course
     /// @brief 経路座標での弾・照準の遮蔽判定
     bool blocked(int a_stage, V a_from, V a_to) const
     {
-        // 渓谷と基地では照準と標的を結ぶ直線を経路座標に戻し、曲がり角を透視させない
-        if ((a_stage == 2 || a_stage == 6) && std::abs(a_to.s - a_from.s) > 16)
-        {
-            const V start = center(a_stage, a_from.s), end = center(a_stage, a_to.s);
-            const int n = static_cast<int>(std::ceil(std::abs(a_to.s - a_from.s) / 16));
-            V previous = a_from;
-            for (int i = 1; i <= n; ++i)
-            {
-                const float t = static_cast<float>(i) / n;
-                const V axis = center(a_stage, std::lerp(a_from.s, a_to.s, t));
-                const V current{std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x,
-                                std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y, axis.s};
-                if (swept(a_stage, previous, current, {}))
-                    return true;
-                previous = current;
-            }
-            return false;
-        }
-        if (swept(a_stage, a_from, a_to, {}))
-            return true;
-        // 急カーブをまたぐ照準は、実際の直線が壁の外に抜けないかも確かめる
-        const float span = a_to.s - a_from.s;
-        if ((a_stage == 12 || a_stage == 19) && std::abs(span) > 36)
-        {
-            const V start = center(a_stage, a_from.s), end = center(a_stage, a_to.s);
-            const int steps = static_cast<int>(std::ceil(std::abs(span) / 32));
-            for (int i = 1; i < steps; ++i)
-            {
-                const float t = float(i) / steps;
-                const float s = a_from.s + span * t;
-                if (!Expedition::interior(a_stage, s))
-                    continue;
-                const V axis = center(a_stage, s);
-                const float x = std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x;
-                const float y = std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y;
-                if (std::abs(x) > 39 || y < -18 || y > 24)
-                    return true;
-            }
-        }
-        return false;
+        // 飛行軸が直線なので照準と標的を結ぶ線分をそのまま地形に対して検査できる
+        return swept(a_stage, a_from, a_to, {});
     }
 
     /// @brief 背後へ引ける安全距離を s 軸上の正値で返す
@@ -629,8 +561,8 @@ class Course
             if (s > k_length[4] - 350)
                 break;
             const float side = i % 2 ? -1.f : 1.f;
-            const float x = side * (120 + 94 * variation(i));
-            constexpr float y = -53.f;
+            const float x = side * (120 + 94 * variation(i)) + 18 * std::sin(s / 290.f);
+            const float y = -55.f + 12.f * std::sin(s / 485.f);
             a_draw(Shape::Ball, Tint::White, {x, y, s}, {200, 32, 91}, {});
             a_draw(Shape::Ball, Tint::Ice, {x + side * 35, y - 13, s + 28}, {290, 42, 100}, {});
         }
@@ -712,7 +644,7 @@ class Course
                 const float r = 1.7f + phase * 3.f;
                 a_draw(Shape::Ball, Tint::Ice,
                        {route(k_canyonTerrain, z).x + profile.x - 1 - phase * 7,
-                        -profile.y + std::sin(phase * 3.14159f) * 4, z},
+                        route(k_canyonTerrain, z).y - profile.y + std::sin(phase * 3.14159f) * 4, z},
                        {r, r * .73f, r}, {});
             }
         }
@@ -731,7 +663,7 @@ class Course
             a_draw(Shape::Box, Tint::Dark, {0, -h, s}, {280, 6, 68}, {});
             for (float sign : {-1.f, 1.f})
             {
-                const float street = plant ? 0.f : 10.f * std::sin(s / 361.f);
+                const float street = plant ? 7.f * std::sin(s / 292.f) : 10.f * std::sin(s / 361.f);
                 const float x = street + sign * ((plant ? 56.f : 66.f) + 16 * variation(i + 53));
                 const float size = plant ? 14.f : 93.f;
                 const float roof = variation(i + (sign < 0 ? 7 : 37)) * size;
@@ -933,6 +865,12 @@ class Course
                            break;
                        case Feature::Gate:
                            a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});
+                           break;
+                       case Feature::Sonde:
+                           a_draw(Shape::Box, Tint::Steel, p, a_b.size, {});
+                           a_draw(Shape::Box, Tint::Orange, {0, p.y, p.s - 5.2f}, {24, 1, .5f}, {});
+                           for (float sign : {-1.f, 1.f})
+                               a_draw(Shape::Box, Tint::Red, {sign * 10, p.y, p.s - 5.3f}, {2, 3, .6f}, {});
                            break;
                        case Feature::Beacon:
                            a_draw(Shape::Box, Tint::Dark, p, a_b.size, {});

@@ -571,7 +571,7 @@ class Interface final
             else if (s >= 5100 && s < 5505)
                 text(628, 76, 296, "岩柱地帯    減速推奨", 32, k_amber, true);
             else if (s >= 9950 && s < 10600)
-                text(628, 76, 296, "急上昇に備えろ", 32, k_pale, true);
+                text(628, 76, 296, "前方の開口へ", 32, k_pale, true);
         }
 
         /// @brief 指令と警報を競合させず、残数と猶予を一行にする
@@ -599,6 +599,14 @@ class Interface final
                                    : gap.x < 0 ? "支柱   /   ← 左へ"
                                    : gap.y > 0 ? "配管   /   ↑ 上へ"
                                                : "配管   /   ↓ 下へ";
+                text(684, 76, 240, hint, 32, k_amber, true);
+            }
+            else if (gap.s && game.s < gap.s)
+            {
+                const char *hint = gap.x > 0   ? "回避   /   右へ →"
+                                   : gap.x < 0 ? "回避   /   ← 左へ"
+                                   : gap.y > 0 ? "回避   /   ↑ 上へ"
+                                               : "回避   /   ↓ 下へ";
                 text(684, 76, 240, hint, 32, k_amber, true);
             }
             if (game.branchTime > 0)
@@ -776,15 +784,12 @@ class Interface final
             ui.meter(21, speedY + 31, 135, 5, game.speed / k_top[game.craft], k_cyan, true);
             if (game.stage == 6 && game.s >= 4575 && game.s < 11500)
             {
-                const int height = static_cast<int>(std::round(Course::center(6, game.s).y + game.y));
-                const bool dive = game.s < 5575;
-                const bool climb = game.s >= 10750;
-                const auto color = dive ? k_amber : k_cyan;
-                text(21, 255, 154, std::string(height > 0 ? "海抜  " : "深度  ") + digits(std::abs(height), 3) + " m",
-                     30, k_white, true);
-                ui.meter(21, 285, 154, 4, std::clamp(-height / 420.f, 0.f, 1.f), color, true);
-                if (dive || climb)
-                    text(21, 294, 154, dive ? "↓  急降下" : "↑  急上昇", 29, color, true);
+                const char *sector = game.s < 5575    ? "導水路"
+                                     : game.s < 7750  ? "連絡通路"
+                                     : game.s < 9750  ? "発電区画"
+                                     : game.s < 10750 ? "整備区画"
+                                                      : "出口通路";
+                text(21, 255, 170, sector, 30, k_cyan, true);
             }
             if (game.combo >= 2)
             {

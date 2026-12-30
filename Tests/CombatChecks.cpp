@@ -97,7 +97,6 @@ void stage_checks(int a_stage, float a_speed)
             }
         }
         s.game.roll = s.game.world - lastRoll < 0.60f ? (s.game.world - lastRoll) * 600.0f : 0.0f;
-        if (av::Course::straight(a_stage))
         {
             const auto gap = av::Course::bypass(a_stage, s.game.s);
             s.game.x = av::approach(s.game.x, gap.x, 18 * s.frame);
@@ -110,7 +109,7 @@ void stage_checks(int a_stage, float a_speed)
         }
         else if (a_stage >= 8 || a_stage == 2)
         {
-            // 急旋回が続く区間では、通常入力の可動範囲内で未捕捉の敵から照準を合わせる
+            // 障害物を避けながら、通常入力の可動範囲内で未捕捉の敵から照準を合わせる
             const av::Enemy *target = nullptr;
             for (const auto &e : s.game.enemies)
             {

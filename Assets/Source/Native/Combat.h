@@ -726,8 +726,8 @@ class Combat
                     e.p.x += offset * 20.0f * std::sin(phase * 3.14159265f);
                 }
             }
-            if (!e.target && Course::straight(g.stage))
-                e.p.x = Course::formation_x(g.stage, e.p);
+            if (!e.target)
+                e.p = Course::formation(g.stage, e.p);
         }
     }
 

@@ -1,26 +1,28 @@
-"""後半14面の地形を、飛行と共有するレールに沿って構築する。座標は x, y, +s。"""
+"""後半14面の地形を、固定飛行軸から独立した断面で構築する。座標は x, y, +s。"""
 import math
 import random
 import re
 from pathlib import Path
+
+from FlightDatum import HEIGHT
 
 
 ROUTE = Path(__file__).resolve().parents[1] / "Assets/Source/Native/Expedition.h"
 
 
 def build(model, stage):
-    data = ROUTE.read_text(encoding="utf8").split(f"k_leg{stage}[]", 1)[1].split("};", 1)[0]
+    data = ROUTE.read_text(encoding="utf8").split(f"k_relief{stage}[]", 1)[1].split("};", 1)[0]
     knots = [tuple(map(int, p)) for p in re.findall(r"\{\s*(-?\d+),\s*(-?\d+),\s*(\d+)\s*\}", data)]
     length = knots[-1][2]
     rng = random.Random(6100 + stage)
 
-    def axis(s):
+    def terrain(s):
         for (x, y, z), (u, v, w) in zip(knots, knots[1:]):
             if s <= w:
                 t = max(0, (s-z)/(w-z))
                 a = t*t*(3-2*t)
-                return x+(u-x)*a, y+(v-y)*a
-        return knots[-1][:2]
+                return x+(u-x)*a, HEIGHT+y+(v-y)*a
+        return knots[-1][0], HEIGHT+knots[-1][1]
 
     def face(mat, *points):
         model.face(mat, *((x, y, -s) for x, y, s in points))
@@ -52,7 +54,7 @@ def build(model, stage):
         # 断面の頂点は機首から見て反時計回り。法線を飛行路側に向ける
         prev = None
         for s in stations:
-            x, y = axis(s)
+            x, y = terrain(s)
             row = [(x+u, y+v, s) for u, v in profile(s)]
             if prev:
                 for i, mat in enumerate(mats):
@@ -61,10 +63,21 @@ def build(model, stage):
             prev = row
 
     def sea(mat="Sea", start=0, end=length):
-        face(mat, (-2500,0,start), (2500,0,start), (2500,0,end), (-2500,0,end))
+        # 成層圏と空中要塞では眼下の雲海を遠ざけ、機体を昇降させずに高度を表現する
+        def surface(s):
+            t = max(0, min(1, (s-240)/1950 if stage == 10 else (length-s-240)/1950))
+            if stage in (10,12):
+                return -380*t*t*(3-2*t)
+            if stage == 14:
+                return -180*math.sin(math.pi*s/length)**2
+            return 0
+        for a in range(start,end,64):
+            b = min(a+64,end)
+            face(mat, (-2500,surface(a),a), (2500,surface(a),a),
+                 (2500,surface(b),b), (-2500,surface(b),b))
         for s in range(start+23, end-8, 23):
-            x = axis(s)[0]+rng.uniform(-350,350)
-            box("Orange" if stage == 8 and x < 0 else "Glass", x,.18,s,rng.uniform(9,70),.3,2)
+            x = terrain(s)[0]+rng.uniform(-350,350)
+            box("Orange" if stage == 8 and x < 0 else "Glass", x,surface(s)+.18,s,rng.uniform(9,70),.3,2)
 
     def ridge(material, snow=False):
         stations = list(range(0,length,45)) + [length]
@@ -86,7 +99,7 @@ def build(model, stage):
         ribbon(stations,profile,["Ice","Glass","Ice","Sky","Hull","White","Ice","Glass"] if ice
                else ["Steel","Navy","Steel","Dark","Steel","Navy","Steel","Dark"])
         for i,s in enumerate(range(start,end,64)):
-            x,y = axis(s)
+            x,y = terrain(s)
             for side in (-1,1):
                 if ice:
                     cone(x+side*33,s,[(5,y-20,"Glass"),(7,y-11,"Ice"),(.6,y+rng.uniform(-7,11),"Cyan")],5)
@@ -101,7 +114,7 @@ def build(model, stage):
         if ice:
             # 両端に氷棚を張り、入口を抜けるまでは氷河の上面を見せる
             for s in (start,end):
-                x,y = axis(s)
+                x,y = terrain(s)
                 for side in (-1,1):
                     box("Ice",x+side*210,y,s,340,209,12)
                     box("Glass",x+side*44,y,s,9,49,18)
@@ -112,7 +125,7 @@ def build(model, stage):
         sea("Canopy" if stage == 9 else "Sea")
         for i,s in enumerate(range(170,length-159,175)):
             side = 1 if i%2 else -1
-            x = axis(s)[0] + side*rng.uniform(95,195)
+            x = terrain(s)[0] + side*rng.uniform(95,195)
             # 船首の絞り、二層の艦橋、マストと前後の二連装砲
             hull = "Navy" if stage == 9 else "Steel"
             box(hull,x,6,s,33,16,148)
@@ -139,14 +152,14 @@ def build(model, stage):
         sea("Canopy")
         for i,s in enumerate(range(180,length-151,100)):
             for side in (-1,1):
-                x,y = axis(s)
+                x,y = terrain(s)
                 x += side*rng.uniform(252,448)
-                y = max(4,y+rng.uniform(45,164)) if stage == 14 else max(5, y-rng.uniform(90,235))
+                y += rng.uniform(45,164) if stage == 14 else -rng.uniform(90,235)
                 cone(x,s,[(102,y-48,"Ice"),(132,y,"Steel" if stage == 14 else "Hull"),
                           (78,y+42,"Navy" if stage == 14 else "Ice")],7)
         if stage == 10:
             for s in range(1480,4900,425):
-                x,y = axis(s)
+                x,y = terrain(s)
                 x += rng.choice((-1,1))*123
                 box("Hull",x,y,s,18,22,44)
                 for side in (-1,1):
@@ -157,7 +170,7 @@ def build(model, stage):
         elif stage == 12:
             passage(1750,4600)
             for s in (1750,4600):
-                x,y = axis(s)
+                x,y = terrain(s)
                 for side in (-1,1):
                     box("Navy",x+side*130,y,s,182,172,170)
                     box("Steel",x+side*326,y+18,s,292,54,88,side*.08)
@@ -174,35 +187,40 @@ def build(model, stage):
     elif stage == 11:
         ridge("Ochre")
         for i,s in enumerate(range(100,length-90,125)):
-            x,y = axis(s)
+            x,y = terrain(s)
             side = 1 if i%2 else -1
             cone(x+side*132,s,[(81,y-37,"Sand"),(57,y+88,"Shale"),(53,y+95,"Ochre"),(50,y+142,"Clay")],7)
-            u = x-side*32
+            u = x-side*44
             box("Dark",u,y-19,s,10,4,17)
             box("Sand",u,y-16,s,8,3,11)
             box("Steel",u,y-14,s-7,1,1,13)
 
     elif stage == 13:
         sea()
-        # 堰の天端を越え、実際の飛行曲線に沿った余水吐を急降下する
-        box("Sea",0,264,2520,1600,4,690)
-        for x in range(-900,901,60):
-            box("Steel",x,125,2880,60,265,54)
-            box("Hull",x,136,2880,12,279,68)
-            box("Orange",x,276,2880,6,2,6)
-        ribbon(range(2880,3501,10),lambda s:[(-60,37),(-41,-23),(41,-23),(60,37)],["Hull","Ice","Steel"])
+        # 左右に分かれた堰と放水門。水面上の通過口はレールと平行に保つ
+        for side in (-1,1):
+            for j in range(15):
+                x = side*(80+60*j)
+                box("Steel",x,HEIGHT-15,2880,60,212,54)
+                box("Hull",x,HEIGHT-8,2880,12,234,68)
+                box("Orange",x,HEIGHT+110,2880,6,2,6)
+            box("Dark",side*48,HEIGHT,2880,9,116,85)
+            box("Gold",side*43,HEIGHT,2837,2,44,1)
+        box("Steel",0,HEIGHT+61,2880,100,65,58)
+        box("Orange",0,HEIGHT+29,2849,91,2,2)
+        ribbon(range(2880,3501,10),lambda s:[(-63,37),(-41,-16),(41,-16),(63,37)],["Hull","Ice","Steel"])
         for s in range(2890,3500,30):
-            x,y = axis(s)
-            box("White",x,y-22,s,rng.uniform(36,75),.5,3)
+            x,y = terrain(s)
+            box("White",x,y-15,s,rng.uniform(36,75),.5,3)
         for i,s in enumerate(range(160,length-159,160)):
-            x,y = axis(s)
+            x,y = terrain(s)
             for side in (-1,1):
                 cone(x+side*213,s,[(128,-14,"Shale"),(87,y+62,"Sand"),(76,y+105,"Ochre")],7)
 
     elif stage == 15:
         ridge("Ice",True)
         for i,s in enumerate(range(221,length-89,225)):
-            x,y = axis(s)
+            x,y = terrain(s)
             x += (-1 if i%2 else 1)*71
             box("Navy",x,y-17,s,38,41,38)
             box("Cyan",x,y-2,s,39,2,39)
@@ -211,13 +229,13 @@ def build(model, stage):
             box("Red",x,y+78,s,3,3,3)
         for side in (-1,1):
             for i,s in enumerate(range(70,length-70,65)):
-                x,y = axis(s)
+                x,y = terrain(s)
                 box("Cyan" if i%4 else "Jet",x+side*302,y+186+65*math.cos(i*.3),s,2,109,63,side*.6)
 
     elif stage == 16:
         sea("Navy")
         for s in range(140,length-129,117):
-            x,y = axis(s)
+            x,y = terrain(s)
             for side in (-1,1):
                 radius = rng.uniform(63,111)
                 u = x+side*(radius+71)
@@ -231,17 +249,17 @@ def build(model, stage):
     elif stage == 17:
         ridge("Ice",True)
         for i,s in enumerate(range(115,length-115,111)):
-            x,y = axis(s)
+            x,y = terrain(s)
             side = -1 if i%2 else 1
             cone(x+side*182,s,[(110,y-119,"Steel"),(62,y+64,"Hull"),(1,y+236,"White")],6)
             for j in range(3):
-                cone(x-side*(59+17*j),s+j*25,[(25,y-33,"Glass"),(15,y+17,"Ice"),(2,y+58,"White")],5)
+                cone(x-side*(67+17*j),s+j*25,[(25,y-33,"Glass"),(15,y+17,"Ice"),(2,y+58,"White")],5)
 
     elif stage == 18:
         ribbon(list(range(0,length,30))+[length],lambda s:[(-140,-20),(-19,-20),(-17,-23),(17,-23),(19,-20),(140,-20)],
                ["Navy","Gold","Orange","Gold","Navy"])
         for i,s in enumerate(range(80,length-62,95)):
-            x,y = axis(s)
+            x,y = terrain(s)
             for side in (-1,1):
                 u = x+side*65
                 box("Dark",u,y+18,s,29,91,38)
@@ -253,7 +271,7 @@ def build(model, stage):
                 box("Steel",x,y+43,s,94,9,8)
                 box("Gold",x,y+41,s-5,77,2,2)
                 box("Dark",x+12,y+32,s,2,24,2)
-                box("Orange",x+12,y+20,s,14,3,6)
+                box("Orange",x+12,y+22,s,14,3,6)
 
     elif stage == 19:
         sea("Glass",0,660)
@@ -261,17 +279,17 @@ def build(model, stage):
         passage(660,4830,True)
         for s in (*range(75,649,78), *range(4900,5440,78)):
             for side in (-1,1):
-                cone(axis(s)[0]+side*118,s,[(59,-7,"Glass"),(47,74,"Ice"),(24,136,"White")],6)
+                cone(terrain(s)[0]+side*118,s,[(59,-7,"Glass"),(47,74,"Ice"),(24,136,"White")],6)
 
     elif stage == 21:
         sea("Navy")
         # 円周を展開した経路。内周側に芯壁、機体の周囲をずらした八角形の支持リングで囲う。
         ribbon(list(range(0,length,40))+[length],lambda s:[(-175,390),(-175,-390)],["Navy"])
         for i,s in enumerate(range(160,length-141,130)):
-            x,y = axis(s)
+            x,y = terrain(s)
             box("Steel",x-158,y,s,29,750,37)
             box("Cyan",x-141,y,s,5,732,8)
-            box("Steel",x-92,y,s,111,18,14)
+            box("Steel",x-98,y,s,99,18,14)
             for j in range(8):
                 a = (i%5)*.13 + j*math.pi/4
                 u,v = x+54*math.cos(a), y+54*math.sin(a)

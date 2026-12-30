@@ -636,7 +636,7 @@ void canyon_timing()
 /// @brief 直進中は地形の曲がりだけで機体が傾かないことと、無操作では障害物に当たることを検査
 void check_manual_flight()
 {
-    for (int stage : {2, 3, 6})
+    for (int stage = 1; stage <= av::k_stageCount; ++stage)
     {
         av::Game g;
         g.stage = stage;
@@ -647,16 +647,18 @@ void check_manual_flight()
         {
             g.s = static_cast<float>(distance);
             flight.camera(g, course, 1.f / 60);
-            assert(av::absolute(stage, {0, 0, g.s}).x == 0);
-            assert(flight.view.yaw == 0 && flight.view.roll == 0 && flight.routeBank == 0);
+            const auto pos = av::absolute(stage, {0, 0, g.s});
+            assert(pos.x == 0 && pos.y == av::k_railHeight && pos.s == g.s);
+            assert(flight.view.yaw == 0 && flight.view.roll == 0 && flight.view.pitch == 0);
         }
-        g.s = stage == 2 ? 1300.f : stage == 3 ? 2210.f : 9550.f;
+        const auto &gaps = av::Expedition::k_passages[stage];
+        g.s = stage == 2 ? 1300.f : stage == 3 ? 2210.f : stage == 6 ? 9550.f : gaps[0].s - 330;
         for (int tick = 0; tick < 240; ++tick)
         {
             flight.move(g, {}, course, 1.f / 60, 1.f / 60);
             if (g.terrainHit)
                 break;
-            assert(g.x == 0 && g.bank == 0 && flight.view.yaw == 0);
+            assert(g.x == 0 && g.y == 0 && g.bank == 0 && flight.view.yaw == 0);
         }
         assert(g.terrainHit && g.terrainDamage > 0);
 
@@ -670,10 +672,8 @@ void check_manual_flight()
                 g.length = av::k_length[stage];
                 g.craft = craft;
                 g.speed = av::k_top[craft];
-                g.s = stage == 2 ? 1200.f : stage == 3 ? 2200.f : 9500.f;
-                const float end = stage == 2 ? 3650.f : stage == 3 ? 8150.f : 10750.f;
-                float bank = 0;
-                while (g.s < end)
+                float bank = 0, height = 0;
+                while (g.s < g.length)
                 {
                     const auto gap = av::Course::bypass(stage, g.s);
                     Input input{};
@@ -681,10 +681,16 @@ void check_manual_flight()
                     input.x = std::clamp((gap.x - g.x - .09f * flight.vx) / 5.f, -1.f, 1.f);
                     input.y = std::clamp((gap.y - g.y - .09f * flight.vy) / 3.f, -1.f, 1.f);
                     flight.move(g, input, course, 1.f / hz, 1.f / hz);
-                    assert(!g.terrainHit && flight.view.yaw == 0 && flight.distance > 5);
+                    if (g.terrainHit)
+                        std::printf("manual hit %d %d %d %.2f %.2f %.2f\n", stage, craft, hz, g.x, g.y, g.s);
+                    assert(!g.terrainHit && flight.view.yaw == 0 && flight.view.pitch == 0 && flight.distance > 5);
                     bank = std::max(bank, std::abs(g.bank));
+                    height = std::max(height, std::abs(g.y));
                 }
-                assert(bank > 35);
+                if (gaps[0].y || gaps[1].y)
+                    assert(height > 5);
+                if (!gaps[0].y || !gaps[1].y)
+                    assert(bank > 35);
             }
     }
 }
@@ -721,7 +727,7 @@ void check_canyon_flight()
                 assert(!g.terrainHit && session.flight.distance > 5);
             }
             assert(g.s >= 11400 && g.pursuit == 2 && g.lives == 3);
-            assert(bank > .12f && pitch > .28f && yaw == 0);
+            assert(bank > .12f && pitch == 0 && yaw == 0);
         }
 }
 
@@ -756,7 +762,7 @@ void check_base_flight()
                 dive = std::min(dive, flight.view.pitch);
                 climb = std::max(climb, flight.view.pitch);
             }
-            assert(left == 0 && right == 0 && dive < -.56f && climb > .65f);
+            assert(left == 0 && right == 0 && dive == 0 && climb == 0);
         }
     }
 }

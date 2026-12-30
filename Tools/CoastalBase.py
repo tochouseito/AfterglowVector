@@ -4,6 +4,8 @@ import random
 import re
 from pathlib import Path
 
+from FlightDatum import HEIGHT
+
 ROUTE = Path(__file__).resolve().parents[1] / "Assets/Source/Native/BaseRoute.h"
 def route_points(name):
     section = ROUTE.read_text(encoding="utf8").split(name+"[]",1)[1].split("};",1)[0]
@@ -21,8 +23,8 @@ def center(s):
         if s <= w:
             t = max(0, (s-z)/(w-z))
             a = t*t*(3-2*t)
-            return x+(u-x)*a, y+(v-y)*a
-    return KNOTS[-1][:2]
+            return x+(u-x)*a, HEIGHT+y+(v-y)*a
+    return KNOTS[-1][0], HEIGHT+KNOTS[-1][1]
 
 
 def rock_door(mesh, side):
@@ -52,11 +54,10 @@ def rock_door(mesh, side):
 def section(mesh, index):
     # 独立して表示できる 1 km の区画。端面は隣区画と同じ断面を評価する。
     origin = 1250 + index*1000
-    _, oy = center(origin)
     rng = random.Random(3610 + index)
 
     def face(mat, *points):
-        mesh.face(mat, *((x, y-oy, origin-z) for x, y, z in points))
+        mesh.face(mat, *((x, y-HEIGHT, origin-z) for x, y, z in points))
 
     def beam(mat, x, y, z, w, h, d, angle=0, fixed=False):
         a, b = math.cos(angle), math.sin(angle)
@@ -187,17 +188,17 @@ def section(mesh, index):
             beam(mat, x, y, z, w, h, d, angle, True)
 
         start = origin-500
-        fixed("Dark", 0, -544, origin, 820, 12, 1000)
-        fixed("Navy", 0, -171, origin, 820, 12, 1000)
+        fixed("Dark", 0, HEIGHT-184, origin, 820, 12, 1000)
+        fixed("Navy", 0, HEIGHT+189, origin, 820, 12, 1000)
         for side in (-1, 1):
-            fixed("Dark", side*390, -360, origin, 70, 390, 1000)
+            fixed("Dark", side*390, HEIGHT, origin, 70, 390, 1000)
             # 囲岩の割れ目に発光する冷却水路と保守区画を通す
             last = None
             for j in range(21):
                 z = start+50*j
-                row = [(side*(radius+rng.uniform(-26,26)), y, z)
-                       for radius,y in ((317,-550),(343,-483),(321,-408),(370,-354),
-                                        (338,-275),(325,-250),(280,-202),(269,-160))]
+                row = [(side*(radius+rng.uniform(-26,26)), HEIGHT+y, z)
+                       for radius,y in ((317,-190),(343,-123),(321,-48),(370,6),
+                                        (338,85),(325,110),(280,158),(269,200))]
                 if last:
                     for k in range(7):
                         a,b,c,d = last[k], row[k], row[k+1], last[k+1]
@@ -206,7 +207,7 @@ def section(mesh, index):
                         face(rng.choice(("Dark","Navy","Steel")), a,b,c)
                         face(rng.choice(("Dark","Navy")), a,c,d)
                 last = row
-            for level in (-466, -286):
+            for level in (HEIGHT-106, HEIGHT+74):
                 fixed("Steel", side*294, level, origin, 73, 14, 1000)
                 fixed("Cyan", side*257, level, origin, 1, 1.4, 1000)
                 for j in range(25):
@@ -225,9 +226,9 @@ def section(mesh, index):
             for j in range(-14,15):
                 fixed("Steel", j*22,level,z-13,3,19,3,(-1)**j*.98)
                 fixed("Ice",j*22,level+9,z,4,2,2)
-            fixed("Steel",0,-203,z,620,13,18)
+            fixed("Steel",0,HEIGHT+157,z,620,13,18)
             for j in range(-4,5):
-                fixed("White",j*60,-211,z,42,3,6)
+                fixed("White",j*60,HEIGHT+149,z,42,3,6)
             for side in (-1,1):
                 offset = side*(125 if side == (-1)**i else 171)
                 for y,r,h,mat in ((-3,38,374,"Navy"),(0,32,133,"Cyan"),
@@ -325,13 +326,12 @@ def section(mesh, index):
             if i%2==0:
                 beam("White",side*14,roof-1,z,2,1,19)
                 beam("Navy",side*14,roof-1.1,z,1,.5,2)
-        # 下降・上昇角が深い区間では矢印と横桟で勾配を強調する
+        # 高さの変わる区画は側壁に二連灯を配し、奥の開口を隠さない
         if index in (4,10) and i%4 == 1:
-            direction = 1 if index == 10 else -1
             for side in (-1,1):
-                for half in (-1,1):
-                    beam(light,side*35+half*2.7,0,z,8,1.3,1,-direction*half*.6)
-                beam("Dark",side*35,0,z+1,13,9,.7)
+                for h in (-4,4):
+                    beam(light,side*35,h,z,3,2,1)
+                beam("Dark",side*35,0,z+1,5,12,.7)
         if i%2==1:
             continue
         beam("Steel",0,roof-1.8,z,width*2,2,2)

@@ -160,8 +160,7 @@ void check_expedition()
         for (float s : {0.f, 120.f, length - 120, length})
         {
             const V pos = Course::center(stage, s);
-            const bool high = (stage == 10 && s > 120) || (stage == 12 && s <= 120);
-            assert(pos.x == 0 && pos.y == (high ? 410 : 38));
+            assert(pos.x == 0 && pos.y == av::k_railHeight && pos.s == s);
         }
         int count = 0;
         av::Expedition::hazards(stage, 0, length,
@@ -175,6 +174,9 @@ void check_expedition()
                                     g.y = std::clamp(a_pos.y, -10.f, 10.f);
                                     g.s = a_pos.s - 80;
                                     course.constrain(g, .016f);
+                                    if (!g.terrainWarning || g.terrainHit)
+                                        std::fprintf(stderr, "approach %d %.1f %.1f %.1f hit=%d\n", stage, a_pos.x,
+                                                     a_pos.y, a_pos.s, g.terrainHit);
                                     assert(g.terrainWarning > 0 && !g.terrainHit);
                                     assert(course.blocked(stage, {g.x, g.y, g.s}, {g.x, g.y, a_pos.s + a_size.s}));
                                     g.s = a_pos.s;
@@ -231,10 +233,19 @@ void check_formation()
         for (float s = start; s <= end; s += 5)
             for (float x : {-12.f, 0.f, 12.f})
             {
-                const V p{Course::formation_x(stage, {x, 0, s}), 0, s};
+                const V p = Course::formation(stage, {x, 0, s});
                 assert(!course.blocked(stage, p, p));
             }
     };
+    for (int stage = 1; stage <= av::k_stageCount; ++stage)
+        for (V gap : av::Expedition::k_passages[stage])
+            if (gap.s)
+            {
+                assert(gap.s + 48 < av::k_length[stage] - 1500);
+                assert(course.blocked(stage, {0, 0, gap.s}, {0, 0, gap.s}));
+                assert(!course.blocked(stage, gap, gap));
+                verify(stage, gap.s - 20, gap.s + 20);
+            }
     verify(2, 1200, 3000);
     verify(2, 5400, 7000);
     verify(3, 2450, 2670);
@@ -356,7 +367,11 @@ void check_service()
     }
     assert(!course.blocked(6, {0, 0, 3300}, {0, 0, 4080}));
     assert(course.blocked(6, {20, 0, 3300}, {20, 0, 4080}));
-    assert(course.blocked(6, {0, 0, 4600}, {0, 0, 5200}));
+    // 導水路では水平な視線だけが通り、天井側は低くなった通路に遮られる
+    assert(!course.blocked(6, {0, 0, 4600}, {0, 0, 5200}));
+    assert(course.blocked(6, {0, 13, 4600}, {0, 13, 5200}));
+    assert(!course.blocked(6, {0, 0, 10750}, {0, 0, 11450}));
+    assert(course.blocked(6, {0, -13, 10750}, {0, -13, 11450}));
     assert(!course.blocked(6, {0, 0, 7900}, {0, 0, 9600}));
 }
 

@@ -330,6 +330,8 @@ struct Game
         return page == Page::Select || page == Page::Confirm ? 1 - remaining : remaining;
     }
 };
+// 全空域共通の飛行基準高。発艦後は前進距離だけを進め、上下左右は操縦座標で扱う
+inline constexpr float k_railHeight = 19.f;
 inline constexpr float k_length[] = {0,    11000, 12000, 12500, 12500, 13500, 13500, 15000, 6500, 4500, 5000,
                                      5000, 7000,  7000,  6000,  4500,  5000,  5000,  5500,  5500, 6000, 5500};
 inline constexpr const char *k_stage[] = {

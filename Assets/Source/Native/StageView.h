@@ -349,7 +349,7 @@ class StageView
         {
             auto p = absolute(g.stage, {g.x, g.y, g.s});
             V rot{s.flight.view.pitch / k_rad + s.flight.vy * .4f, -s.flight.view.yaw / k_rad - s.flight.vx * .24f,
-                  g.bank + g.roll + s.flight.routeBank};
+                  g.bank + g.roll};
             if (s.flight.distance > 5)
                 place(root, craft(g.craft), Tint::White, p, {7.97f, 2.8f, 12}, rot);
             float length = g.speed > 110 ? 3.3f : 1.15f;
