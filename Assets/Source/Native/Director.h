@@ -167,6 +167,7 @@ class Director : public cue::Behaviour
         m_session.g.notice = message;
         m_session.g.noticeTime = 4;
     }
+    /// @brief 保存設定の復元、設定の適用と取り消し、撮影時に描画上限を揃える
     void display()
     {
         const auto &s = m_session.g.settings;
@@ -182,7 +183,7 @@ class Director : public cue::Behaviour
         d.aspectHeight = 9;
         d.isVSyncEnabled = s.vsync;
         d.isTearingAllowed = false;
-        d.maxFps = 60;
+        d.maxFps = s.frame_limit(m_replay);
         if (d != *current.try_value() && !game_object().set_display_settings(d).has_value())
             notice("表示設定を変更できませんでした");
     }
@@ -202,7 +203,6 @@ class Director : public cue::Behaviour
         m_records.load(m_session.g, a, b);
         if (problem)
             notice("記録を読み込めませんでした");
-        display();
     }
 
     /// @brief 雲や地形の上で照準と捕捉マークの色が消えないよう、判定位置を変えず濃紺の縁を足す
@@ -274,6 +274,7 @@ class Director : public cue::Behaviour
                 restore();
                 m_session.start_intro();
             }
+            display();
             m_started = true;
         }
         auto &s = m_session;

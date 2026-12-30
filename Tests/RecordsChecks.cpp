@@ -76,6 +76,7 @@ int main()
     const auto &settings = loaded.settings;
     assert(settings.resolution == 2 && settings.quality == 0 && settings.shake == 2);
     assert(!settings.vsync && settings.invert && !settings.bank && !settings.rumble);
+    assert(settings.frame_limit(false) == 120 && settings.frame_limit(true) == 60);
     assert(loaded.records[10].date.size() == 16 && loaded.records[10].grade == 82);
     assert(loaded.records[10].craft == 2 && loaded.records[11].craft == 0);
     const auto third = records.encode(loaded);

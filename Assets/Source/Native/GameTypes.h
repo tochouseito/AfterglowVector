@@ -164,6 +164,12 @@ struct Settings
 {
     int resolution{}, quality{1}, shake{1};
     bool vsync{true}, invert{}, bank{true}, rumble{true};
+
+    /// @brief 撮影だけは従来の描画周期を使い、通常の垂直同期では固定周期の待機を重ねない
+    [[nodiscard]] constexpr unsigned frame_limit(bool a_replay) const
+    {
+        return a_replay ? 60u : vsync ? 0u : 120u;
+    }
 };
 inline constexpr int k_debugMenu = 4, k_menuCount = 6;
 inline constexpr float k_introDuration = 4.5f;

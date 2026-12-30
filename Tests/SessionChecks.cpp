@@ -442,6 +442,39 @@ void menu_navigation()
     assert(g.page == Page::Title && g.intro == av::k_introDuration);
 }
 
+/// @brief 垂直同期の切替・取り消し・再適用と撮影用の上限を検査する
+void frame_limits()
+{
+    Pilot p;
+    const auto &g = p.g;
+    assert(g.settings.vsync && g.settings.frame_limit(false) == 0);
+    p.press(&Input::ok);
+    p.press(&Input::down);
+    p.press(&Input::down);
+    Input ok{}, cancel{};
+    ok.ok = cancel.cancel = true;
+    for (bool revert : {true, false, false})
+    {
+        const bool previous = g.settings.vsync;
+        p.press(&Input::ok);
+        assert(g.page == Page::Settings);
+        p.press(&Input::down);
+        p.press(&Input::down);
+        p.press(&Input::right);
+        for (int i = 0; i < 4; ++i)
+            p.press(&Input::down);
+        p.step(ok);
+        assert(g.confirming && p.session.display && !p.session.save);
+        assert(g.settings.vsync != previous && g.settings.frame_limit(false) == (previous ? 120u : 0u));
+        assert(g.settings.frame_limit(true) == 60);
+        p.step();
+        p.step(revert ? cancel : ok);
+        assert(g.page == Page::MainMenu && p.session.display == revert && p.session.save != revert);
+        assert(g.settings.vsync == (revert ? previous : !previous));
+        assert(g.settings.frame_limit(false) == (g.settings.vsync ? 0u : 120u));
+    }
+}
+
 /// @brief 画面変更の取り消し、無応答での復元、適用フラグを確認する
 void display_options()
 {
@@ -809,6 +842,7 @@ int main()
     game_over();
     menu_navigation();
     debug_stages();
+    frame_limits();
     display_options();
     special_and_skip();
     return 0;
