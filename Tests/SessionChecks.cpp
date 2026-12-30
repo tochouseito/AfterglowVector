@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "../Assets/Source/Native/FlightEffects.h"
 #include "../Assets/Source/Native/ScenePlan.h"
 #include "../Assets/Source/Native/Session.h"
 
@@ -866,6 +867,63 @@ void check_turn_inertia()
     }
 }
 
+/// @brief 加速に伴う噴射と旋回で生まれる左右の航跡を検査し、空域間に筋が残らないことを確認する
+void check_flight_effects()
+{
+    for (int hz : {30, 60, 120})
+        for (int craft = 0; craft < 3; ++craft)
+        {
+            av::Game g;
+            av::Course course;
+            av::Flight flight;
+            av::FlightEffects effects;
+            g.stage = 1;
+            g.length = av::k_length[g.stage];
+            g.page = Page::Fly;
+            g.craft = craft;
+            g.speed = 65;
+            const auto brake = av::JetFlame::from(g);
+            g.speed = av::k_top[craft];
+            const auto boost = av::JetFlame::from(g);
+            g.speed = av::k_cruise;
+            const auto cruise = av::JetFlame::from(g);
+            assert(boost.length > cruise.length && cruise.length > brake.length && boost.width > brake.width);
+            int lines = 0, lights = 0;
+            const auto draw = [&]()
+            {
+                lines = lights = 0;
+                effects.draw(g, flight, [&](const av::MenuElement &element)
+                {
+                    assert(element.alpha > 0 && element.alpha <= 1);
+                    for (int i = 0; i < element.count; ++i)
+                        assert(std::isfinite(element.points[i].x + element.points[i].y));
+                    if (element.count == 2)
+                        ++lines;
+                    else
+                        ++lights;
+                });
+            };
+            const float dt = 1.f / hz;
+            flight.move(g, {}, course, dt, dt);
+            draw();
+            assert(!lines && lights > 0);
+            Input input{};
+            input.x = 1;
+            for (int tick = 0; tick < hz / 3; ++tick)
+            {
+                flight.move(g, input, course, dt, dt);
+                draw();
+            }
+            assert(lines >= 20 && lights > 0);
+            g.stage = 2;
+            draw();
+            assert(!lines);
+            g.page = Page::Respawn;
+            draw();
+            assert(!lines && !lights);
+        }
+}
+
 /// @brief 翼端と尾部が画面に収まることを確認し、翼幅の投影長を基準画面の画素で返す
 float projected_span(const av::Game &a_game, const av::View &a_view)
 {
@@ -895,7 +953,9 @@ void check_camera_framing()
                 const float dt = 1.f / hz;
                 flight.camera(g, course, 1.f);
                 const float cruise = projected_span(g, flight.view);
-                assert(cruise > 215 && cruise < 217);
+                assert(cruise > 272 && cruise < 275);
+                const auto eye = av::offset(flight.view.eye, av::absolute(g.stage, {}), -1);
+                assert(eye.y > .9f && eye.y < 1.f && std::abs(eye.s + 14.2f) < .01f);
                 Input input{};
                 input.x = axis.x;
                 input.y = axis.y;
@@ -926,7 +986,10 @@ void check_camera_framing()
                     if (tick < 7 * hz && axis.y == 0)
                     {
                         const auto p = view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
-                        assert(std::abs(p.y - .70f) * 540 < .1f);
+                        if (axis.x == 0)
+                            assert(std::abs(p.y - .56f) * 540 < .1f);
+                        else
+                            assert(p.y >= .504f && p.y <= .561f);
                     }
                     if (tick == 5 * hz - 1)
                         assert(g.fov > 67.9f && span >= cruise * .79f);
@@ -1056,7 +1119,7 @@ void check_base_flight()
                 input.throttle = 1;
                 av::Flight::steer(input, g, gap, 1.f / hz);
                 flight.move(g, input, course, dt, dt);
-                assert(!g.terrainHit && flight.distance > 17.99f);
+                assert(!g.terrainHit && flight.distance >= av::Flight::k_cruiseArm - .01f);
                 left = std::min(left, flight.view.yaw);
                 right = std::max(right, flight.view.yaw);
                 dive = std::min(dive, flight.view.pitch);
@@ -1202,6 +1265,7 @@ int main()
     check_reticle_flight();
     check_turn_response();
     check_turn_inertia();
+    check_flight_effects();
     check_camera_framing();
     check_manual_flight();
     check_canyon_flight();

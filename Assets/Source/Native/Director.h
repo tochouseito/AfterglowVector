@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Controls.h"
+#include "FlightEffects.h"
 #include "Interface.h"
 #include "Records.h"
 #include "ScreenPreview.h"
@@ -18,6 +19,7 @@ class Director : public cue::Behaviour
 {
     Session m_session;
     StageView m_view;
+    FlightEffects m_effects;
     Records m_records;
     bool m_started{};
     SceneStream::State m_sceneState{SceneStream::State::Ready};
@@ -461,6 +463,7 @@ class Director : public cue::Behaviour
             return;
         }
         m_view.draw(game_object(), s);
+        m_effects.draw(g, s.flight, [&](const MenuElement &element) { draw_ui(element); });
         Interface{}.draw(
             g,
             [&](float x, float y, float u, float v, float w, Tint color)

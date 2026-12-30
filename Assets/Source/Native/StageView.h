@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FlightEffects.h"
 #include "Hangar.h"
 #include "SceneStream.h"
 #include "Session.h"
@@ -346,31 +347,17 @@ class StageView
             const View body = Flight::aircraft(g);
             const V rot{body.pitch / k_rad, -body.yaw / k_rad, body.roll / k_rad};
             if (s.flight.distance > 5)
+            {
                 place(root, craft(g.craft), Tint::White, p, {7.97f, 2.8f, 12}, rot);
-            float length = g.speed > 110 ? 3.3f : 1.15f;
-            float spacing = .87f, height = -.47f;
-#ifdef AV_LOCAL_AIRCRAFT
-            if (g.craft == 0)
-            {
-                spacing = .51f;
-                height = -.76f;
-            }
-            if (g.craft == 1)
-            {
-                spacing = .73f;
-                height = -.38f;
-            }
-            if (g.craft == 2)
-            {
-                spacing = 1.16f;
-                height = -.29f;
-            }
-#endif
-            for (float side : {-spacing, spacing})
-            {
-                V tail =
-                    offset(offset(offset(p, body.forward, -5.54f - length * .35f), body.right, side), body.up, height);
-                place(root, Shape::Ball, g.special ? Tint::Cyan : Tint::Orange, tail, {.44f, .44f, length}, rot);
+                const auto flame = JetFlame::from(g);
+                const auto mounts = JetMounts::for_craft(g.craft);
+                for (float side : {-1.f, 1.f})
+                {
+                    const V nozzle = JetMounts::point(p, body, mounts.nozzle, side);
+                    flame.draw(nozzle, body.forward, rot, g.special ? Tint::Cyan : Tint::Orange,
+                               [&](Shape shape, Tint tint, V pos, V size, V angles)
+                               { place(root, shape, tint, pos, size, angles); });
+                }
             }
         }
         for (auto &b : g.shots)

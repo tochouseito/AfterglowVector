@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FlightEffects.h"
 #include "Hangar.h"
 
 namespace av
@@ -146,25 +147,16 @@ struct Sortie
         {
             View body;
             body.orient(-angle.y * k_rad, angle.x * k_rad, angle.s * k_rad, 58);
-            float spacing = .87f, height = -.47f;
-#ifdef AV_LOCAL_AIRCRAFT
-            spacing = a_craft == Shape::Player ? .51f : a_craft == Shape::PlayerB ? .73f : 1.16f;
-            height = a_craft == Shape::Player ? -.76f : a_craft == Shape::PlayerB ? -.38f : -.29f;
-#endif
-            for (float side : {-spacing, spacing})
+            const auto mounts = JetMounts::for_craft(a_craft == Shape::Player ? 0 : a_craft == Shape::PlayerB ? 1 : 2);
+            for (float side : {-1.f, 1.f})
             {
-                const V nozzle = offset(offset(offset(p, body.forward, -5.54f), body.right, side), body.up, height);
-                const float length = std::lerp((3.6f + .25f * std::sin(62 * time)) * power, 1.15f, blend);
-                const float width = std::lerp(.49f, .44f, blend);
-                place(Shape::Ball, Tint::Orange, offset(nozzle, body.forward, -std::lerp(.4f, .35f, blend) * length),
-                      {width, width, length}, angle);
-                if (blend >= 1)
-                    continue;
-                const float core = .33f * (1 - blend);
-                place(Shape::Ball, Tint::White, offset(nozzle, body.forward, -.43f * length), {core, core, length},
-                      angle);
-                light(offset(nozzle, body.forward, -length), {3.1f, 3.1f, .001f}, angle, .91f * power * (1 - blend),
-                      {1.55f, .35f, .04f});
+                const V nozzle = JetMounts::point(p, body, mounts.nozzle, side);
+                const float length = std::lerp((3.6f + .25f * std::sin(62 * time)) * power, 1.34f, blend);
+                const JetFlame flame{length, std::lerp(.49f, .5f, blend), 0};
+                flame.draw(nozzle, body.forward, angle, Tint::Orange, place);
+                if (blend < 1)
+                    light(offset(nozzle, body.forward, -length), {3.1f, 3.1f, .001f}, angle, .91f * power * (1 - blend),
+                          {1.55f, .35f, .04f});
             }
         }
         if (run > 76)

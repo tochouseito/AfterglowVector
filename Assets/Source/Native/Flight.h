@@ -59,7 +59,10 @@ struct View
 
 struct Flight
 {
-    float vx{}, vy{}, cx{}, cy{}, distance{18}, spin{}, cool{}, recover{};
+    static constexpr float k_cruiseArm = 14.2f;
+    static constexpr float k_cruiseY = .56f;
+    static constexpr float k_cameraRoll = 22.f;
+    float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
     float limitX{}, limitY{}, frameX{}, frameY{};
@@ -227,7 +230,6 @@ struct Flight
     /// @brief 広角時の後退を抑え、機体中心の奥行きで巡航時の投影倍率の 80% を確保する
     float camera_arm() const
     {
-        constexpr float k_cruiseArm = 18.f;
         const float edge = std::clamp((std::abs(cx) - .4f) / .6f, 0.f, 1.f);
         const float lower = std::clamp(-cy, 0.f, 1.f);
         const float weight = 1.f - (1.f - edge * edge) * (1.f - lower * lower);
@@ -242,7 +244,7 @@ struct Flight
         // バンクの端で勾配を緩め、水平線が途中で急に止まるのを防ぐ
         const float bank = g.bank / k_maxBank;
         if (g.settings.bank)
-            spring(cameraBank, cameraBankRate, 22.f * bank * (1.3f - .3f * bank * bank), 12.f, a_dt);
+            spring(cameraBank, cameraBankRate, k_cameraRoll * bank * (1.3f - .3f * bank * bank), 12.f, a_dt);
         else
             cameraBank = cameraBankRate = 0.f;
         view.orient(0, 0, cameraBank * k_rad, g.fov);
@@ -252,9 +254,13 @@ struct Flight
         const float arm = camera_arm();
         const float span = 2 * arm * view.tangent;
         const float lateral = std::clamp(cx * k_rangeX - lookAhead, -k_rangeX, k_rangeX);
-        const float vertical = cy * (cy < 0 ? .07f : .11f);
-        const float edgeY = frameY > 0 ? .46f : .78f;
-        const float height = span * (std::lerp(.70f - vertical, edgeY, std::abs(frameY)) - .5f);
+        // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
+        const float vertical = cy * (cy < 0 ? .085f : .08f);
+        const float edgeY = frameY > 0 ? .41f : .67f;
+        // 旋回の内側の翼が下端の計器に入らないよう、追従済みの傾きに応じて構図を少し上げる
+        const float tilt = cameraBank / k_cameraRoll;
+        const float lift = .055f * tilt * tilt;
+        const float height = span * (std::lerp(k_cruiseY - vertical, edgeY, std::abs(frameY)) - lift - .5f);
         const float side = span * k_aspect * lateral;
         frame_limits(arm, side, height, g.fov);
         // 回転後の視点から機体を同じ画面位置に収め、その経路に沿って壁を検査する
