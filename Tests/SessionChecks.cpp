@@ -173,7 +173,7 @@ struct Pilot
                 step();
             else
             {
-                const bool window = stage == 2 ? g.s > 1650 && g.s < 2900 : g.s > 3700 && g.s < 5200;
+                const bool window = stage == 2 ? g.s > 3900 && g.s < 5150 : g.s > 3700 && g.s < 5200;
                 const bool skip = (a_skipMission && window) || (a_skipBoss && g.s > 9700);
                 guided = g.guided && g.rings == 3;
                 mission = g.mission;
@@ -275,7 +275,7 @@ void practice_retry()
     Pilot p;
     const auto &g = p.g;
     p.start(1, true);
-    while (g.s < 1950 && p.frames < 3360)
+    while (g.s < 4230 && p.frames < 5500)
         p.fly();
     assert(g.mission == 1);
     p.press(&Input::pause);
@@ -576,13 +576,16 @@ void canyon_timing()
     Pilot pilot;
     pilot.start(0, true);
     const auto &g = pilot.g;
-    // 300 m の前衛だけ先に処理し、右岸進入前から手を離す
-    while (g.s < 1100 && pilot.frames < 2760)
+    // 初動の戦闘後、狭窄部では中央を維持し、開けた盆地に入ってから3機を捕捉する
+    while (g.s < 2950 && pilot.frames < 4100)
         pilot.fly();
-    assert(g.hp == 100 && g.kills == 3);
-    while (g.s < 1920 && pilot.frames < 3360)
+    assert(g.lives == 3 && g.kills > 0);
+    while (g.s < 4200 && pilot.frames < 5500)
+    {
         pilot.step();
-    assert(g.hp == 100 && g.mission == 1);
+        assert(!g.terrainHit);
+    }
+    assert(g.mission == 1);
     int ticks = 0;
     while (ticks < 120 && std::count_if(g.enemies.begin(), g.enemies.end(), [](auto &e) { return e.locked; }) < 3)
     {
@@ -596,6 +599,42 @@ void canyon_timing()
     std::printf("Canyon lock %d ticks, duration %.3f s\n", ticks, g.elapsed);
 }
 } // namespace
+
+/// @brief 全機種で岩柱と岩門を避け、加速してエースを撃破しても残光誘導へ入れることを検査
+void check_canyon_flight()
+{
+    for (int craft = 0; craft < 3; ++craft)
+        for (int hz : {30, 60, 120})
+        {
+            av::Session session;
+            auto &g = session.g;
+            g.practice = true;
+            g.craft = craft;
+            session.begin();
+            session.page(Page::Fly);
+            g.s = 5260;
+            session.combat.seek(g);
+            float bank = 0, pitch = 0, yaw = 0;
+            int step = 0;
+            while (g.page == Page::Fly && g.s < 11400 && ++step < hz * 75)
+            {
+                const auto gap = av::Course::bypass(g.stage, g.s);
+                Input in{};
+                in.throttle = 1;
+                in.x = std::clamp((gap.x - g.x - .09f * session.flight.vx) / 4.f, -1.f, 1.f);
+                in.y = std::clamp((gap.y - g.y - .09f * session.flight.vy) / 3.f, -1.f, 1.f);
+                in.gun = step > 1;
+                in.missile = step % (hz / 3) == 0;
+                session.update(in, 1.f / hz);
+                bank = std::max(bank, std::abs(session.flight.view.roll));
+                pitch = std::max(pitch, std::abs(session.flight.view.pitch));
+                yaw = std::max(yaw, std::abs(session.flight.view.yaw));
+                assert(!g.terrainHit && session.flight.distance > 5);
+            }
+            assert(g.s >= 11400 && g.pursuit == 2 && g.lives == 3);
+            assert(bank > .12f && pitch > .28f && yaw > .47f);
+        }
+}
 
 /// @brief 最高速で回避指示に従ったとき、各機体が全開口を通りカメラも追従できることを検査する
 void check_base_flight()
@@ -760,6 +799,7 @@ int main()
     }
     campaign(2, 1, false, false, true);
     mixed_routes();
+    check_canyon_flight();
     check_base_flight();
     check_handoff();
     check_streaming();

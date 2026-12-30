@@ -89,7 +89,8 @@ int check_draw(const Course &a_course, const Game &a_game)
                       }
                   });
     assert(covered == (a_game.stage == 5));
-    assert(used[static_cast<int>(Shape::Landscape)][static_cast<int>(Tint::White)] == (a_game.stage >= 8 ? 1 : 0));
+    assert(used[static_cast<int>(Shape::Landscape)][static_cast<int>(Tint::White)] ==
+           (a_game.stage == 2 || a_game.stage >= 8 ? 1 : 0));
     if (a_game.stage == 6)
     {
         const auto visible = [&](Shape part)
@@ -184,7 +185,7 @@ void check_expedition()
     }
 }
 
-/// @brief 右岸384 mを各速で3回通過し、実際の編隊位置まで出口後2秒間遮蔽がないことを確認
+/// @brief 盆地手前384 mを各速で3回通過し、実際の編隊位置まで出現後2秒間遮蔽がないことを確認
 void check_exit()
 {
     Course course;
@@ -200,7 +201,7 @@ void check_exit()
             const int approach = static_cast<int>(std::ceil(384 / (speed * dt)));
             for (int tick = -approach; tick <= 2 * hz; ++tick)
             {
-                game.s = 1920 + speed * tick * dt;
+                game.s = 4200 + speed * tick * dt;
                 course.constrain(game, dt);
                 const V player{0, 0, game.s};
                 assert(!game.terrainHit && course.camera_distance(2, player, {0, 4, game.s - 18}) >= 17.99f);
@@ -221,12 +222,42 @@ void check_exit()
 /// @brief 両岸の翼端余裕2.47 m、接触中のダメージ間隔、カメラの押し戻しを検査
 void check_canyon()
 {
+    Course canyon;
+    for (float side : {-1.f, 1.f})
+    {
+        Game plane;
+        plane.stage = 2;
+        plane.s = av::k_canyonArches[0];
+        plane.x = side * 22;
+        plane.y = 10;
+        canyon.reset();
+        canyon.constrain(plane, .016f);
+        assert(plane.terrainHit && std::abs(plane.x) < 17 && plane.y < 0);
+        canyon.constrain(plane, .016f);
+        assert(!plane.terrainHit);
+    }
+    assert(canyon.blocked(2, {0, 0, 1200}, {0, 0, 1900}));
+    assert(!canyon.blocked(2, {0, 0, 4200}, {12, 0, 4504}));
+    for (const auto gap : av::k_canyonBypass)
+    {
+        Game plane;
+        plane.stage = 2;
+        plane.s = gap.s - 75;
+        canyon.reset();
+        canyon.constrain(plane, 1.f / 60);
+        assert(plane.terrainWarning > 0 && !plane.terrainHit);
+        plane.s = gap.s;
+        canyon.constrain(plane, 1.f / 60);
+        assert(plane.terrainHit && plane.terrainDamage == 40);
+        assert(plane.x * gap.x + plane.y * gap.y > 0);
+        assert(!canyon.blocked(2, {gap.x, gap.y, gap.s - 24}, {gap.x, gap.y, gap.s + 24}));
+    }
     for (float side : {-1.f, 1.f})
     {
         Course course;
         Game game;
         game.stage = 2;
-        game.s = side < 0 ? 1568.f : 1760.f;
+        game.s = side < 0 ? 3072.f : 3336.f;
         game.x = side * 2.46f;
         course.constrain(game, .016f);
         assert(!game.terrainHit);

@@ -30,7 +30,9 @@ class Combat
     void reset(Game &a_game)
     {
         m_next = 0;
-        m_order = 0;
+        m_order = m_aceId = 0;
+        a_game.pursuit = 0;
+        a_game.pursuitTime = 0;
         m_random = 12345u + static_cast<unsigned>(a_game.stage);
         m_age = 0.0;
         m_escape = -1;
@@ -106,6 +108,7 @@ class Combat
         resolve_hits(g);
         escape_tower(g, a_dt);
         check_mission(g);
+        check_pursuit(g);
         std::erase_if(g.enemies, [](const Enemy &e) { return e.escaped || e.hp <= 0; });
         if (g.invincible <= 0.0f && damage > 0)
         {
@@ -128,6 +131,8 @@ class Combat
     static constexpr std::size_t k_maxEnemies = 24;
     static constexpr std::size_t k_maxFlashes = 16;
     static constexpr float k_epsilon = 0.00001f;
+    static constexpr float k_pursuitStart = 8400.f, k_pursuitEnd = 10200.f;
+    static constexpr float k_aceLead = 520.f, k_aceSpeed = 100.f, k_breakRange = 300.f;
     // 内部ID順の任務制限時間（秒）。地下基地は隔壁の通過距離で判定
     static constexpr float k_limits[] = {0,  10, 6,  12, 10, 12, 0, 10, 16, 12, 8,
                                          10, 20, 18, 12, 10, 12, 7, 9,  8,  10, 12};
@@ -158,7 +163,8 @@ class Combat
         Intercept,
         Escort,
         Mission,
-        Tower
+        Tower,
+        Pursuit
     };
 
     struct Encounter
@@ -168,17 +174,17 @@ class Combat
         Wave wave;
     };
 
-    // 距離順を維持し、大渓谷の右岸とトンネルの隔壁では回避用に空白区間を置く
+    // 距離順を維持し、大渓谷の狭窄部とトンネルの隔壁では回避用に空白区間を置く
     // 艦隊戦の巡洋艦と雷雲のエース隊は、残光誘導の開始前に撃破を狙える配置
     inline static constexpr Encounter k_encounters[] = {
         {1, 1000, Wave::Fighters},     {1, 2100, Wave::Fighters},     {1, 3150, Wave::Fighters},
         {1, 4000, Wave::Mission},      {1, 5500, Wave::Bombers},      {1, 6850, Wave::Fighters},
         {1, 8000, Wave::Carrier},      {1, 8850, Wave::Fighters},     {1, 10000, Wave::Bombers},
 
-        {2, 300, Wave::Fighters},      {2, 1920, Wave::Mission},      {2, 3500, Wave::Drones},
-        {2, 4800, Wave::Fighters},     {2, 6000, Wave::Helicopters},  {2, 6000, Wave::Turrets},
-        {2, 7450, Wave::Fighters},     {2, 9000, Wave::Drones},       {2, 10100, Wave::Helicopters},
-        {2, 11100, Wave::Fighters},
+        {2, 500, Wave::Fighters},      {2, 1200, Wave::Drones},       {2, 1950, Wave::Fighters},
+        {2, 2500, Wave::Helicopters},  {2, 4200, Wave::Mission},      {2, 5150, Wave::Fighters},
+        {2, 5900, Wave::Helicopters},  {2, 6600, Wave::Helicopters},  {2, k_pursuitStart, Wave::Pursuit},
+        {2, 10600, Wave::Fighters},
 
         {3, 500, Wave::Fighters},      {3, 1600, Wave::Hunters},      {3, 2600, Wave::Fighters},
         {3, 3400, Wave::Turrets},      {3, 3900, Wave::Fighters},     {3, 5000, Wave::Mission},
@@ -251,7 +257,7 @@ class Combat
         {21, 2700, Wave::Mission},     {21, 4200, Wave::Turrets},     {21, 4650, Wave::Fighters}};
 
     std::size_t m_next{};
-    int m_order{};
+    int m_order{}, m_aceId{};
     unsigned m_random{};
     float m_gun{}, m_salvo{}, m_acquire{};
     double m_age{};
@@ -444,7 +450,7 @@ class Combat
             };
             const auto formation = [&](Kind a_kind, bool a_target = false)
             {
-                // 右岸の出口から304 m以上先では経路中心そのものが高度15 m
+                // 大渓谷の任務編隊は開けた直線で巡航高度に揃える
                 const float y = g.stage == 2 && a_target ? 0.0f : 2.0f;
                 add(a_kind, 0, y, 320, a_target);
                 add(a_kind, -12, y, 304, a_target);
@@ -500,6 +506,16 @@ class Combat
                 add(Kind::Ally, 23, -5, 150);
                 formation(Kind::Fighter);
                 add(Kind::Bomber, 0, 10, 390);
+                break;
+            case Wave::Pursuit:
+                // 緊急任務と別に発生させ、逃走しても誘導や次の航路の条件を取り消さない
+                if (g.enemies.size() < k_maxEnemies)
+                {
+                    add(Kind::Ace, 0, 0, k_aceLead, false, 200);
+                    m_aceId = id;
+                    g.enemies.back().shielded = true;
+                    g.pursuit = 1;
+                }
                 break;
             case Wave::Tower:
                 boss(0, 800, 200);
@@ -610,7 +626,7 @@ class Combat
     }
 
     /// @brief 経路距離に対する敵位置を更新し、旋回と編隊離脱を行う
-    static void advance_enemies(Game &a_game, float a_dt)
+    void advance_enemies(Game &a_game, float a_dt)
     {
         auto &g = a_game;
         const bool vents = std::any_of(g.enemies.begin(), g.enemies.end(),
@@ -624,6 +640,18 @@ class Combat
             if (e.target && g.mission == 1)
                 e.age = g.missionTime;
             const float age = e.age;
+            if (g.pursuit == 1 && e.id == m_aceId)
+            {
+                // 自機の巡航速度と同速で退避する。接近に成功した後は減速しても再防御しない
+                e.p.s = k_pursuitStart + k_aceLead + k_aceSpeed * age;
+                e.p.x = 9 * std::sin(age * 1.5f);
+                e.p.y = 4 * std::cos(age * 1.2f);
+                if (e.p.s - g.s <= k_breakRange)
+                    e.shielded = false;
+                g.pursuitTime = std::max(0.f, (k_pursuitEnd - e.p.s) / k_aceSpeed);
+                e.escaped = g.pursuitTime <= 0;
+                continue;
+            }
             if (e.kind == Kind::Core || e.kind == Kind::Vent || (g.stage == 7 && e.kind == Kind::Gun))
             {
                 e.p.s = g.s + e.formation.s;
@@ -1043,7 +1071,7 @@ class Combat
             {
                 if (a_game.stage != 2)
                     return true;
-                // 右岸だけは離脱開始後も通常撃破が可能
+                // 大渓谷の編隊だけは離脱開始後も通常撃破が可能
                 hit->target = false;
             }
             hit->hp -= a_shot.missile ? 100 : 10;
@@ -1164,6 +1192,25 @@ class Combat
             flash(g, {side * radius, 12.f * std::sin(m_blast * 2.4f), g.s + ahead}, true);
             ++m_blast;
         }
+    }
+
+    /// @brief 追撃報酬は通常の撃破点とは別に一度だけ加算する
+    void check_pursuit(Game &a_game) const
+    {
+        auto &g = a_game;
+        if (g.pursuit != 1)
+            return;
+        const auto ace =
+            std::find_if(g.enemies.begin(), g.enemies.end(), [this](const Enemy &e) { return e.id == m_aceId; });
+        const bool destroyed = ace != g.enemies.end() && ace->hp <= 0;
+        if (!destroyed && ace != g.enemies.end() && !ace->escaped)
+            return;
+        g.pursuit = destroyed ? 2 : 3;
+        g.pursuitTime = 0;
+        if (destroyed)
+            g.points += 3000;
+        g.notice = destroyed ? "エース撃破   +3,000" : "エース離脱";
+        g.noticeTime = 2;
     }
 
     /// @brief 任務の成否を確定し、その面で再度報酬を発生させない

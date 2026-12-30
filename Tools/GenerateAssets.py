@@ -10,6 +10,7 @@ import struct
 import subprocess
 import uuid
 
+import Canyon
 import CoastalBase
 import Expedition
 from CarrierBay import PALETTE, build_bay, deck_finish, island_pose, tug_pose
@@ -538,7 +539,7 @@ def scene(root):
                      "TitleLight": {"": 12}, "Fighter": {"White": 4}})
     areas = {
         "Stage01_Sea": ("Bomber", "Ship"),
-        "Stage02_Canyon": ("Floor", "WallA", "WallB", "Pillar", "Overhang", "Drone", "Heli"),
+        "Stage02_Canyon": ("Pillar", "Overhang", "Drone", "Heli", "Ace"),
         "Stage03_City": ("Ace",),
         "Stage04_Cloud": ("Drone",),
         "Stage05_Industry": ("Heli",),
@@ -547,6 +548,13 @@ def scene(root):
     }
     for area, shapes in areas.items():
         groups = {k: POOLS[k] for k in ("Box", "Ball", "Fighter", *shapes)}
+        if area == "Stage02_Canyon":
+            model = Model()
+            Canyon.build(model)
+            model.write(root, "Landscape2_White", ((0, 0, 0), (1000, 1000, 1000)))
+            groups["Landscape"] = dict(White=1)
+            save(area, groups, stage=2)
+            continue
         if area == "Stage06_Tunnel":
             for index, name in enumerate(CoastalBase.NAMES):
                 model = Model()

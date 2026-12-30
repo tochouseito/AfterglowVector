@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "BaseRoute.h"
+#include "CanyonRoute.h"
 #include "Expedition.h"
 #include "GameTypes.h"
 
@@ -61,7 +62,7 @@ class Course
     /// @brief 右岸の崖を手前で絞り、出口直後は敵の背景を開く
     static float narrows(float a_s)
     {
-        return ease((a_s - 1336) / 200) - ease((a_s - 1920) / 200);
+        return ease((a_s - 2800) / 200) - ease((a_s - 3600) / 240);
     }
 
     /// @brief 隔壁の中心の横位置
@@ -127,26 +128,37 @@ class Course
         }
         if (a_stage == 2)
         {
-            // 検証区間内の左右の内縁を基準に実幅12.91 mを保つ
+            // 狭窄部は旧コースの最小幅12.91 mを維持し、出口では編隊を見る空間を開ける
             for (int i = 0; i < 6; ++i)
             {
-                const float z = 1568.f + 64.f * i;
+                const float z = 3072.f + 88.f * i;
                 if (z < a_from || z > a_to)
-                {
                     continue;
-                }
                 if (i < 3)
-                {
                     a_take(Feature::Pillar, Block{{-k_wall - 5.9f, .3f, z}, {11.8f, 20.8f, 10}});
-                }
                 else
-                {
                     a_take(Feature::Ledge, Block{{k_wall + 7, 1, z}, {14, 6.1f, 10}});
-                }
             }
+            for (const V gap : k_canyonBypass)
+            {
+                if (!gap.x || gap.s < a_from || gap.s > a_to)
+                    continue;
+                const float side = gap.x > 0 ? -1.f : 1.f;
+                a_take(Feature::Pillar, Block{{side * 10, 1, gap.s}, {24, 44, 15}});
+            }
+            // 岩門の実体は固定地形。入口から出口までの開口を翼とカメラの両方に適用する
+            for (const float z : k_canyonArches)
+            {
+                if (z < a_from - 18 || z > a_to + 18)
+                    continue;
+                for (float side : {-1.f, 1.f})
+                    a_take(Feature::Service, Block{{side * 32, 4, z}, {30, 58, 36}});
+                a_take(Feature::Service, Block{{0, z == k_canyonArches[0] ? 30.f : 40.f, z}, {36, 60, 36}});
+            }
+            return;
         }
 
-        const float stride = a_stage == 3 ? 160.f : (a_stage == 2 ? 224.f : 352.f);
+        const float stride = a_stage == 3 ? 160.f : 352.f;
         const int first = static_cast<int>(std::ceil(a_from / stride));
         const int last = static_cast<int>(std::floor(a_to / stride));
         for (int i = std::max(1, first); i <= last; ++i)
@@ -163,12 +175,6 @@ class Course
                 if (z > 800)
                 {
                     a_take(Feature::Beacon, Block{{side * 21, -8, z}, {3, 22, 3}});
-                }
-                break;
-            case 2:
-                if (z < 1336 || z > 3600)
-                {
-                    a_take(Feature::Pillar, Block{{side * (18.f + variation(i) * 6), -3, z}, {12, 26, 12}});
                 }
                 break;
             case 3:
@@ -238,15 +244,15 @@ class Course
         }
         if (a_stage == 2)
         {
-            // 出口前の低い地表と側壁は64 mごとの地形断面で近似
+            // 生成メッシュと同じ断面を参照する
             const int divisions = std::clamp(static_cast<int>(std::abs(a_to.s - a_from.s) / 32.f), 1, 40);
             for (int i = 0; i <= divisions; ++i)
             {
                 const float t = static_cast<float>(i) / divisions;
-                const float w = narrows(a_from.s + t * (a_to.s - a_from.s));
+                const V profile = route(k_canyonProfile, std::lerp(a_from.s, a_to.s, t));
                 const float height = a_from.y + t * (a_to.y - a_from.y);
                 const float side = a_from.x + t * (a_to.x - a_from.x);
-                if (height - a_half.y <= -14.f + 6.f * w || std::abs(side) + a_half.x >= 27.f - 14.f * w)
+                if (height - a_half.y <= -profile.y || std::abs(side) + a_half.x >= profile.x)
                 {
                     return true;
                 }
@@ -268,7 +274,7 @@ class Course
         *this = Course{};
     }
 
-    /// @brief 経路断面の原点。s は面ごとの絶対距離で、右岸の出口から1.6 kmは直線
+    /// @brief 経路断面の原点。s は面ごとの絶対距離で、編隊戦では射線を確保する
     static V center(int a_stage, float a_s)
     {
         switch (a_stage)
@@ -283,20 +289,7 @@ class Course
                           {0, 18, 11000}},
                          a_s);
         case 2:
-            return route({{0, 18, 0},
-                          {-28, 13, 690},
-                          {20.91f, 9, 1536},
-                          {20.91f, 9, 1920},
-                          {20.91f, 15, 2120},
-                          {20.91f, 15, 3520},
-                          {-45, 22, 4800},
-                          {22, 16, 5900},
-                          {-32, 32, 7300},
-                          {88, 18, 8850},
-                          {-20, 18, 10400},
-                          {0, 50, 11880},
-                          {0, 50, 12000}},
-                         a_s);
+            return route(k_canyonPath, a_s);
         case 3:
             return route({{0, 50, 0},
                           {0, 50, 120},
@@ -385,6 +378,10 @@ class Course
     /// @brief 支柱を抜けて尾翼が離れるまで同じ誘導を保つ
     static V bypass(int a_stage, float a_s)
     {
+        if (a_stage == 2)
+            for (const V gap : k_canyonBypass)
+                if (a_s >= gap.s - 265 && a_s <= gap.s + 55)
+                    return gap;
         if (a_stage == 6)
             for (const V gap : k_baseBypass)
                 if (a_s >= gap.s - 230 && a_s <= gap.s + 28)
@@ -395,6 +392,24 @@ class Course
     /// @brief 経路座標での弾・照準の遮蔽判定
     bool blocked(int a_stage, V a_from, V a_to) const
     {
+        // 渓谷では照準と標的を結ぶ直線を経路座標に戻し、曲がり角を透視させない
+        if (a_stage == 2 && std::abs(a_to.s - a_from.s) > 16)
+        {
+            const V start = center(2, a_from.s), end = center(2, a_to.s);
+            const int n = static_cast<int>(std::ceil(std::abs(a_to.s - a_from.s) / 16));
+            V previous = a_from;
+            for (int i = 1; i <= n; ++i)
+            {
+                const float t = static_cast<float>(i) / n;
+                const V axis = center(2, std::lerp(a_from.s, a_to.s, t));
+                const V current{std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x,
+                                std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y, axis.s};
+                if (swept(2, previous, current, {}))
+                    return true;
+                previous = current;
+            }
+            return false;
+        }
         if (swept(a_stage, a_from, a_to, {}))
             return true;
         // 急カーブをまたぐ照準は、実際の直線が壁の外に抜けないかも確かめる
@@ -488,10 +503,10 @@ class Course
                 a_g.terrainDamage = 40;
                 m_cooldown = 1;
             }
-            // 回避区間では中心が塞がるため、接触した軸だけを開口側に戻す
+            // 岩門の角は横と高さの両軸を開口内に戻す。基地の隔壁では指定軸だけを補正する
             const V gap = bypass(a_g.stage, a_g.s);
-            const float safeX = gap.s && !gap.x ? pos.x : gap.x;
-            const float safeY = gap.s && !gap.y ? pos.y : gap.y;
+            const float safeX = a_g.stage == 6 && gap.s && !gap.x ? pos.x : gap.x;
+            const float safeY = a_g.stage == 6 && gap.s && !gap.y ? pos.y : gap.y;
             const float length = std::max(std::abs(pos.x - safeX), std::abs(pos.y - safeY));
             for (float back = .5f; back < length + .6f; back += .5f)
             {
@@ -595,58 +610,54 @@ class Course
         }
     }
 
-    /// @brief 幅と高さを変えた砂岩モジュール。対岸はローカルY軸で反転
+    /// @brief 連続した地形に誘導灯と滝の飛沫を重ねる。照明は岩の手前に置く
     template <class Draw> static void draw_canyon(const Game &a_g, Draw &a_draw)
     {
         if (a_g.practice && a_g.s < 64)
             a_draw(Shape::Box, Tint::Sea, {0, -center(a_g.stage, -550).y - 2, -550}, {1600, 4, 1100}, {});
-        const int first = static_cast<int>(std::floor(a_g.s / 64)) - 1;
-        for (int i = first; i < first + 10; ++i)
+        a_draw(Shape::Landscape, Tint::White, {0, -k_canyonPath[0].y, 0}, {1000, 1000, 1000}, {});
+        for (float z : {3030.f, 3270.f, 3550.f, 7460.f, 8060.f})
         {
-            const float z = i * 64.f + 32;
-            if (z > k_length[2])
-                break;
-            const float w = narrows(z);
-            const float base = -15 + 6 * w;
-            const float edge = 27 - 14 * w;
-            a_draw(Shape::Floor, Tint::Sand, {0, base + .14f, z}, {77, 3.50f, 67}, {});
+            if (z < a_g.s - 40 || z > a_g.s + 630)
+                continue;
             for (float side : {-1.f, 1.f})
             {
-                const bool useA = (i % 2 == 0) == (side < 0);
-                const float height = 39 + 21 * variation(i + (side > 0 ? 57 : 0));
-                a_draw(useA ? Shape::WallA : Shape::WallB, Tint::Sand, {side * (edge + 16), base + .45f * height, z},
-                       {32, height, 67}, {0, side > 0 ? 180.f : 0.f, 0});
-                a_draw(Shape::Box, useA ? Tint::Cyan : Tint::White, {side * (edge - .8f), base + 1.9f, z}, {1, .5f, 3},
-                       {});
+                const float x = z < 3600 ? 9.f : 15.5f;
+                const float y = z == 7460 ? -6.f : -1.f;
+                for (float arm : {-1.f, 1.f})
+                    a_draw(Shape::Box, Tint::Gold, {side * x, y + arm * 1.65f, z}, {.48f, 4, .5f},
+                           {0, 0, -side * arm * 30});
             }
         }
-
-        // 奥のメサは峡谷のシルエットからはみ出すように置く
-        for (int i = 0; i < 7; ++i)
+        for (const V gap : k_canyonBypass)
         {
-            const int n = static_cast<int>(a_g.s / 112) + i;
-            const float s = n * 112.f;
-            if (s > k_length[2])
-                break;
-            const float x = (n % 2 ? -1.f : 1.f) * (90 + 110 * variation(n));
-            const float h = 80 + 108 * variation(71 + n);
-            a_draw(Shape::Pillar, Tint::Sand, {x, .36f * h, s}, {42, h, 42}, {0, n % 7 * 49.f, 0});
-        }
-        for (float side : {-1.f, 1.f})
-        {
-            for (int i = 0; i < 3; ++i)
+            if (gap.s < a_g.s - 15 || gap.s > a_g.s + 440)
+                continue;
+            const float z = gap.s - (gap.x ? 14 : 24);
+            const float side = gap.x > 0 ? 1.f : -1.f;
+            for (float arm : {-1.f, 1.f})
             {
-                const float z = 1460 + 212.f * i;
-                if (z >= a_g.s - 35 && z < a_g.s + 575)
-                {
-                    a_draw(Shape::Box, Tint::Gold, {side * 9, 0, z}, {.38f, 4, .45f}, {0, 0, 27 * side});
-                    a_draw(Shape::Box, Tint::Gold, {side * 9, 3.55f, z}, {.38f, 4, .45f}, {0, 0, -27 * side});
-                }
+                if (gap.x)
+                    a_draw(Shape::Box, Tint::Gold, {gap.x, arm * 1.45f, z}, {.6f, 3.8f, .5f}, {0, 0, side * arm * 34});
+                else
+                    a_draw(Shape::Box, Tint::Gold, {arm * 1.5f, -5, z}, {.6f, 3.8f, .5f}, {0, 0, -arm * 55});
+            }
+        }
+        if (a_g.s >= 5640 && a_g.s <= 6260)
+        {
+            for (int i = 0; i < 10; ++i)
+            {
+                const float phase = std::fmod(a_g.world * .88f + i * .37f, 1.f);
+                const float z = 6186 + 3.f * i;
+                const V profile = route(k_canyonProfile, z);
+                const float r = 1.7f + phase * 3.f;
+                a_draw(Shape::Ball, Tint::Ice,
+                       {profile.x - 1 - phase * 7, -profile.y + std::sin(phase * 3.14159f) * 4, z}, {r, r * .73f, r},
+                       {});
             }
         }
     }
 
-    /// @brief 高層街の二重の街並みと工業地帯の鋼製配管
     template <class Draw> static void draw_city(const Game &a_g, Draw &a_draw)
     {
         const bool plant = a_g.stage == 5;

@@ -195,6 +195,8 @@ struct InterimResult
 struct Game
 {
     InterimResult interim{};
+    int pursuit{}; // 0 未発令、1 追撃中、2 撃破、3 逃走
+    float pursuitTime{};
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
     float intro = k_introDuration;
     float menuTime = k_menuDuration;

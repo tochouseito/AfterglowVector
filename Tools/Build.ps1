@@ -134,6 +134,10 @@ foreach ($door in 'RockLeft','RockRight') {
         throw '隠し基地の岩扉がありません。素材側の #38 を同期するか、-ArtRoot を指定してください。'
     }
 }
+if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Models/Landscape2_White.cuemodel')) -or
+    -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Stage02_Canyon.cuescene') -Pattern '^name=Landscape_White_0$' -Quiet)) {
+    throw '大渓谷の地形が古いため素材側の #44 を同期するか -ArtRoot を指定してください。'
+}
 foreach ($id in 8..21) {
     if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Models/Landscape${id}_White.cuemodel"))) {
         throw "追加空域 $id の地形がありません。素材側の #40 を同期するか、-ArtRoot を指定してください。"

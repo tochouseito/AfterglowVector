@@ -38,6 +38,18 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
+        if (count == 3 && name[0] == 'C' && (name[1] == '1' || name[1] == '2'))
+        {
+            auto &s = m_session;
+            s.g.practice = true;
+            s.stage(2);
+            s.page(Page::Fly);
+            s.g.s = name[1] == '1' ? 5280.f : 8050.f;
+            s.combat.seek(s.g);
+            s.flight.camera(s.g, s.course, 0);
+            m_joinShot = true;
+            return true;
+        }
         if (count == 3 && name[0] == 'J' && (name[1] == '4' || name[1] == '6'))
         {
             auto &s = m_session;
@@ -143,7 +155,7 @@ class Director : public cue::Behaviour
         s.g.practice = stage == 2;
         s.stage(stage);
         s.page(Page::Fly);
-        const float start[] = {0, 500, 1350, 1800, 5100, 5700, 5100, 9650};
+        const float start[] = {0, 500, 3630, 1800, 5100, 5700, 5100, 9650};
         s.g.s = start[stage];
         s.combat.seek(s.g);
         s.flight.camera(s.g, s.course, 0);
@@ -312,7 +324,14 @@ class Director : public cue::Behaviour
                     demo.x = std::clamp((target - g.x - .09f * s.flight.vx) / 5.f, -.74f, .74f);
                     demo.gun = !g.enemies.empty();
                     demo.missile = m_frame % 24 == 0;
-                    demo.throttle = g.stage == 6 ? 1.f : 0.f;
+                    demo.throttle = g.stage == 6 || (g.stage == 2 && g.s >= 8100 && g.s < 10000) ? 1.f : 0.f;
+                    if (g.stage == 2 && g.pursuit == 1)
+                        for (const auto &e : g.enemies)
+                            if (e.kind == Kind::Ace && !e.shielded)
+                            {
+                                demo.x = std::clamp((e.screen.x - .5f) / .18f, -1.f, 1.f);
+                                demo.y = std::clamp((.5f - e.screen.y) / .22f, -1.f, 1.f);
+                            }
                 }
                 else
                 {

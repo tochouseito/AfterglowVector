@@ -97,15 +97,20 @@ void stage_checks(int a_stage, float a_speed)
             }
         }
         s.game.roll = s.game.world - lastRoll < 0.60f ? (s.game.world - lastRoll) * 600.0f : 0.0f;
-        if (a_stage == 6)
+        if (a_stage == 6 || a_stage == 2)
         {
             const auto gap = av::Course::bypass(a_stage, s.game.s);
             s.game.x = av::approach(s.game.x, gap.x, 18 * s.frame);
             s.game.y = av::approach(s.game.y, gap.y, 14 * s.frame);
         }
-        if (a_stage >= 8)
+        if (a_stage == 2 && s.game.s >= 3900 && s.game.s < 5400)
         {
-            // 後半は急旋回が続くため、通常入力の可動範囲内で未捕捉の敵から照準を合わせる
+            // 開けた直線の3機だけは中央照準のまま殲滅できることを確認する
+            s.game.aimX = s.game.aimY = 0.5f;
+        }
+        else if (a_stage >= 8 || a_stage == 2)
+        {
+            // 急旋回が続く区間では、通常入力の可動範囲内で未捕捉の敵から照準を合わせる
             const av::Enemy *target = nullptr;
             for (const auto &e : s.game.enemies)
             {
@@ -215,17 +220,17 @@ void special_support()
     assert(tower.game.warning > 0);
 }
 
-/// @brief 右岸の発生位置を変えずに残弾不足、枠の保持、回復、報酬の重複防止を確認する
+/// @brief 開けた直線での残弾不足、枠の保持、回復、報酬の重複防止を確認する
 void canyon_volley(float a_speed)
 {
     Scenario run(2, a_speed);
     auto &g = run.game;
-    run.input.missile = true;
-    run.advance(1520);
-    run.input.missile = false;
+    run.distance = g.s = 3900;
+    run.combat.seek(g);
+    run.advance(4195);
     assert(g.mission == 0 && g.enemies.empty());
     const int before = g.points;
-    run.advance(1920);
+    run.advance(4200);
     assert(g.enemies.size() == 3 && g.mission == 1);
     assert(g.deadline >= 5.98f);
     for (int i = 0; i < 25; ++i)
@@ -249,29 +254,31 @@ void canyon_volley(float a_speed)
     assert(g.points == before + 5330 && g.enemies.empty());
 }
 
-/// @brief 右岸の交戦時刻と締切ちょうどの撃墜、締切直後の通常撃破を区別する
+/// @brief 編隊の交戦時刻と締切ちょうどの撃墜、締切直後の通常撃破を区別する
 void canyon_time_limit(bool a_late)
 {
     Scenario run(2);
     run.frame = .01f;
-    run.advance(2039.5f);
+    run.distance = run.game.s = 3900;
+    run.combat.seek(run.game);
+    run.advance(4319.5f);
     auto &g = run.game;
     assert(g.enemies.size() == 3);
     assert(g.enemies[0].warning && g.shots.empty());
     assert(g.enemies[0].p.x == 0 && g.enemies[1].p.x == -12 && g.enemies[2].p.x == 12);
-    assert(av::Course::center(2, g.enemies[0].p.s).y + g.enemies[0].p.y == 15);
-    run.advance(2119.5f);
+    assert(g.enemies[0].p.y == 0 && g.enemies[0].visible);
+    run.advance(4399.5f);
     assert(g.shots.size() == 1 && g.shots.front().hostile);
-    run.advance(2518.5f);
+    run.advance(4798.5f);
     assert(g.mission == 1 && std::abs(g.deadline - .01f) < .0001f);
     for (auto &enemy : g.enemies)
     {
-        // 1/100秒で敵は0.8 m、自弾は10 m進み、4 mの当たり半径で接触する
+        // 1/100秒の相対変位を9mぴったりにし、5km先でも浮動小数点の丸めで締切を越えさせない
         enemy.hp = 10;
         av::Shot gun{};
         gun.p = enemy.p;
-        gun.p.s -= a_late ? 16.f : 13.2f;
-        gun.velocity.s = 1000;
+        gun.p.s -= a_late ? 16.f : 13.f;
+        gun.velocity.s = 980;
         g.shots.push_back(gun);
     }
     if (a_late)
@@ -279,6 +286,51 @@ void canyon_time_limit(bool a_late)
     run.step();
     assert(g.mission == (a_late ? 3 : 2));
     assert(g.points == (a_late ? 330 : 5330));
+}
+
+/// @brief 全機種で加速して防御を解除し、撃破・逃走後も任務の結果と得点を保持する
+void canyon_pursuit(float a_top)
+{
+    Scenario run(2);
+    auto &g = run.game;
+    run.distance = g.s = 8370;
+    run.combat.seek(g);
+    g.mission = 2;
+    g.progress = g.goal = 3;
+    run.advance(8400);
+    assert(g.pursuit == 1 && g.pursuitTime > 12.7f && g.enemies.size() == 1);
+    assert(g.enemies.front().kind == av::Kind::Ace && g.enemies.front().shielded);
+    run.input.gun = true;
+    run.advance(8475);
+    assert(run.count() == 0 && g.ammo == 12 && g.kills == 0);
+    bool exposed = false;
+    int frameCount = 0;
+    while (g.s < 10200 && g.pursuit == 1)
+    {
+        // 1秒で最高速に達する通常の加速を再現
+        g.speed = av::approach(g.speed, a_top, (a_top - 100) * run.frame);
+        run.input.missile = (++frameCount % 24) == 0;
+        run.step();
+        if (!g.enemies.empty() && !g.enemies.front().shielded)
+            exposed = true;
+    }
+    if (a_top > 100)
+    {
+        assert(exposed && g.pursuit == 2 && g.kills == 1 && g.points == 3250);
+    }
+    else
+    {
+        assert(!exposed && g.pursuit == 3 && g.kills == 0 && g.points == 0);
+    }
+    const int score = g.points;
+    run.advance(10300);
+    assert(g.points == score && g.enemies.empty() && g.pursuitTime == 0);
+    assert(g.mission == 2 && g.progress == 3 && g.goal == 3);
+    run.combat.reset(g);
+    assert(g.pursuit == 0 && g.pursuitTime == 0);
+    run.combat.seek(g);
+    run.step();
+    assert(g.pursuit == 0 && g.enemies.empty());
 }
 
 /// @brief 閃航の12枠を全て使って解除し、未発射分だけを取り消す
@@ -371,7 +423,7 @@ void damage_and_failure()
     assert(g.mission == 3);
 
     Scenario lost(2);
-    lost.advance(2600);
+    lost.advance(4900);
     assert(lost.game.mission == 3 && lost.game.points == 0);
 
     Scenario escort(4);
@@ -415,6 +467,9 @@ int main()
             stage_checks(stage, speed);
         canyon_volley(speed);
     }
+    for (const float speed : av::k_top)
+        canyon_pursuit(speed);
+    canyon_pursuit(100);
     canyon_time_limit(false);
     canyon_time_limit(true);
     lock_budget(false);

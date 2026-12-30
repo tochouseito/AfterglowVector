@@ -533,6 +533,45 @@ class Interface final
                 }
         }
 
+        /// @brief 次の地形と推奨操作を事前に知らせ、追撃中は残り時間と接近距離を優先する
+        void canyon_orders(V a_gap) const
+        {
+            const float s = game.s;
+            if (a_gap.s)
+            {
+                const char *cue = a_gap.x > 0   ? "岩柱   /   右へ →"
+                                  : a_gap.x < 0 ? "岩柱   /   ← 左へ"
+                                                : "岩門   /   ↓ 降下";
+                text(636, 76, 288, cue, 32, k_amber, true);
+                if (game.speed > 115 && s < a_gap.s - 70)
+                    text(696, 113, 228, game.pad ? "LT   減速推奨" : "Ctrl   減速推奨", 30, k_pale);
+            }
+            else if (game.pursuit == 1)
+            {
+                for (const auto &e : game.enemies)
+                {
+                    if (e.kind != Kind::Ace)
+                        continue;
+                    const int range = static_cast<int>(std::ceil(e.p.s - game.s));
+                    text(24, 76, 308, "エース追撃    " + digits(range) + " m     " + tenth(game.pursuitTime) + "s", 32,
+                         k_amber, true);
+                    text(604, 76, 320,
+                         e.shielded ? (game.pad ? "RT 加速    300 m以内へ" : "Shift 加速    300 m以内へ")
+                                    : "捕捉可能    撃墜せよ",
+                         32, e.shielded ? k_amber : k_cyan, true);
+                    break;
+                }
+            }
+            else if (s > 7900 && s < 8400)
+                text(604, 76, 320, game.pad ? "追撃準備    RT で加速" : "追撃準備    Shift で加速", 32, k_amber, true);
+            else if (s >= 2640 && s < 3150)
+                text(628, 76, 296, "狭窄部    中央を維持", 32, k_pale, true);
+            else if (s >= 5100 && s < 5505)
+                text(628, 76, 296, "連続カーブ    減速推奨", 32, k_amber, true);
+            else if (s >= 9950 && s < 10600)
+                text(628, 76, 296, "急旋回    谷を離脱", 32, k_pale, true);
+        }
+
         /// @brief 指令と警報を競合させず、残数と猶予を一行にする
         void mission(bool a_warning) const
         {
@@ -550,7 +589,9 @@ class Interface final
             if (gate != 0)
                 text(706, 76, 206, gate < 0 ? "隔壁   /   ← 左へ" : "隔壁   /   右へ →");
             const V gap = Course::bypass(game.stage, game.s);
-            if (gap.s)
+            if (game.stage == 2)
+                canyon_orders(gap);
+            else if (gap.s)
             {
                 const char *hint = gap.x > 0   ? "支柱   /   右へ →"
                                    : gap.x < 0 ? "支柱   /   ← 左へ"
