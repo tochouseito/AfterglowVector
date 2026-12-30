@@ -633,6 +633,62 @@ void canyon_timing()
 }
 } // namespace
 
+/// @brief 直進中は地形の曲がりだけで機体が傾かないことと、無操作では障害物に当たることを検査
+void check_manual_flight()
+{
+    for (int stage : {2, 3, 6})
+    {
+        av::Game g;
+        g.stage = stage;
+        g.length = av::k_length[stage];
+        av::Flight flight;
+        av::Course course;
+        for (int distance = 0; distance <= g.length; distance += 10)
+        {
+            g.s = static_cast<float>(distance);
+            flight.camera(g, course, 1.f / 60);
+            assert(av::absolute(stage, {0, 0, g.s}).x == 0);
+            assert(flight.view.yaw == 0 && flight.view.roll == 0 && flight.routeBank == 0);
+        }
+        g.s = stage == 2 ? 1300.f : stage == 3 ? 2210.f : 9550.f;
+        for (int tick = 0; tick < 240; ++tick)
+        {
+            flight.move(g, {}, course, 1.f / 60, 1.f / 60);
+            if (g.terrainHit)
+                break;
+            assert(g.x == 0 && g.bank == 0 && flight.view.yaw == 0);
+        }
+        assert(g.terrainHit && g.terrainDamage > 0);
+
+        for (int craft = 0; craft < 3; ++craft)
+            for (int hz : {30, 60, 120})
+            {
+                course.reset();
+                flight = {};
+                g = {};
+                g.stage = stage;
+                g.length = av::k_length[stage];
+                g.craft = craft;
+                g.speed = av::k_top[craft];
+                g.s = stage == 2 ? 1200.f : stage == 3 ? 2200.f : 9500.f;
+                const float end = stage == 2 ? 3650.f : stage == 3 ? 8150.f : 10750.f;
+                float bank = 0;
+                while (g.s < end)
+                {
+                    const auto gap = av::Course::bypass(stage, g.s);
+                    Input input{};
+                    input.throttle = 1;
+                    input.x = std::clamp((gap.x - g.x - .09f * flight.vx) / 5.f, -1.f, 1.f);
+                    input.y = std::clamp((gap.y - g.y - .09f * flight.vy) / 3.f, -1.f, 1.f);
+                    flight.move(g, input, course, 1.f / hz, 1.f / hz);
+                    assert(!g.terrainHit && flight.view.yaw == 0 && flight.distance > 5);
+                    bank = std::max(bank, std::abs(g.bank));
+                }
+                assert(bank > 35);
+            }
+    }
+}
+
 /// @brief 全機種で岩柱と岩門を避け、加速してエースを撃破しても残光誘導へ入れることを検査
 void check_canyon_flight()
 {
@@ -665,7 +721,7 @@ void check_canyon_flight()
                 assert(!g.terrainHit && session.flight.distance > 5);
             }
             assert(g.s >= 11400 && g.pursuit == 2 && g.lives == 3);
-            assert(bank > .12f && pitch > .28f && yaw > .47f);
+            assert(bank > .12f && pitch > .28f && yaw == 0);
         }
 }
 
@@ -700,7 +756,7 @@ void check_base_flight()
                 dive = std::min(dive, flight.view.pitch);
                 climb = std::max(climb, flight.view.pitch);
             }
-            assert(left < -.47f && right > .60f && dive < -.56f && climb > .65f);
+            assert(left == 0 && right == 0 && dive < -.56f && climb > .65f);
         }
     }
 }
@@ -832,6 +888,7 @@ int main()
     }
     campaign(2, 1, false, false, true);
     mixed_routes();
+    check_manual_flight();
     check_canyon_flight();
     check_base_flight();
     check_handoff();

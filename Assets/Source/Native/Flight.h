@@ -61,7 +61,8 @@ struct Flight
     void camera(const Game &g, const Course &a_course, float a_dt)
     {
         float lag = std::exp2(-a_dt / .12f);
-        cx = g.x + std::clamp((cx - g.x) * lag, -2.f, 2.f);
+        const float lateralLag = Course::straight(g.stage) ? 3.5f : 2.f;
+        cx = g.x + std::clamp((cx - g.x) * lag, -lateralLag, lateralLag);
         cy = g.y + std::clamp((cy - g.y) * lag, -2.f, 2.f);
         const V player{g.x, g.y, g.s};
         float d = a_course.camera_distance(g.stage, player, {cx, cy + 4, g.s - 18});
@@ -77,19 +78,18 @@ struct Flight
         V line = offset(Course::center(g.stage, g.s + lead), center, -1);
         float yaw = std::atan2(line.x, lead), pitch = std::atan2(line.y, lead);
         routeBank = 0;
-        if (g.stage == 2 || interior || g.stage >= 8)
+        if (!Course::straight(g.stage) && (interior || g.stage >= 8))
         {
             const float ahead = Course::center(g.stage, g.s + 95).x - center.x;
             const float behind = center.x - Course::center(g.stage, g.s - 95).x;
-            const float strength = g.stage == 6 ? blend : g.stage == 21 ? 1.45f : 1.f;
+            const float strength = g.stage == 21 ? 1.45f : 1.f;
             routeBank = strength * std::clamp((behind - ahead) * .72f, -24.f, 24.f);
             if (g.stage == 14 && g.settings.shake > 0)
                 routeBank += std::clamp(std::min(g.s, g.length - g.s) / 500, 0.f, 1.f) *
                              (2 * std::sin(g.world * 13) + 3 * std::sin(g.world * 7));
         }
-        const float limit = g.stage == 21 ? 16.f : g.stage == 2 ? 14.f : interior ? 10.f : 8.f;
-        const float roll =
-            g.settings.bank ? std::clamp(g.bank * .25f + routeBank * (g.stage == 2 ? .48f : .25f), -limit, limit) : 0;
+        const float limit = g.stage == 21 ? 16.f : Course::straight(g.stage) ? 9.f : interior ? 10.f : 8.f;
+        const float roll = g.settings.bank ? std::clamp((g.bank + routeBank) * .25f, -limit, limit) : 0;
         view.orient(yaw, pitch + .02f, roll * k_rad, g.fov);
         view.eye = offset(offset(center, {cx, cy + 4 * distance / 18, 0}), view.forward, -distance);
     }
@@ -98,7 +98,8 @@ struct Flight
     {
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
-        const float sx = 24.f - g.craft * 3, sy = 18.f - g.craft * 2;
+        const bool manual = Course::straight(g.stage);
+        const float sx = (manual ? 31.f : 24.f) - g.craft * 3, sy = (manual ? 21.f : 18.f) - g.craft * 2;
         vx = approach(vx, x * sx, sx * dt / (x == 0 ? .15f : .2f));
         vy = approach(vy, y * sy, sy * dt / (y == 0 ? .15f : .2f));
         g.aimX = approach(g.aimX, .5f + .18f * x, .18f * a_real / (x == 0 ? .18f : .09f));
@@ -113,7 +114,8 @@ struct Flight
         g.s = std::min(g.length, g.s + g.speed * dt);
         float fov = 58 + (g.speed - 100) * (g.speed < 100 ? 4.f / 35 : 10 / top);
         g.fov = approach(g.fov, fov, dt * (fov > g.fov ? 28.57f : 20));
-        g.bank = approach(g.bank, -35 * x, dt * (x == 0 ? 140 : 175));
+        const float bank = manual ? 48.f : 35.f;
+        g.bank = approach(g.bank, -bank * x, bank * dt * (x == 0 ? 4.f : 5.f));
         cool = std::max(0.f, cool - dt);
         if (cool == 0 && i.leftRoll != i.rightRoll)
         {

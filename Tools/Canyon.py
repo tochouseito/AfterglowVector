@@ -31,7 +31,7 @@ def sample(knots, s):
 
 def build(model):
     text = ROUTE.read_text(encoding="utf8")
-    path = rows(text, "k_canyonPath", 3)
+    path = rows(text, "k_canyonTerrain", 3)
     profile = rows(text, "k_canyonProfile", 3)
     arches = rows(text, "k_canyonArches", 1)
     length = path[-1][2]
@@ -81,13 +81,13 @@ def build(model):
         phase = s / 114 + 1.7 * side
         fold = 1 + .14 * math.sin(phase) + .10 * math.cos(phase * 2.67)
         height = (58 + 19 * math.sin(s / 172 + side * 1.8) + rng.uniform(0, 14)) * scale + 3
-        toe = width + 1 + rng.uniform(.1, 3.6)
-        bench = toe + 4 + 4 * math.cos(phase * 3) + rng.uniform(0, 6)
+        toe = width + rng.uniform(.1, .5)
+        bench = toe + .7 + .5 * math.cos(phase * 3) + rng.uniform(0, .4)
         rim = bench + 9 + 8 * math.cos(phase * 2) + rng.uniform(1, 10)
         return [
             (toe, .65),
-            (bench + 1, height * .15 * fold),
-            (bench + 2, height * .27 * fold),
+            (toe, height * .15 * fold),
+            (toe, height * .27 * fold),
             (bench, height * .30 * fold),
             (bench + .4, height * .38 * fold),
             (rim, height * .45 * fold),

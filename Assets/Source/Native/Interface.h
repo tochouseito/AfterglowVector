@@ -542,7 +542,9 @@ class Interface final
                 const char *cue = a_gap.x > 0   ? "岩柱   /   右へ →"
                                   : a_gap.x < 0 ? "岩柱   /   ← 左へ"
                                                 : "岩門   /   ↓ 降下";
-                text(636, 76, 288, cue, 32, k_amber, true);
+                if (game.practice)
+                    text(636, 76, 288, a_gap.s < 3000 ? (a_gap.x > 0 ? "岩壁   /   右へ" : "岩壁   /   左へ") : cue, 32,
+                         k_amber, true);
                 if (game.speed > 115 && s < a_gap.s - 70)
                     text(696, 113, 228, game.pad ? "LT   減速推奨" : "Ctrl   減速推奨", 30, k_pale);
             }
@@ -567,9 +569,9 @@ class Interface final
             else if (s >= 2640 && s < 3150)
                 text(628, 76, 296, "狭窄部    中央を維持", 32, k_pale, true);
             else if (s >= 5100 && s < 5505)
-                text(628, 76, 296, "連続カーブ    減速推奨", 32, k_amber, true);
+                text(628, 76, 296, "岩柱地帯    減速推奨", 32, k_amber, true);
             else if (s >= 9950 && s < 10600)
-                text(628, 76, 296, "急旋回    谷を離脱", 32, k_pale, true);
+                text(628, 76, 296, "急上昇に備えろ", 32, k_pale, true);
         }
 
         /// @brief 指令と警報を競合させず、残数と猶予を一行にする
@@ -591,7 +593,7 @@ class Interface final
             const V gap = Course::bypass(game.stage, game.s);
             if (game.stage == 2)
                 canyon_orders(gap);
-            else if (gap.s)
+            else if (gap.s && game.stage == 6)
             {
                 const char *hint = gap.x > 0   ? "支柱   /   右へ →"
                                    : gap.x < 0 ? "支柱   /   ← 左へ"

@@ -59,10 +59,19 @@ class Course
         return static_cast<float>((value >> 12) & 1023u) / 1023.f;
     }
 
-    /// @brief 右岸の崖を手前で絞り、出口直後は敵の背景を開く
-    static float narrows(float a_s)
+    // 同じ方向に続く高層ビルで通路を左右に寄せ、間に開けた射撃区間を置く
+    inline static constexpr V k_cityGaps[] = {{-12, 0, 2560}, {12, 0, 7840}};
+
+    /// @brief 基地の壁面と張り出した補強材までの距離を、固定飛行軸から測る
+    static bool base_wall(V a_pos, V a_half)
     {
-        return ease((a_s - 2800) / 200) - ease((a_s - 3600) / 240);
+        if (a_pos.s < 1750 || a_pos.s > 11750 || (a_pos.s > 7750 && a_pos.s < 9750))
+            return false;
+        const bool dock = a_pos.s > 2750 && a_pos.s < 3750;
+        const bool lock = a_pos.s >= 5750 && a_pos.s <= 7750;
+        const float width = dock ? 76.f : lock ? 30.f : 36.f;
+        return std::abs(a_pos.x - route(k_baseTunnel, a_pos.s).x) + a_half.x >= width ||
+               std::abs(a_pos.y) + a_half.y >= 16;
     }
 
     /// @brief 隔壁の中心の横位置
@@ -178,8 +187,14 @@ class Course
                 }
                 break;
             case 3:
-                a_take(Feature::Tower, Block{{side * (24 + 5 * variation(i)), -5, z}, {20, 80, 22}});
-                break;
+            {
+                float x = side * (24 + 5 * variation(i));
+                for (const V gap : k_cityGaps)
+                    if (gap.s == z)
+                        x = gap.x > 0 ? -8.f : 8.f;
+                a_take(Feature::Tower, Block{{x, -5, z}, {20, 80, 22}});
+            }
+            break;
             case 5:
                 if (z < 6600 || z > 8100)
                 {
@@ -231,10 +246,16 @@ class Course
                    [&](Feature, Block a_b) { touched = touched || intersects(a_from, a_to, a_b, a_half); });
         if (a_stage == 6)
         {
-            if (std::max(a_to.s, a_from.s) < 1750 || std::min(a_to.s, a_from.s) > 11750)
-                return touched;
-            return touched || std::max(std::abs(a_from.x), std::abs(a_to.x)) + a_half.x >= 30 ||
-                   std::max(std::abs(a_from.y), std::abs(a_to.y)) + a_half.y >= 16;
+            const int divisions = std::max(1, static_cast<int>(std::ceil(std::abs(a_to.s - a_from.s) / 16)));
+            for (int i = 0; i <= divisions; ++i)
+            {
+                const float t = static_cast<float>(i) / divisions;
+                if (base_wall({std::lerp(a_from.x, a_to.x, t), std::lerp(a_from.y, a_to.y, t),
+                               std::lerp(a_from.s, a_to.s, t)},
+                              a_half))
+                    return true;
+            }
+            return touched;
         }
         if (a_stage == 1 && std::min(a_from.s, a_to.s) < 194)
         {
@@ -251,7 +272,7 @@ class Course
                 const float t = static_cast<float>(i) / divisions;
                 const V profile = route(k_canyonProfile, std::lerp(a_from.s, a_to.s, t));
                 const float height = a_from.y + t * (a_to.y - a_from.y);
-                const float side = a_from.x + t * (a_to.x - a_from.x);
+                const float side = std::lerp(a_from.x, a_to.x, t) - route(k_canyonTerrain, profile.s).x;
                 if (height - a_half.y <= -profile.y || std::abs(side) + a_half.x >= profile.x)
                 {
                     return true;
@@ -268,6 +289,44 @@ class Course
     }
 
   public:
+    /// @brief 地形の横位置を自機・カメラの進行方向に合成しない空域
+    static constexpr bool straight(int a_stage)
+    {
+        return a_stage == 2 || a_stage == 3 || a_stage == 6;
+    }
+
+    /// @brief 敵編隊は自機の軸から独立させ、狭い区間だけ通路に合わせて横間隔を詰める
+    static float formation_x(int a_stage, V a_pos)
+    {
+        const auto avoid = [&](V a_gap, float a_x)
+        {
+            const float t = ease((135.f - std::abs(a_pos.s - a_gap.s)) / 105.f);
+            return std::lerp(a_x, a_gap.x + std::clamp(a_pos.x * .32f, -4.f, 4.f), t);
+        };
+        if (a_stage == 2)
+        {
+            const float width = route(k_canyonProfile, a_pos.s).x;
+            const float offset = route(k_canyonTerrain, a_pos.s).x;
+            const float factor = ease((48.f - width) / 26.f);
+            const float spread = std::clamp((width - 8.f) / 24.f, .25f, 1.f);
+            float x = offset * factor + std::clamp(a_pos.x, -24.f, 24.f) * spread;
+            for (const V gap : k_canyonBypass)
+                if (gap.x)
+                    x = avoid(gap, x);
+            return x;
+        }
+        if (a_stage == 3)
+        {
+            float x = a_pos.x;
+            for (const V gap : k_cityGaps)
+                x = avoid(gap, x);
+            return x;
+        }
+        if (a_stage == 6 && a_pos.s >= 3400 && a_pos.s <= 4800)
+            return route(k_baseTunnel, a_pos.s).x + std::clamp(a_pos.x, -24.f, 24.f);
+        return a_pos.x;
+    }
+
     /// @brief 新規飛行に前ステージの接触・扉の状態を残さない
     void reset()
     {
@@ -289,19 +348,9 @@ class Course
                           {0, 18, 11000}},
                          a_s);
         case 2:
-            return route(k_canyonPath, a_s);
+            return {0, route(k_canyonTerrain, a_s).y, a_s};
         case 3:
-            return route({{0, 50, 0},
-                          {0, 50, 120},
-                          {0, 31, 600},
-                          {148, 55, 2400},
-                          {-103, 36, 4900},
-                          {125, 49, 7800},
-                          {-82, 25, 10200},
-                          {0, 59, 11900},
-                          {0, 24, 12380},
-                          {0, 24, 12500}},
-                         a_s);
+            return route({{0, 50, 0}, {0, 50, 120}, {0, 31, 600}, {0, 31, 11600}, {0, 24, 12380}, {0, 24, 12500}}, a_s);
         case 4:
             return route(
                 {{0, 50, 0}, {-180, 5, 3200}, {180, 114, 5600}, {30, 0, 8200}, {0, 155, 12380}, {0, 155, 12500}}, a_s);
@@ -316,7 +365,7 @@ class Course
                           {0, 38, 13500}},
                          a_s);
         case 6:
-            return route(k_basePath, a_s);
+            return {0, route(k_baseTunnel, a_s).y, a_s};
         case 7:
             return route({{0, 38, 0}, {0, 38, 150}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}},
                          a_s);
@@ -378,10 +427,19 @@ class Course
     /// @brief 支柱を抜けて尾翼が離れるまで同じ誘導を保つ
     static V bypass(int a_stage, float a_s)
     {
+        if (a_stage == 3)
+            for (const V gap : k_cityGaps)
+                if (a_s >= gap.s - 265 && a_s <= gap.s + 55)
+                    return gap;
         if (a_stage == 2)
+        {
+            for (const V gap : k_canyonBends)
+                if (a_s >= gap.s - 300 && a_s <= gap.s + 180)
+                    return gap;
             for (const V gap : k_canyonBypass)
                 if (a_s >= gap.s - 265 && a_s <= gap.s + 55)
                     return gap;
+        }
         if (a_stage == 6)
             for (const V gap : k_baseBypass)
                 if (a_s >= gap.s - 230 && a_s <= gap.s + 28)
@@ -392,19 +450,19 @@ class Course
     /// @brief 経路座標での弾・照準の遮蔽判定
     bool blocked(int a_stage, V a_from, V a_to) const
     {
-        // 渓谷では照準と標的を結ぶ直線を経路座標に戻し、曲がり角を透視させない
-        if (a_stage == 2 && std::abs(a_to.s - a_from.s) > 16)
+        // 渓谷と基地では照準と標的を結ぶ直線を経路座標に戻し、曲がり角を透視させない
+        if ((a_stage == 2 || a_stage == 6) && std::abs(a_to.s - a_from.s) > 16)
         {
-            const V start = center(2, a_from.s), end = center(2, a_to.s);
+            const V start = center(a_stage, a_from.s), end = center(a_stage, a_to.s);
             const int n = static_cast<int>(std::ceil(std::abs(a_to.s - a_from.s) / 16));
             V previous = a_from;
             for (int i = 1; i <= n; ++i)
             {
                 const float t = static_cast<float>(i) / n;
-                const V axis = center(2, std::lerp(a_from.s, a_to.s, t));
+                const V axis = center(a_stage, std::lerp(a_from.s, a_to.s, t));
                 const V current{std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x,
                                 std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y, axis.s};
-                if (swept(2, previous, current, {}))
+                if (swept(a_stage, previous, current, {}))
                     return true;
                 previous = current;
             }
@@ -414,7 +472,7 @@ class Course
             return true;
         // 急カーブをまたぐ照準は、実際の直線が壁の外に抜けないかも確かめる
         const float span = a_to.s - a_from.s;
-        if ((a_stage == 6 || a_stage == 12 || a_stage == 19) && std::abs(span) > 36)
+        if ((a_stage == 12 || a_stage == 19) && std::abs(span) > 36)
         {
             const V start = center(a_stage, a_from.s), end = center(a_stage, a_to.s);
             const int steps = static_cast<int>(std::ceil(std::abs(span) / 32));
@@ -422,13 +480,12 @@ class Course
             {
                 const float t = float(i) / steps;
                 const float s = a_from.s + span * t;
-                if (a_stage == 6 ? (s < 1750 || s > 11750 || (s > 7750 && s < 9750))
-                                 : !Expedition::interior(a_stage, s))
+                if (!Expedition::interior(a_stage, s))
                     continue;
                 const V axis = center(a_stage, s);
                 const float x = std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x;
                 const float y = std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y;
-                if (std::abs(x) > (a_stage == 6 && s >= 2750 && s < 3750 ? 79 : 39) || y < -18 || y > 24)
+                if (std::abs(x) > 39 || y < -18 || y > 24)
                     return true;
             }
         }
@@ -486,8 +543,8 @@ class Course
             }
         }
 
-        const float width = a_g.stage == 2 ? narrows(a_g.s) : 0;
-        const float xLimit = 22 - 17 * width, yLimit = 10 - 7 * width;
+        const float xLimit = a_g.stage == 2 ? 32.f : a_g.stage == 3 ? 28.f : a_g.stage == 6 ? 25.f : 22.f;
+        const float yLimit = a_g.stage == 2 ? 14.f : a_g.stage == 3 ? 13.f : 10.f;
         a_g.x = std::clamp(a_g.x, -xLimit, xLimit);
         a_g.y = std::clamp(a_g.y, -yLimit, yLimit);
         const float radians = (a_g.roll + a_g.bank) * .01745329252f;
@@ -615,34 +672,36 @@ class Course
     {
         if (a_g.practice && a_g.s < 64)
             a_draw(Shape::Box, Tint::Sea, {0, -center(a_g.stage, -550).y - 2, -550}, {1600, 4, 1100}, {});
-        a_draw(Shape::Landscape, Tint::White, {0, -k_canyonPath[0].y, 0}, {1000, 1000, 1000}, {});
-        for (float z : {3030.f, 3270.f, 3550.f, 7460.f, 8060.f})
+        a_draw(Shape::Landscape, Tint::White, {0, -k_canyonTerrain[0].y, 0}, {1000, 1000, 1000}, {});
+        for (float z : {7460.f, 8060.f})
         {
             if (z < a_g.s - 40 || z > a_g.s + 630)
                 continue;
             for (float side : {-1.f, 1.f})
             {
-                const float x = z < 3600 ? 9.f : 15.5f;
+                constexpr float x = 15.5f;
                 const float y = z == 7460 ? -6.f : -1.f;
                 for (float arm : {-1.f, 1.f})
                     a_draw(Shape::Box, Tint::Gold, {side * x, y + arm * 1.65f, z}, {.48f, 4, .5f},
                            {0, 0, -side * arm * 30});
             }
         }
-        for (const V gap : k_canyonBypass)
-        {
-            if (gap.s < a_g.s - 15 || gap.s > a_g.s + 440)
-                continue;
-            const float z = gap.s - (gap.x ? 14 : 24);
-            const float side = gap.x > 0 ? 1.f : -1.f;
-            for (float arm : {-1.f, 1.f})
+        if (a_g.practice)
+            for (const V gap : k_canyonBypass)
             {
-                if (gap.x)
-                    a_draw(Shape::Box, Tint::Gold, {gap.x, arm * 1.45f, z}, {.6f, 3.8f, .5f}, {0, 0, side * arm * 34});
-                else
-                    a_draw(Shape::Box, Tint::Gold, {arm * 1.5f, -5, z}, {.6f, 3.8f, .5f}, {0, 0, -arm * 55});
+                if (gap.s < a_g.s - 15 || gap.s > a_g.s + 440)
+                    continue;
+                const float z = gap.s - (gap.x ? 14 : 24);
+                const float side = gap.x > 0 ? 1.f : -1.f;
+                for (float arm : {-1.f, 1.f})
+                {
+                    if (gap.x)
+                        a_draw(Shape::Box, Tint::Gold, {gap.x, arm * 1.45f, z}, {.6f, 3.8f, .5f},
+                               {0, 0, side * arm * 34});
+                    else
+                        a_draw(Shape::Box, Tint::Gold, {arm * 1.5f, -5, z}, {.6f, 3.8f, .5f}, {0, 0, -arm * 55});
+                }
             }
-        }
         if (a_g.s >= 5640 && a_g.s <= 6260)
         {
             for (int i = 0; i < 10; ++i)
@@ -652,8 +711,9 @@ class Course
                 const V profile = route(k_canyonProfile, z);
                 const float r = 1.7f + phase * 3.f;
                 a_draw(Shape::Ball, Tint::Ice,
-                       {profile.x - 1 - phase * 7, -profile.y + std::sin(phase * 3.14159f) * 4, z}, {r, r * .73f, r},
-                       {});
+                       {route(k_canyonTerrain, z).x + profile.x - 1 - phase * 7,
+                        -profile.y + std::sin(phase * 3.14159f) * 4, z},
+                       {r, r * .73f, r}, {});
             }
         }
     }
@@ -671,7 +731,8 @@ class Course
             a_draw(Shape::Box, Tint::Dark, {0, -h, s}, {280, 6, 68}, {});
             for (float sign : {-1.f, 1.f})
             {
-                const float x = sign * (56 + 16 * variation(i + 53));
+                const float street = plant ? 0.f : 10.f * std::sin(s / 361.f);
+                const float x = street + sign * ((plant ? 56.f : 66.f) + 16 * variation(i + 53));
                 const float size = plant ? 14.f : 93.f;
                 const float roof = variation(i + (sign < 0 ? 7 : 37)) * size;
                 const bool front = sign == (i % 2 ? 1.f : -1.f);

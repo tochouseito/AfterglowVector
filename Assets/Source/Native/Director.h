@@ -38,13 +38,14 @@ class Director : public cue::Behaviour
         size_t count{};
         if (getenv_s(&count, name, sizeof(name), "AFTERGLOW_REPLAY"))
             return false;
-        if (count == 3 && name[0] == 'C' && (name[1] == '1' || name[1] == '2'))
+        if (count == 3 && name[0] == 'C' && name[1] >= '1' && name[1] <= '4')
         {
             auto &s = m_session;
-            s.g.practice = true;
-            s.stage(2);
+            constexpr float starts[] = {5280, 8050, 1180, 2150};
+            s.g.practice = name[1] <= '2';
+            s.stage(name[1] == '4' ? 3 : 2);
             s.page(Page::Fly);
-            s.g.s = name[1] == '1' ? 5280.f : 8050.f;
+            s.g.s = starts[name[1] - '1'];
             s.combat.seek(s.g);
             s.flight.camera(s.g, s.course, 0);
             m_joinShot = true;

@@ -132,6 +132,9 @@ void check_flight(int a_stage)
             game.x = gap.x;
             game.y = gap.y;
             course.constrain(game, dt);
+            if (game.terrainHit)
+                std::fprintf(stderr, "stage %d speed %.2f hit (%.2f, %.2f, %.2f)\n", a_stage, speed, gap.x, gap.y,
+                             game.s);
             assert(!game.terrainHit);
             const V player{game.x, game.y, game.s};
             assert(course.camera_distance(a_stage, player, {game.x, game.y + 4, game.s - 18}) >= 17.99f);
@@ -217,6 +220,33 @@ void check_exit()
             }
         }
     }
+}
+
+/// @brief 崖や建物が操縦の原点を横切っても、敵編隊が地形の内側を飛べることを確認する
+void check_formation()
+{
+    Course course;
+    const auto verify = [&](int stage, float start, float end)
+    {
+        for (float s = start; s <= end; s += 5)
+            for (float x : {-12.f, 0.f, 12.f})
+            {
+                const V p{Course::formation_x(stage, {x, 0, s}), 0, s};
+                assert(!course.blocked(stage, p, p));
+            }
+    };
+    verify(2, 1200, 3000);
+    verify(2, 5400, 7000);
+    verify(3, 2450, 2670);
+    verify(3, 7730, 7950);
+    verify(6, 3400, 4800);
+    for (const V gap : av::k_canyonBends)
+    {
+        assert(course.blocked(2, {0, 0, gap.s}, {0, 0, gap.s}));
+        assert(!course.blocked(2, gap, gap));
+        assert(Course::center(2, gap.s).x == 0);
+    }
+    assert(Course::formation_x(2, {12, 0, 4504}) == 12);
 }
 
 /// @brief 両岸の翼端余裕2.47 m、接触中のダメージ間隔、カメラの押し戻しを検査
@@ -324,7 +354,8 @@ void check_service()
         course.constrain(g, .016f);
         assert(!g.terrainHit && !g.terrainDamage);
     }
-    assert(course.blocked(6, {0, 0, 3300}, {0, 0, 4080}));
+    assert(!course.blocked(6, {0, 0, 3300}, {0, 0, 4080}));
+    assert(course.blocked(6, {20, 0, 3300}, {20, 0, 4080}));
     assert(course.blocked(6, {0, 0, 4600}, {0, 0, 5200}));
     assert(!course.blocked(6, {0, 0, 7900}, {0, 0, 9600}));
 }
@@ -345,7 +376,8 @@ void check_recovery(int a_stage)
         course.constrain(game, .033f);
         const V pos{game.x, game.y, game.s};
         assert(!course.blocked(a_stage, pos, pos));
-        assert(std::abs(game.x) <= 22 && std::abs(game.y) <= 10);
+        assert(std::abs(game.x) <= (a_stage == 2 ? 32 : a_stage == 3 ? 28 : a_stage == 6 ? 25 : 22));
+        assert(std::abs(game.y) <= (a_stage == 2 ? 14 : a_stage == 3 ? 13 : 10));
         assert(game.terrainWarning >= 0 && game.terrainWarning <= 1.2f);
         game.s += game.speed * .033f;
     }
@@ -361,6 +393,7 @@ int main()
     }
     check_exit();
     check_expedition();
+    check_formation();
     check_canyon();
     check_gates();
     check_service();

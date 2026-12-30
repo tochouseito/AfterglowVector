@@ -10,7 +10,7 @@ def route_points(name):
     return [tuple(map(int, m)) for m in re.findall(r"\{\s*(-?\d+),\s*(-?\d+),\s*(\d+)\s*\}", section)]
 
 
-KNOTS = route_points("k_basePath")
+KNOTS = route_points("k_baseTunnel")
 BYPASS = route_points("k_baseBypass")
 NAMES = ("Inlet", "Intake", "FlightHall", "Depot", "Conduit", "Airlock", "Bulkhead",
          "Generator", "Reactor", "Assembly", "Spillway", "Outlet")
@@ -52,11 +52,11 @@ def rock_door(mesh, side):
 def section(mesh, index):
     # 独立して表示できる 1 km の区画。端面は隣区画と同じ断面を評価する。
     origin = 1250 + index*1000
-    ox, oy = center(origin)
+    _, oy = center(origin)
     rng = random.Random(3610 + index)
 
     def face(mat, *points):
-        mesh.face(mat, *((x-ox, y-oy, origin-z) for x, y, z in points))
+        mesh.face(mat, *((x, y-oy, origin-z) for x, y, z in points))
 
     def beam(mat, x, y, z, w, h, d, angle=0, fixed=False):
         a, b = math.cos(angle), math.sin(angle)

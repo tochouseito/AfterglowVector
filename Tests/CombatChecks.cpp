@@ -97,7 +97,7 @@ void stage_checks(int a_stage, float a_speed)
             }
         }
         s.game.roll = s.game.world - lastRoll < 0.60f ? (s.game.world - lastRoll) * 600.0f : 0.0f;
-        if (a_stage == 6 || a_stage == 2)
+        if (av::Course::straight(a_stage))
         {
             const auto gap = av::Course::bypass(a_stage, s.game.s);
             s.game.x = av::approach(s.game.x, gap.x, 18 * s.frame);

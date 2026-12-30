@@ -171,6 +171,9 @@ void transitions()
     game.stage = 2;
     game.speed = 145;
     game.s = 5580;
+    game.practice = false;
+    assert(!Frame(game).contains("右へ"));
+    game.practice = true;
     assert(Frame(game).contains("右へ") && Frame(game).contains("減速推奨"));
     game.s = 6090;
     assert(Frame(game).contains("左へ"));
