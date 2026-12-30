@@ -168,22 +168,78 @@ void transitions()
     game.radio = "輸送機より先導機へ　光環を３つ通って航路を示せ";
     const Frame radio(game);
     assert(radio.contains("輸送機より先導機へ") && radio.contains("航路を示せ") && !radio.contains("　"));
-    game.page = av::Page::Branch;
     game.practice = false;
-    game.cursor = 1;
     game.mission = 2;
-    game.rank = 2;
-    const auto automatic = [](const Frame &a_frame, char a_route)
-    {
-        return std::any_of(a_frame.captions.begin(), a_frame.captions.end(), [&](const auto &a_caption)
-                           { return a_caption[0] == a_route && a_caption.find("自動選択予定") != std::string::npos; });
-    };
-    assert(automatic(Frame(game), 'A'));
-    game.rank = 3;
-    assert(automatic(Frame(game), 'B'));
-    game.rank = 0;
+    game.branchTime = 4;
+    game.spawned = 10;
+    game.kills = 5;
+    assert(game.automatic() == 1 && Frame(game).contains("A    自動選択予定"));
+    game.kills = 4;
+    assert(game.automatic() == 2 && Frame(game).contains("B    自動選択予定"));
+    game.kills = 10;
     game.mission = 3;
-    assert(automatic(Frame(game), 'B'));
+    assert(game.automatic() == 2);
+}
+
+/// @brief 飛行中の３分岐、攻撃順、残光誘導、全ページの上下切替を検査する
+void campaign()
+{
+    av::Game game;
+    game.page = av::Page::Fly;
+    for (int id : {2, 8, 14})
+    {
+        game.stage = id;
+        game.mission = 2;
+        game.rings = 2;
+        game.branchTime = 2.4f;
+        game.guidedCount = 2;
+        game.acesCleared = true;
+        game.successes = 6;
+        game.kills = game.spawned = 10;
+        for (int branch = 0; branch < 3; ++branch)
+        {
+            game.branchChoice = branch;
+            const Frame frame(game);
+            assert(frame.contains("航路分岐") && frame.contains("2.4s") && frame.contains("残光誘導"));
+            assert(frame.contains(branch == 0 ? "自動選択予定" : "手動選択"));
+            assert(frame.contains(id == 2 ? "市街救援" : id == 8 ? "高高度侵攻" : "正面突破"));
+            assert(frame.contains(id == 2 ? "雲上突破" : id == 8 ? "低空侵攻" : "隠密侵攻"));
+            if (id != 2)
+                assert(frame.contains(id == 8 ? "幽霊艦隊" : "極光観測基地"));
+        }
+        game.branchTime = 0;
+        assert(!Frame(game).contains("航路分岐"));
+    }
+    game.enemies.resize(3);
+    game.enemies[0].kind = av::Kind::Gun;
+    game.enemies[1].kind = av::Kind::Vent;
+    game.enemies[2].kind = av::Kind::Core;
+    for (int id : {7, 8, 12, 13})
+    {
+        game.stage = id;
+        game.mission = 1;
+        for (auto &enemy : game.enemies)
+            enemy.hp = enemy.maxHp = 100;
+        if (id == 7)
+            assert(Frame(game).contains("主砲を破壊"));
+        game.enemies[0].hp = 0;
+        assert(Frame(game).contains("左右の"));
+        game.enemies[1].hp = 0;
+        assert(Frame(game).contains("中枢を破壊"));
+    }
+    av::Session session;
+    session.stage_select(1);
+    for (int cursor = 0; cursor < av::k_stageCount; ++cursor)
+    {
+        const int id = av::k_order[cursor];
+        const Frame frame(session.g);
+        assert(session.g.cursor == cursor && frame.contains(av::k_stage[id]));
+        assert(frame.contains(av::k_code[id]) && frame.contains("全21面"));
+        av::Input input{};
+        input.down = true;
+        session.update(input, 1.f / 60);
+    }
+    assert(session.g.cursor == 0);
 }
 
 /// @brief 撮影用の全状態でも入力機器の切り替えや順位表が上限を超えないことを確認する
@@ -192,7 +248,7 @@ void previews()
     std::array<bool, static_cast<int>(av::Page::Failed) + 1> pages{};
     for (bool pad : {false, true})
     {
-        for (int i = 0; i <= 37; ++i)
+        for (int i = 0; i <= 59; ++i)
         {
             av::Session session;
             assert(av::preview_screen(session, i, pad));
@@ -207,15 +263,33 @@ void previews()
             if (i == 24)
                 assert(screen.contains("誘導弾接近") && screen.contains(pad ? "[ Y ]" : "[ Space ]") &&
                        screen.contains("! HP"));
-            if (i == 28)
+            if (i == 28 || i == 52 || i == 53)
             {
-                for (int n = 1; n <= 7; ++n)
-                    assert(screen.contains(av::k_stage[n]));
+                const int first = i == 28 ? 0 : i == 52 ? 7 : 14;
+                for (int n = first; n < first + 7; ++n)
+                    assert(screen.contains(av::k_stage[av::k_order[n]]));
                 assert(screen.contains(pad ? "十字キー" : "Enter"));
             }
             if (i >= 29 && i <= 35)
                 assert(game.stage == i - 28 && game.page == av::Page::Fly && screen.contains("DEBUG") &&
                        !screen.contains("BEST"));
+            if (i >= 38 && i <= 51)
+                assert(game.stage == i - 30 && game.page == av::Page::Fly && screen.contains("DEBUG") &&
+                       screen.contains(av::k_code[game.stage]) && !screen.contains("BEST"));
+            if (i == 13 || i == 54 || i == 55)
+                assert(game.page == av::Page::Fly && screen.contains("航路分岐"));
+            if (i == 15 || i == 56 || i == 57)
+                assert(screen.contains(i == 15 ? "全船帰還" : i == 56 ? "航路再開" : "残された航跡"));
+            if (i == 59)
+            {
+                assert(screen.contains("巡洋艦撃沈") && screen.contains("左右の装甲を破壊"));
+                assert(!screen.contains("緊急任務"));
+                const auto vents =
+                    std::erase_if(game.enemies, [](const av::Enemy &e) { return e.kind == av::Kind::Vent; });
+                assert(vents == 2 && Frame(game).contains("中枢を破壊"));
+            }
+            if (i == 17)
+                assert(screen.contains("12 / 14") && screen.contains("6 船団") && screen.contains("全船帰還"));
             if (i == 36 || i == 37)
                 assert(screen.contains("ステージ選択へ"));
             if (i == 27)
@@ -224,7 +298,7 @@ void previews()
     }
     assert(std::all_of(pages.begin(), pages.end(), [](bool covered) { return covered; }));
     av::Session session;
-    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 38, true));
+    assert(!av::preview_screen(session, -1, false) && !av::preview_screen(session, 60, true));
 }
 } // namespace
 
@@ -232,6 +306,7 @@ void previews()
 int main()
 {
     transitions();
+    campaign();
     previews();
     av::Game game;
     for (int i = 0; i < 20; ++i)
@@ -256,19 +331,28 @@ int main()
     {
         game.timer = n / 60.f;
         const Frame frame(game);
-        if (n == 840)
-            for (int i = 1; i <= 7; ++i)
-                assert(std::any_of(frame.captions.begin(), frame.captions.end(), [&](const std::string &title)
-                                   { return title.find(av::k_stage[i]) != std::string::npos; }));
+        if (n == 660 || n == 780 || n == 900)
+        {
+            const int first = n == 660 ? 3 : n == 780 ? 10 : 16;
+            for (int i = first; i < first + 4; ++i)
+                assert(frame.contains(av::k_stage[i]));
+        }
+        if (n == 900)
+        {
+            assert(frame.contains("全21面") && frame.contains("３分岐"));
+            for (int id : av::k_order)
+                assert(std::find(frame.captions.begin(), frame.captions.end(), av::k_code[id]) != frame.captions.end());
+        }
     }
     int frames = 0;
     int peak = 0;
     for (int page = 0; page <= static_cast<int>(av::Page::Failed); ++page)
     {
         game.page = static_cast<av::Page>(page);
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < av::k_stageCount * 4; ++i)
         {
-            game.stage = i % 7 + 1;
+            game.stage = av::k_order[i % av::k_stageCount];
+            game.branchTime = game.branch_index() >= 0 ? 2.f : 0.f;
             game.goal = game.progress = game.stage == 6 ? 1500 : 100;
             game.enemies[0].kind = game.stage == 7 ? av::Kind::Core : av::Kind::Fighter;
             game.enemies[1].kind = game.stage == 7 && i % 2 == 0 ? av::Kind::Vent : av::Kind::Fighter;
@@ -277,7 +361,7 @@ int main()
             game.route = i % 3;
             game.practice = i % 5 == 0;
             game.cursor = i % (game.page == av::Page::MainMenu      ? av::k_menuCount
-                               : game.page == av::Page::StageSelect ? 7
+                               : game.page == av::Page::StageSelect ? av::k_stageCount
                                                                     : 8);
             game.gauge = i % 2 == 0 ? 100.0f : 18.0f;
             game.hp = i % 2 == 0 ? 2 : 100;

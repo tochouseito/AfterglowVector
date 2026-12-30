@@ -44,7 +44,7 @@ class Interface final
         /// @brief ステージ番号と日本語名を併記する
         std::string stage() const
         {
-            return digits(game.stage, 2) + "   " + k_stage[game.stage];
+            return std::string(k_code[game.stage]) + "   " + k_stage[game.stage];
         }
 
         /// @brief 背景が動く画面では短い案内も濃紺の帯に載せる
@@ -220,25 +220,82 @@ class Interface final
         }
 
         inline static constexpr const char *k_types[] = {"高速型", "標準型", "重装甲型"};
-        /// @brief 空域と機体を同じ画面で選び、出撃前に単独プレイの条件を示す
+        inline static constexpr const char *k_missions[] = {"",
+                                                            "爆撃機迎撃",
+                                                            "編隊殲滅",
+                                                            "追撃",
+                                                            "輸送機護衛",
+                                                            "施設破壊",
+                                                            "無接触突破",
+                                                            "爆撃機迎撃",
+                                                            "巡洋艦撃沈",
+                                                            "補給船団撃沈",
+                                                            "偵察機追撃",
+                                                            "対空陣地破壊",
+                                                            "空中要塞撃墜",
+                                                            "ダム主砲破壊",
+                                                            "エース隊殲滅",
+                                                            "通信中継機破壊",
+                                                            "爆撃隊迎撃",
+                                                            "雪嶺の追撃隊排除",
+                                                            "製鉄所防空網破壊",
+                                                            "洞窟哨戒隊掃討",
+                                                            "精鋭部隊撃破",
+                                                            "シールド発生器破壊"};
+        static_assert(std::size(k_missions) == k_stageCount + 1);
+        inline static constexpr const char *k_endings[] = {"全船帰還", "航路再開", "残された航跡"};
+
+        /// @brief 空域と機体を同じ画面で選び、上下移動に追従して表示する７面を切り替える
         void stage_select() const
         {
-            header("ステージ選択   /   DEBUG", "単独プレイ    ・    ランキング登録なし");
-            for (int i = 0; i < 7; ++i)
+            constexpr int k_rows = 7;
+            static_assert(k_stageCount % k_rows == 0);
+            const int page = game.cursor / k_rows;
+            const int selected = k_order[game.cursor];
+            header("ステージ選択   /   DEBUG", "単独プレイ   ・   記録なし       PAGE    " + digits(page + 1) + " / " +
+                                                   digits(k_stageCount / k_rows) + "      全" + digits(k_stageCount) +
+                                                   "面");
+            for (int i = 0; i < k_rows; ++i)
             {
-                const bool on = game.cursor == i;
+                const int cursor = page * k_rows + i;
+                const int id = k_order[cursor];
+                const bool on = game.cursor == cursor;
                 const float x = on ? 60.f : 48.f, y = 103 + 51.f * i;
-                const auto color = on ? k_ink : k_white;
-                ui.button(x, y, on ? 327.f : 310.f, on);
-                ui.caption(x + 23, y + 2, 34, digits(i + 1, 2), on ? k_ink : k_cyan, on);
-                ui.band(x + 61, y + 8, 2, 23, on ? k_ink : k_cyan);
-                ui.caption(x + 79, y + 2, 151, k_stage[i + 1], color, true);
-                ui.caption(x + 212, y + 2, 80, tenth(k_length[i + 1] / 1000) + " km", on ? k_ink : k_pale);
+                const auto accent = (id == 9 || id == 15) ? k_amber : k_cyan;
+                ui.button(x, y, on ? 357.f : 340.f, on);
+                ui.caption(x + 21, y + 2, 44, k_code[id], on ? k_ink : accent, on);
+                ui.band(x + 65, y + 8, 2, 23, on ? k_ink : accent);
+                ui.caption(x + 79, y + 2, 153, k_stage[id], on ? k_ink : k_white, true);
+                ui.caption(x + 233, y + 2, 82, tenth(k_length[id] / 1000) + " km", on ? k_ink : k_pale);
             }
-            constexpr const char *k_objectives[] = {"爆撃機を10秒以内に迎撃",     "敵編隊３機を６秒以内に撃墜",
-                                                    "エース機を12秒以内に撃墜",   "輸送機を10秒間護衛",
-                                                    "施設２か所を12秒以内に破壊", "1,500 m を無接触で突破",
-                                                    "爆撃機を迎撃し、環塔を破壊"};
+            for (int i = 0; i < k_stageCount; ++i)
+                ui.band(52 + i * 16.f + i / k_rows * 14.f, 461, 12, 5,
+                        game.cursor == i     ? k_amber
+                        : page == i / k_rows ? k_cyan
+                                             : 0x38669a);
+            constexpr const char *k_objectives[] = {"",
+                                                    "爆撃機を10秒以内に迎撃",
+                                                    "敵編隊３機を６秒以内に撃墜",
+                                                    "エース機を12秒以内に撃墜",
+                                                    "輸送機を10秒間護衛",
+                                                    "施設２か所を12秒以内に破壊",
+                                                    "1,500 m を無接触で突破",
+                                                    "爆撃機を迎撃し、環塔を破壊",
+                                                    "巡洋艦を16秒以内に撃沈",
+                                                    "補給艦２隻を12秒以内に撃沈",
+                                                    "偵察機２機を８秒以内に撃墜",
+                                                    "対空陣地２か所を10秒以内に破壊",
+                                                    "空中要塞を20秒以内に撃墜",
+                                                    "ダム主砲を18秒以内に破壊",
+                                                    "エース３機を12秒以内に撃墜",
+                                                    "中継機２基を10秒以内に破壊",
+                                                    "爆撃機２機を12秒以内に撃墜",
+                                                    "追撃隊３機を７秒以内に排除",
+                                                    "砲台３基を９秒以内に破壊",
+                                                    "無人機５機を８秒以内に撃墜",
+                                                    "精鋭３機を10秒以内に撃墜",
+                                                    "発生器３基を12秒以内に破壊"};
+            static_assert(std::size(k_objectives) == k_stageCount + 1);
             ui.plate(448, 354, 464, 96, k_ink, .94f);
             ui.band(448, 354, 103, 44, k_cyan);
             ui.caption(471, 359, 74, "機体", k_ink, true);
@@ -247,7 +304,7 @@ class Interface final
                        k_white, true);
             ui.band(448, 398, 464, 2, k_cyan);
             ui.caption(471, 406, 97, "目標", k_amber, true);
-            ui.caption(573, 406, 332, k_objectives[game.cursor], k_white);
+            ui.caption(573, 406, 332, k_objectives[selected], k_white);
             hint("↑ ↓   ステージ      ← →   機体      Enter   出撃      Esc   戻る",
                  "十字キー上下   ステージ      左右   機体      A   出撃      B   戻る");
         }
@@ -344,6 +401,16 @@ class Interface final
             option(2, 88, 246, 264, game.debugPlay ? "ステージ選択へ" : "タイトルへ戻る");
             if (game.single_stage())
                 option(3, 88, 292, 264, game.debugPlay ? "この面をやり直す" : "大渓谷をやり直す");
+            else
+            {
+                text(88, 311, 337,
+                     "任務達成  " + digits(game.successes) + " 件     救援  " + digits(game.guidedCount) + " 船団", 34,
+                     k_pale);
+                if (game.supplyCut)
+                    text(88, 351, 337, "S1    補給遮断    /    敵弾減少", 32, k_amber);
+                if (game.radarIntel)
+                    text(88, 389, 337, "S2    情報奪取    /    早期警報", 32, k_amber);
+            }
             ui.plate(467, 108, 410, 275);
             ui.band(467, 108, 395, 39, k_cyan);
             ui.caption(492, 110, 300, "操縦ガイド", k_ink, true);
@@ -467,15 +534,13 @@ class Interface final
         /// @brief 指令と警報を競合させず、残数と猶予を一行にする
         void mission(bool a_warning) const
         {
-            constexpr const char *k_missions[] = {"",           "爆撃機迎撃", "編隊殲滅",   "追撃",
-                                                  "輸送機護衛", "施設破壊",   "無接触突破", "爆撃機迎撃"};
             if (game.mission == 1)
             {
-                const auto progress = game.goal > 0 ? "   " + digits(game.progress) + "/" + digits(game.goal) : "";
-                const auto time = game.deadline > 0 ? "   " + tenth(game.deadline) + "s" : "";
-                if (game.missionTime < 1.5f && !a_warning)
-                    text(326, 76, 308, std::string("緊急任務   /   ") + k_missions[game.stage], 30, k_amber, true);
-                text(29, 76, 292, std::string(k_missions[game.stage]) + progress + time);
+                const auto progress = game.goal > 0 ? "  " + digits(game.progress) + "/" + digits(game.goal) : "";
+                const auto time = game.deadline > 0 ? "  " + tenth(game.deadline) + "s" : "";
+                if (game.missionTime < 1.5f && !a_warning && !boss_present())
+                    text(326, 76, 350, std::string("緊急任務   /   ") + k_missions[game.stage], 30, k_amber, true);
+                text(17, 76, 306, std::string(k_missions[game.stage]) + progress + time);
             }
             if (game.noticeTime > 0 && !game.notice.empty())
                 text(29, 110, 333, game.notice);
@@ -490,6 +555,15 @@ class Interface final
                                    : gap.y > 0 ? "配管   /   ↑ 上へ"
                                                : "配管   /   ↓ 下へ";
                 text(684, 76, 240, hint, 32, k_amber, true);
+            }
+            if (game.branchTime > 0)
+            {
+                // 光環３個目と進路選択が重なるため、誘導情報だけを得点の下へ移す
+                if (game.mission == 2 && game.guidance_stage())
+                    text(29, 145, 300,
+                         game.guided ? "残光誘導成功    +2,000" : "残光誘導    光環 " + digits(game.rings) + "/3", 30,
+                         game.guided ? k_amber : k_cyan);
+                return;
             }
             if (!a_warning && game.radioTime > 0 && !game.radio.empty())
             {
@@ -508,8 +582,7 @@ class Interface final
             else if (!a_warning && game.stage == 2 && game.mission == 1 && game.missionTime >= 0.5f &&
                      game.missionTime < 3.5f)
                 text(248, 481, 444, "管制   /   前方に三機、船団を守れ");
-            else if (!a_warning && game.mission == 2 && game.stage >= 2 && game.stage <= 6 &&
-                     game.length - game.s <= 1500.0f)
+            else if (!a_warning && game.mission == 2 && game.guidance_stage() && game.length - game.s <= 1500.0f)
                 text(258, 481, 420,
                      game.guided ? "残光誘導    /    航路を確保    +2,000"
                                  : "残光誘導    /    光環を通過    " + digits(game.rings) + "/3");
@@ -519,32 +592,51 @@ class Interface final
                               : "WASD  移動    J  機関砲    K  誘導弾");
         }
 
-        /// @brief 最終兵器は残っている放熱器と中枢を別々の攻撃目標として示す
-        void tower() const
+        /// @brief ボス出現中は同位置の任務バナーに代えて弱点を表示する
+        bool boss_present() const
         {
-            const Enemy *core = nullptr;
-            int vents = 0;
+            return std::any_of(game.enemies.begin(), game.enemies.end(), [](const Enemy &enemy)
+                               { return enemy.kind == Kind::Core && enemy.hp > 0 && !enemy.escaped; });
+        }
+
+        /// @brief 主砲、左右の防護部位、中枢の順に現在攻撃できる目標の耐久値を示す
+        void boss() const
+        {
+            int guns = 0, vents = 0, core = 0, maxGuns = 0, maxVents = 0, maxCore = 0;
             for (const auto &enemy : game.enemies)
             {
-                if (enemy.hp <= 0 || enemy.escaped)
-                    continue;
+                const int hp = enemy.escaped ? 0 : std::max(0, enemy.hp);
+                // 撃破済みの敵は配列から消えるので、対の部位は片側の最大耐久値から分母を保つ
+                if (enemy.kind == Kind::Gun && game.stage == 7)
+                {
+                    guns += hp;
+                    maxGuns = 2 * enemy.maxHp;
+                }
                 if (enemy.kind == Kind::Vent)
-                    vents += enemy.hp;
+                {
+                    vents += hp;
+                    maxVents = 2 * enemy.maxHp;
+                }
                 if (enemy.kind == Kind::Core)
-                    core = &enemy;
+                {
+                    core += hp;
+                    maxCore += enemy.maxHp;
+                }
             }
             if (!core)
                 return;
-            if (vents > 0)
-            {
-                text(326, 76, 308, "環塔   /   左右の放熱器を破壊");
-                ui.meter(326, 106, 308, 6, vents / 400.f, k_amber, true);
-            }
-            else
-            {
-                text(326, 76, 308, "環塔   /   中枢を破壊せよ");
-                ui.meter(326, 106, 308, 6, static_cast<float>(core->hp) / std::max(1, core->maxHp), k_red, true);
-            }
+            const char *name = game.stage == 8    ? "巡洋艦"
+                               : game.stage == 12 ? "空中要塞"
+                               : game.stage == 13 ? "ダム主砲"
+                                                  : "環塔";
+            const char *target = guns    ? "主砲を破壊"
+                                 : vents ? (game.stage == 7 ? "左右の放熱器を破壊" : "左右の装甲を破壊")
+                                         : "中枢を破壊せよ";
+            text(326, 76, 342, std::string(name) + "   /   " + target);
+            const int hp = guns ? guns : vents ? vents : core;
+            const int limit = guns ? maxGuns : vents ? maxVents : maxCore;
+            ui.meter(326, 106, 342, 6, static_cast<float>(hp) / std::max(1, limit), guns || vents ? k_amber : k_red,
+                     true);
         }
 
         /// @brief 警告を画面上端に優先し、進路と照準の周辺を空ける
@@ -583,11 +675,13 @@ class Interface final
                 }
             }
             else
-                text(344, 20, 272, (game.practice ? "練習   /   " : "STAGE   ") + stage(), 36, k_pale, true);
+                text(329, 20, 302, (game.practice ? "練習   /   " : "STAGE   ") + stage(), 36, k_pale, true);
             strip(30, 61, 900, 4, game.s / std::max(1.0f, game.length));
             mission(warning);
-            if (game.stage == 7 && game.mission != 1)
-                tower();
+            if (game.stage == 7 || game.stage == 8 || game.stage == 12 || game.stage == 13)
+                boss();
+            if (game.branchTime > 0 && game.branch_index() >= 0)
+                branch();
 
             text(21, 209, 135, digits(static_cast<int>(std::round(game.speed * 3.6f))) + " km/h", 31, k_white, true);
             ui.meter(21, 240, 135, 5, game.speed / k_top[game.craft], k_cyan, true);
@@ -654,64 +748,129 @@ class Interface final
                 hint("Enter   長押しでスキップ", "A   長押しでスキップ");
         }
 
-        /// @brief 出撃前には両経路を走査し、分岐後は決定した列だけに色を残す
+        /// @brief ３分岐と２つの特殊空域を同じ縮尺で示し、選択済みの経路だけを点灯する
         void route_map() const
         {
-            const bool preview = game.page == Page::Launch, branching = game.page == Page::Branch;
-            const int route = branching ? game.cursor + 1 : game.stage <= 2 ? 0 : game.route;
-            const float scan = preview ? TitleSequence::ease(game.timer, 10.2f, 13.6f) : 1.f;
+            constexpr unsigned k_secret = 0xe49bff;
+            const bool preview = game.page == Page::Launch;
+            const float scan = preview ? TitleSequence::ease(game.timer, 10.2f, 14.6f) : 1.f;
             const float y = preview ? 397.f : 410.f;
             auto map = ui;
             if (preview)
                 map.opacity = TitleSequence::ease(game.timer, 10, 10.4f) - TitleSequence::ease(game.timer, 15.5f, 16);
             if (map.opacity <= 0)
                 return;
-            map.plate(31, y - 54, 898, 108, k_ink, .93f);
-            map.band(33, y - 55, 893, 2, k_cyan);
-            constexpr float x[] = {0, 52, 207, 372, 372, 538, 538, 757};
-            const auto width = [](int n) { return n == 5 || n == 6 ? 168.f : 125.f; };
-            const auto lane = [](int n) { return n == 3 || n == 5 ? 1 : n == 4 || n == 6 ? 2 : 0; };
-            const auto row = [&](int n) { return y + (lane(n) == 1 ? -23.f : lane(n) == 2 ? 23.f : 0); };
-            const auto active = [&](int n) { return !route || !lane(n) || route == lane(n); };
-            const auto link = [&](int a, int b)
+
+            // 同時に選べる２面を縦に並べ、特殊空域の下には通過可能な本線を残す
+            struct Column
             {
-                const float x0 = x[a] + width(a) + 6, x1 = x[b] + 6;
-                float y0 = row(a), y1 = row(b);
-                map.path(k_pale, .32f, {{x0, y0}, {x1, y1}}, 2);
-                const float t = std::clamp((52 + 705 * scan - x0) / (x1 - x0), 0.f, 1.f);
-                if (t > 0 && active(a) && active(b))
-                    map.path(k_cyan, 1, {{x0, y0}, {x0 + (x1 - x0) * t, y0 + (y1 - y0) * t}}, 3);
-                if (game.page == Page::Transit && b == game.stage && active(a))
-                {
-                    const float u = TitleSequence::ease(game.timer, .1f, 2.3f);
-                    const float px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u;
-                    map.path(k_amber, 1, {{px - 7, py - 7}, {px + 9, py}, {px - 7, py + 7}, {px - 3, py}});
-                }
+                int top, bottom{}, branch{};
             };
-            link(1, 2);
-            for (int i : {3, 4})
+            constexpr Column k_plan[] = {{1},  {2},  {3, 4, 0},   {5, 6, 0},   {8},  {9},  {10, 11, 1}, {12, 13, 1},
+                                         {14}, {15}, {16, 17, 2}, {18, 19, 2}, {20}, {21}, {7}};
+            const auto secret = [](int id) { return id == 9 || id == 15; };
+            const auto active = [&](Column col, int lane)
             {
-                link(2, i);
-                link(i, i + 2);
-                link(i + 2, 7);
+                if (preview)
+                    return true;
+                if (secret(col.top))
+                    return col.top == 9 ? game.visitedS1 || !game.choices[1] : game.visitedS2 || !game.choices[2];
+                if (!col.bottom)
+                    return true;
+                const int chosen = game.choices[col.branch];
+                return !chosen || chosen == lane + 1;
+            };
+            const auto row = [&](Column col, int lane)
+            { return col.bottom || secret(col.top) ? y + (lane ? 20.f : -20.f) : y; };
+            map.plate(31, y - 54, 898, 108, k_ink, .96f);
+            map.band(33, y - 55, 893, 2, k_cyan);
+
+            constexpr float k_start = 66, k_spacing = 59;
+            constexpr int k_count = static_cast<int>(std::size(k_plan));
+            const float edge = k_start + (k_count - 1) * k_spacing * scan;
+            for (int n = 1; n < k_count; ++n)
+            {
+                const auto a = k_plan[n - 1], b = k_plan[n];
+                const float x = k_start + k_spacing * n;
+                for (int lane = 0; lane < 2; ++lane)
+                {
+                    if (lane && !a.bottom && !b.bottom)
+                        break;
+                    const float first = row(a, lane && a.bottom);
+                    const float last = row(b, lane && b.bottom);
+                    const bool on = (secret(a.top) || active(a, lane)) && (secret(b.top) || active(b, lane));
+                    const auto link = [&](float from, float to, bool special)
+                    {
+                        const unsigned color = special ? k_secret : k_cyan;
+                        map.path(k_pale, .24f, {{x - k_spacing, from}, {x, to}}, 2);
+                        const float t = std::clamp(1 + (edge - x) / k_spacing, 0.f, 1.f);
+                        if (on && t > 0)
+                            map.path(color, .9f,
+                                     {{x - k_spacing, from}, {x - k_spacing + k_spacing * t, from + (to - from) * t}},
+                                     3);
+                    };
+                    if (secret(a.top) || secret(b.top))
+                    {
+                        link(secret(a.top) ? y + 8 : first, secret(b.top) ? y + 8 : last, false);
+                        // 特殊空域から本線へは１本の縦線で合流する
+                        if (secret(b.top))
+                        {
+                            if (active(b, lane))
+                            {
+                                link(first, last, true);
+                                map.path(k_secret, x <= edge ? .95f : .25f, {{x, last}, {x, y + 8}}, 2);
+                            }
+                        }
+                    }
+                    else
+                        link(first, last, false);
+                }
             }
-            for (int n = 1; n <= 7; ++n)
+            for (int n = 0; n < k_count; ++n)
             {
-                const bool here = n == game.stage;
-                const bool on = active(n) && 52 + 705 * scan >= x[n];
-                const float top = row(n) - 17;
-                const unsigned c = here ? k_amber : on ? k_cyan : k_pale;
-                map.band(x[n], top, width(n), 34, c, here ? 1 : on ? .88f : .21f);
-                if (!here)
-                    map.band(x[n] + 2, top + 2, width(n) - 4, 30, 0x092140, .97f);
-                map.caption(x[n] + 11, top, width(n) - 8, digits(n, 2) + " " + k_stage[n], here ? k_ink : c, here);
+                const auto col = k_plan[n];
+                const float x = k_start + n * k_spacing;
+                for (int lane = 0; lane < (col.bottom ? 2 : 1); ++lane)
+                {
+                    const int id = lane ? col.bottom : col.top;
+                    const bool here = id == game.stage;
+                    const bool on = active(col, lane) && x <= edge;
+                    const float top = row(col, lane) - 15;
+                    const unsigned c = here ? k_amber : secret(id) ? k_secret : k_cyan;
+                    if (here)
+                        map.band(x - 31, top - 4, 48, 38, k_amber, .22f + .09f * std::sin(game.timer * 6));
+                    map.band(x - 28, top, 45, 30, c, here ? 1 : on ? .9f : .18f);
+                    if (!here)
+                        map.band(x - 26, top + 2, 41, 26, on ? 0x0f3158 : 0x0a1836);
+                    const float offset = col.bottom ? 17.f : 12.f;
+                    map.caption(x - offset, top, 40, k_code[id], here ? k_ink : on ? k_white : 0x6784ab, here, 30);
+                }
             }
             if (preview)
             {
+                // 発艦中は各分岐の行先を順に示し、地図の短い識別子と空域名を結び付ける
+                const int branch = std::clamp(static_cast<int>((game.timer - 10) / 2), 0, 2);
+                constexpr int k_entry[] = {1, 4, 8};
+                const int entry = k_plan[k_entry[branch]].top;
+                const int next = k_entry[branch] + (branch == 0 ? 1 : 2);
+                map.plate(40, 61, 424, 126, k_ink, .94f);
+                map.band(40, 52, 411, 35, k_cyan);
+                map.caption(60, 52, 382,
+                            "分岐    " + digits(branch + 1) + " / 3       " + k_code[entry] + "   " + k_stage[entry],
+                            k_ink, true);
+                for (int i = 0; i < 2; ++i)
+                {
+                    const int first = i ? k_plan[next].bottom : k_plan[next].top;
+                    const int second = i ? k_plan[next + 1].bottom : k_plan[next + 1].top;
+                    const float top = 96.f + i * 40;
+                    map.band(54, top, 35, 32, i ? k_amber : k_cyan);
+                    map.caption(69, top, 24, i ? "B" : "A", k_ink, true, 32);
+                    map.caption(111, top, 345, std::string(k_stage[first]) + "    →    " + k_stage[second], k_white);
+                }
                 map.band(40, y - 93, 434, 35, k_cyan);
-                map.caption(60, y - 93, 408, "FLIGHT PLAN    /    全５区間    64 km", k_ink, true);
+                map.caption(60, y - 93, 408, "FLIGHT PLAN    /    全21面    ３分岐", k_ink, true);
                 map.band(504, y - 93, 408, 35, k_ink, .96f);
-                map.caption(533, y - 93, 376, "大渓谷の先で２つの航路に分岐", k_white);
+                map.caption(526, y - 93, 375, "13区間    ＋    特殊空域  S1  /  S2", k_secret);
             }
         }
 
@@ -791,37 +950,92 @@ class Interface final
             }
         }
 
-        /// @brief 推奨ルートを初期カーソルで示し、左右どちらにも手動で切り替えられる
+        /// @brief 飛行中は照準と左右の計器を避け、次の２面と時間切れ時の選択を下端に示す
         void branch() const
         {
-            header("航路分岐   /   ROUTE", "進路を選べ。自動決定まで   " + tenth(4.0f - game.timer) + "s");
-            const int automatic = game.rank <= 2 && game.mission == 2 ? 0 : 1;
+            constexpr const char *k_names[][2] = {
+                {"市街救援", "雲上突破"}, {"高高度侵攻", "低空侵攻"}, {"正面突破", "隠密侵攻"}};
+            constexpr int k_first[] = {3, 10, 16};
+            const int index = game.branch_index();
+            const int selected = game.selected_route();
+            const auto accent = game.branchTime < 1 ? k_red : k_amber;
+            const int next = game.next_flight();
+            if (next == 9 || next == 15)
+                text(620, 145, 305, std::string("先行突入    ") + k_code[next] + "   " + k_stage[next], 31, 0xe49bff);
+            ui.plate(246, 361, 448, 171, k_ink, .94f);
+            ui.band(249, 361, 434, 30, 0x19528a);
+            ui.caption(262, 361, 222, "航路分岐    " + digits(index + 1) + " / 3", k_white, true, 30);
+            ui.caption(441, 361, 175,
+                       std::string(selected == 1 ? "A    " : "B    ") +
+                           (game.branchChoice ? "手動選択" : "自動選択予定"),
+                       k_pale, false, 30);
+            ui.caption(621, 361, 64, tenth(game.branchTime) + "s", accent, true, 30);
+            ui.meter(250, 391, 440, 4, game.branchTime / 4.f, accent);
             for (int i = 0; i < 2; ++i)
             {
-                const float x = 74 + i * 432.0f;
-                const bool on = game.cursor == i;
-                ui.plate(x, 172, 380, 179, on ? 0x103263 : k_ink, .96f);
-                ui.button(x, 155, 365, on);
-                const std::string name = i == 0 ? "A    市街救援" : "B    雲上突破";
-                ui.caption(x + 20, 157, 316, i == automatic ? name + "    /    自動選択予定" : name,
-                           on ? k_ink : k_white, true);
-                for (int step = 0; step < 3; ++step)
+                const float x = 253 + i * 219.f;
+                const bool on = selected == i + 1;
+                ui.band(x, 400, 204, 31, on ? k_cyan : 0x183967);
+                ui.band(x + 6, 400, 204, 15, k_white, on ? .32f : .05f);
+                const std::string name = std::string(i == 0 ? "←   A   " : "→   B   ") + k_names[index][i];
+                ui.caption(x + 15, 400, 188, name, on ? k_ink : k_pale, on, 31);
+                for (int j = 0; j < 2; ++j)
                 {
-                    const float y = 207 + step * 45.f;
-                    if (step < 2)
-                        ui.path(k_pale, .6f, {{x + 37, y + 17}, {x + 37, y + 62}}, 2);
-                    const float u = x + 37;
-                    ui.path(on ? k_amber : k_cyan, 1, {{u - 6, y + 17}, {u, y + 11}, {u + 6, y + 17}, {u, y + 23}});
-                    const char *label = step == 0 ? (i == 0 ? "03    都市上空   /   追撃" : "04    雲海   /   護衛")
-                                                  : (step == 1 ? (i == 0 ? "05    夜間工業地帯   /   施設破壊"
-                                                                         : "06    地下基地   /   隔壁突破")
-                                                               : "07    最終決戦");
-                    ui.caption(x + 61, y, 314, label, step == 2 ? k_pale : k_white);
+                    const int id = k_first[index] + i + 2 * j;
+                    ui.caption(x + 13, 433 + j * 29.f, 198, std::string(k_code[id]) + "   " + k_stage[id],
+                               on ? k_white : 0x90abc9, false, 29);
                 }
             }
-            route_map();
-            advance(4, false);
-            hint("← →   進路変更     /     Enter   決定", "十字キー左右   進路変更     /     A   決定");
+            ui.band(256, 494, 430, 1, k_cyan, .65f);
+            ui.caption(271, 496, 407,
+                       game.pad ? "十字キー左右   進路変更      A   決定" : "← →   進路変更      Enter   決定",
+                       k_amber);
+        }
+
+        /// @brief 通過した３つの分岐を出撃順に並べる
+        std::string choices() const
+        {
+            std::string route;
+            for (int choice : game.choices)
+            {
+                if (!route.empty())
+                    route += "   →   ";
+                route += choice == 1 ? "A" : choice == 2 ? "B" : "－";
+            }
+            return route;
+        }
+
+        /// @brief 管制報告と実際の任務・救援数を重ね、３つの結末に異なる色と無線を与える
+        void ending() const
+        {
+            constexpr const char *k_reports[] = {"全船の帰還を確認。最後の一隻も、今、港へ入りました。",
+                                                 "防衛網が停止。後続の船団が航路を再開します。",
+                                                 "未帰還の船団あり。残光をたどり、捜索を続けます。"};
+            constexpr unsigned k_colors[] = {k_amber, k_cyan, 0xe49bff};
+            const int end = game.ending();
+            const auto color = k_colors[end];
+            header("MISSION COMPLETE",
+                   "航路    /    " + choices() + "        " + digits(game.stagesCleared) + "区間突破");
+            if (game.noticeTime > 0 && !game.notice.empty())
+                text(48, 86, 650, game.notice);
+            auto panel = ui;
+            panel.opacity = TitleSequence::ease(game.timer, .2f, 1.f);
+            if (panel.opacity > 0)
+            {
+                const float x = 48 - 30 * (1 - panel.opacity);
+                panel.plate(x, 293, 644, 150, k_ink, .94f);
+                panel.band(x, 276, 300, 45, color);
+                panel.band(x + 9, 276, 300, 22, k_white, .24f);
+                panel.caption(x + 25, 281, 272, std::string("END   ") + "ABC"[end] + "    /    " + k_endings[end],
+                              k_ink, true);
+                panel.caption(x + 25, 337, 613, k_reports[end], k_white);
+                panel.meter(x + 24, 381, 592, 3, TitleSequence::ease(game.timer, .45f, 2.f), color);
+                panel.caption(x + 25, 394, 599,
+                              "任務達成   " + digits(game.successes) + " 件       救援   " + digits(game.guidedCount) +
+                                  " 船団       総合評価   " + k_rank[std::clamp(game.rank, 0, 4)],
+                              color, true);
+            }
+            advance(8, true);
         }
 
         /// @brief 面の戦績と作戦全体の結果を共通の帳票で示す
@@ -830,12 +1044,13 @@ class Interface final
             const bool failed = game.page == Page::Failed;
             const bool grade = game.page == Page::Grade;
             const bool single = game.single_stage() || grade || failed;
-            const auto route = game.route == 1 ? "市街救援" : (game.route == 2 ? "雲上突破" : "共通航路");
             const auto failure = game.lives == 0 ? "ゲームオーバー" : "作戦失敗";
             const auto heading = failed           ? failure
                                  : game.debugPlay ? "単独結果   /   DEBUG"
                                                   : (game.practice ? "演習結果" : (grade ? "区間成績" : "総合成績"));
-            header(heading, single ? stage() : std::string("航路    /    ") + route);
+            header(heading, single
+                                ? stage()
+                                : "航路    /    " + choices() + "        " + digits(game.stagesCleared) + "区間突破");
             const auto stat = [&](int a_row, std::string_view a_label, std::string_view a_value)
             {
                 const float y = 99 + a_row * 37.f + (a_row == 6 ? 8 : 0);
@@ -858,10 +1073,10 @@ class Interface final
             }
             else
             {
-                stat(2, "航路", route);
-                stat(3, "達成した緊急任務", digits(game.successes) + " / 5");
-                stat(4, "残機", digits(game.lives));
-                stat(5, "結末", game.successes >= 4 && game.rank <= 1 ? "全船帰還" : "航路再開");
+                stat(2, "残機", digits(game.lives));
+                stat(3, "達成した緊急任務", digits(game.successes) + " / " + digits(game.stagesCleared));
+                stat(4, "残光誘導", digits(game.guidedCount) + " 船団を救援");
+                stat(5, "結末", std::string("END   ") + "ABC"[game.ending()] + "    /    " + k_endings[game.ending()]);
             }
             strip(183, 322, 594, 3);
             if (failed)
@@ -1027,7 +1242,12 @@ class Interface final
                 header("STAGE CLEAR", stage());
                 text(48, 290, 327, "SCORE    " + digits(game.points, 8), 42, k_amber, true);
                 if (!game.single_stage())
+                {
+                    text(389, 290, 509,
+                         "任務達成  " + digits(game.successes) + " 件      救援  " + digits(game.guidedCount) + " 船団",
+                         42, k_cyan, true);
                     route_map();
+                }
                 advance(2, true);
                 break;
             case Page::Grade:
@@ -1035,27 +1255,14 @@ class Interface final
             case Page::Failed:
                 result();
                 break;
-            case Page::Branch:
-                branch();
-                break;
             case Page::Transit:
                 header("次の空域へ", stage());
                 route_map();
                 advance(k_transit, false);
                 break;
             case Page::Ending:
-            {
-                const bool full = game.successes >= 4 && game.rank <= 1;
-                header("MISSION COMPLETE", full ? "全船帰還" : "航路再開");
-                if (game.noticeTime > 0 && !game.notice.empty())
-                    text(48, 86, 650, game.notice);
-                text(48, 124, 650,
-                     full ? "管制   /   船団、通過を確認。全船が無事に帰還した。"
-                          : "管制   /   防衛網の停止を確認。航路は再び開かれた。",
-                     40);
-                advance(8, true);
+                ending();
                 break;
-            }
             case Page::Credits:
                 fallback_logo();
                 text(64, 307, 423, "ENGINE      /     CueEngine");

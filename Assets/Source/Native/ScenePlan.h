@@ -8,7 +8,7 @@ namespace av
 /// @brief Main は常駐。各画面の描画先と先に確保する空域を決める
 struct ScenePlan
 {
-    static constexpr int k_main = 0, k_title = 1, k_carrier = 2, k_count = 10;
+    static constexpr int k_main = 0, k_title = 1, k_carrier = 2, k_count = k_stageCount + 3;
     static constexpr int area(int a_stage)
     {
         return 2 + a_stage;
@@ -30,7 +30,7 @@ struct ScenePlan
         else if (g.page == Page::StageSelect)
         {
             current = k_carrier;
-            wanted[area(g.cursor + 1)] = true;
+            wanted[area(k_order[g.cursor])] = true;
         }
         else if (menu || select || options || g.page == Page::Launch)
         {
@@ -49,18 +49,18 @@ struct ScenePlan
         else
         {
             current = area(g.stage);
-            if (g.stage == 7 && g.clearedStage == 6 && g.s < 400)
+            if (g.stage == 8 && g.clearedStage == 6 && g.s < 400)
                 wanted[area(6)] = true;
-            if (g.next_flight() && g.s >= g.length - 3600)
-                wanted[area(g.next_flight())] = true;
-            else if (!g.single_stage() && g.stage < 7 && g.length > 0 && g.s >= g.length - 1500)
+            if (const int next = g.next_flight(); next && g.s >= g.length - 3600)
             {
+                // 分岐の締切までに成績や誘導結果が変わっても読み直しを発生させない。
+                wanted[area(next)] = true;
                 if (g.stage == 2)
-                {
                     wanted[area(3)] = wanted[area(4)] = true;
-                }
-                else
-                    wanted[area(g.stage == 1 ? 2 : g.stage <= 4 ? g.stage + 2 : 7)] = true;
+                if (g.stage == 8)
+                    wanted[area(9)] = wanted[area(10)] = wanted[area(11)] = true;
+                if (g.stage == 14)
+                    wanted[area(15)] = wanted[area(16)] = wanted[area(17)] = true;
             }
             if (g.page == Page::Ending)
                 wanted[k_title] = true;

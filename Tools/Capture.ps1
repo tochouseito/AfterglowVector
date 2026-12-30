@@ -2,7 +2,8 @@
 # Windows製品版の検証機能で、同じ入力による定点映像の最終フレームとGPU時間を取得
 [CmdletBinding(DefaultParameterSetName='Stage')]
 param(
-    [Parameter(ParameterSetName='Stage')][ValidateRange(0,7)][int]$Stage = 2,
+    [Parameter(ParameterSetName='Stage')][ValidateRange(0,21)][int]$Stage = 2,
+    [Parameter(ParameterSetName='Stage')][ValidateRange(0,999)][int]$Permille = 350,
     [ValidateRange(1,3600)][int]$Frames = 415,
     [switch]$LocalArt,
     [Parameter(ParameterSetName='Join',Mandatory)][ValidateSet(4,6)][int]$JoinFrom,
@@ -16,7 +17,7 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$Practice,
     [Parameter(ParameterSetName='Launch')][Parameter(ParameterSetName='Selection')][ValidateRange(0,2)][int]$Craft = 0,
     [Parameter(ParameterSetName='Selection')][switch]$ReturnToMenu,
-    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,37)][int]$Screen,
+    [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,59)][int]$Screen,
     [Parameter(ParameterSetName='Screen')][switch]$ScreenPad
 )
 $ErrorActionPreference='Stop'
@@ -25,7 +26,12 @@ $source=if($LocalArt){Join-Path $root 'Intermediate/LocalArt'}else{$root}
 $exe=Join-Path $source 'Build/Windows/x64/Release/App/AfterglowVector.exe'
 $base=Join-Path $source "Intermediate/Flight-$Stage-$Frames"
 $mode="$Stage"
-if($PSCmdlet.ParameterSetName -eq 'Base'){
+if($PSCmdlet.ParameterSetName -eq 'Stage' -and ($Stage -gt 7 -or $PSBoundParameters.ContainsKey('Permille'))){
+    if ($Stage -eq 0) { throw '定点撮影にはステージ番号 1..21 を指定してください。' }
+    $mode='Z{0:D2}{1:D3}' -f $Stage,$Permille
+    $base=Join-Path $source "Intermediate/Stage-$mode"
+}
+elseif($PSCmdlet.ParameterSetName -eq 'Base'){
     $mode='B{0:D5}' -f $BaseDistance
     $base=Join-Path $source "Intermediate/Base-$mode"
 }

@@ -11,6 +11,7 @@ import subprocess
 import uuid
 
 import CoastalBase
+import Expedition
 from CarrierBay import PALETTE, build_bay, deck_finish, island_pose, tug_pose
 from TitleMaterials import face_graph, light_graph
 
@@ -515,7 +516,7 @@ def scene(root):
     text.extend(["camera.projection=perspective", "camera.fovYRadians=1.012291", "camera.near=0.08", "camera.far=3500"])
     obj("Sun", "0,60,0", "-0.46193977,0.33141357,0.19134172,0.80010315")
     text.extend(["directionalLight.color=1,0.905,0.79", "directionalLight.intensity=1.75"])
-    def save(name, groups, shared=False):
+    def save(name, groups, shared=False, stage=0):
         entries = text.copy() if shared else [
             "formatVersion=18", "sceneId=" + asset_id("scene/"+name), "name=" + name]
         for shape, counts in groups.items():
@@ -523,10 +524,11 @@ def scene(root):
                 mesh = shape + ("_" + tint if tint else "")
                 for i in range(count):
                     label = f"{mesh}_{i}"
+                    source = f"Landscape{stage}_White" if shape == "Landscape" else mesh
                     uid = asset_id("object/" + ("" if shared else name + "/") + label)
                     entries.extend(["", f"[object {uid}]", "name=" + label, "active=true",
                                     "transform.position=0,0,4000", "transform.rotation=0,0,0,1",
-                                    "transform.scale=1,1,1", "mesh.assetId=" + asset_id("mesh/" + mesh)])
+                                    "transform.scale=1,1,1", "mesh.assetId=" + asset_id("mesh/" + source)])
         put(root / "Scenes" / (name + ".cuescene"), "\n".join(entries) + "\n")
 
     # 同じ名前の描画枠も Scene ごとに別実体。先読み中に使用中の機体を動かさない。
@@ -557,6 +559,19 @@ def scene(root):
                 model.write(root, name + "_White", ((0, 0, 0), (1000, 1000, 1000)))
                 groups[name] = dict(White=1)
         save(area, groups)
+
+    areas = ("Stage08_Fleet", "Stage09_Phantom", "Stage10_Stratosphere",
+             "Stage11_Desert", "Stage12_Fortress", "Stage13_Dam",
+             "Stage14_Thunder", "Stage15_Aurora", "Stage16_Volcano",
+             "Stage17_Alpine", "Stage18_Foundry", "Stage19_Glacier",
+             "Stage20_Defense", "Stage21_Spire")
+    for stage, area in enumerate(areas, 8):
+        model = Model()
+        Expedition.build(model, stage)
+        model.write(root, f"Landscape{stage}_White", ((0, 0, 0), (1000, 1000, 1000)))
+        groups = {k: POOLS[k] for k in ("Box", "Ball", "Fighter", "Bomber", "Ship", "Boss", "Drone", "Ace", "Heli")}
+        groups["Landscape"] = dict(White=1)
+        save(area, groups, stage=stage)
 
 
 def shadow_mask(png):

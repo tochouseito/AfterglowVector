@@ -120,7 +120,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Materials/BayDeck.cuemat'
     -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Carrier.cuescene') -Pattern '^name=LaunchBay_White_0$' -Quiet)){
     throw '格納庫のデータが古いため、素材側の #33 を同期するか --hangar-only で再生成してください。'
 }
-foreach ($scene in 'Title','Carrier','Stage01_Sea','Stage02_Canyon','Stage03_City','Stage04_Cloud','Stage05_Industry','Stage06_Tunnel','Stage07_Final') {
+foreach ($scene in 'Title','Carrier','Stage01_Sea','Stage02_Canyon','Stage03_City','Stage04_Cloud','Stage05_Industry','Stage06_Tunnel','Stage07_Final',
+    'Stage08_Fleet','Stage09_Phantom','Stage10_Stratosphere','Stage11_Desert','Stage12_Fortress','Stage13_Dam','Stage14_Thunder','Stage15_Aurora','Stage16_Volcano','Stage17_Alpine','Stage18_Foundry','Stage19_Glacier','Stage20_Defense','Stage21_Spire') {
     if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Scenes/$scene.cuescene"))) { throw "追加シーンがありません。$scene" }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'Models/Outlet_White.cuemodel')) -or
@@ -131,6 +132,11 @@ foreach ($door in 'RockLeft','RockRight') {
     if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Models/${door}_White.cuemodel")) -or
         -not (Select-String -LiteralPath (Join-Path $dataRoot 'Scenes/Stage06_Tunnel.cuescene') -Pattern "^name=${door}_White_0$" -Quiet)) {
         throw '隠し基地の岩扉がありません。素材側の #38 を同期するか、-ArtRoot を指定してください。'
+    }
+}
+foreach ($id in 8..21) {
+    if (-not (Test-Path -LiteralPath (Join-Path $dataRoot "Models/Landscape${id}_White.cuemodel"))) {
+        throw "追加空域 $id の地形がありません。素材側の #40 を同期するか、-ArtRoot を指定してください。"
     }
 }
 $logo = Join-Path $dataRoot 'Materials/TitleLogo.cuemat'

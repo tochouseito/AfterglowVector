@@ -59,7 +59,7 @@ struct Session
         g.debugPlay = true;
         g.practice = false;
         g.previous = Page::MainMenu;
-        page(Page::StageSelect, a_stage - 1);
+        page(Page::StageSelect, stage_cursor(a_stage));
         g.timer = idle;
     }
 
@@ -67,6 +67,11 @@ struct Session
     {
         g.clearedStage = a_continuous ? g.stage : 0;
         g.stage = a_number;
+        g.visitedS1 |= a_number == 9;
+        g.visitedS2 |= a_number == 15;
+        g.branchChoice = 0;
+        g.branchTime = 0;
+        g.branchStarted = false;
         g.stageBaseline = g.points;
         g.length = k_length[a_number];
         g.s = a_carry;
@@ -91,7 +96,7 @@ struct Session
         if (a_continuous)
         {
             // 操縦中のロール、射撃入力、カメラの追従状態を保ったまま評価を伝える。
-            g.notice = std::string("0") + std::to_string(g.clearedStage) + "  CLEAR    /    " + k_rank[g.rank] + "   " +
+            g.notice = std::string(k_code[g.clearedStage]) + "  CLEAR    /    " + k_rank[g.rank] + "   " +
                        std::to_string(g.grade) + " pt";
             g.noticeTime = 3;
             return;
@@ -103,6 +108,10 @@ struct Session
         g.sortieIdle = g.timer;
         g.points = g.successes = g.totalGrade = g.route = 0;
         g.lives = 3;
+        g.choices = {};
+        g.guidedCount = g.stagesCleared = 0;
+        g.visitedS1 = g.visitedS2 = false;
+        g.supplyCut = g.radarIntel = g.acesCleared = false;
         g.gauge = g.elapsed = sum = 0;
         g.armor = g.hp = k_armor[g.craft];
         g.special = g.lost = false;
@@ -114,10 +123,6 @@ struct Session
     static int rank(float v)
     {
         return v >= 90 ? 0 : v >= 75 ? 1 : v >= 60 ? 2 : v >= 40 ? 3 : 4;
-    }
-    int automatic() const
-    {
-        return g.grade >= 60 && g.mission == 2 ? 1 : 2;
     }
     void finish(float a_carry)
     {
@@ -135,10 +140,17 @@ struct Session
             page(Page::Failed);
             return;
         }
+        if (const int branch = g.branch_index(); branch >= 0)
+        {
+            g.choices[branch] = g.selected_route();
+            if (branch == 0)
+                g.route = g.choices[0];
+        }
+        ++g.stagesCleared;
+        g.guidedCount += g.guided;
         g.successes += g.mission == 2;
         g.points += g.hit ? 2000 : 5000;
-        float grade = 60.f * g.kills / std::max(1, g.spawned) + (g.mission == 2 ? 20 : 0) + (g.hit ? 0 : 10) +
-                      std::min(10, g.maxCombo);
+        const float grade = g.stage_grade();
         g.grade = static_cast<int>(grade);
         g.rank = rank(grade);
         sum += grade;
@@ -153,6 +165,22 @@ struct Session
         {
             page(Page::Pause);
             return;
+        }
+        if (!g.branchStarted && g.branch_index() >= 0 && g.length - g.s <= 620)
+        {
+            g.branchStarted = true;
+            g.branchTime = 4;
+        }
+        if (g.branchTime > 0)
+        {
+            if (i.routeLeft != i.routeRight)
+                g.branchChoice = i.routeLeft ? 1 : 2;
+            g.branchTime = std::max(0.f, g.branchTime - real);
+            if (i.ok && g.branchChoice)
+            {
+                g.branchTime = 0;
+                i.missile = false;
+            }
         }
         if (holdFire && !i.gun)
             holdFire = false;
@@ -351,7 +379,7 @@ struct Session
             }
             break;
         case Page::StageSelect:
-            select(7, v);
+            select(k_stageCount, v);
             g.craft = (g.craft + 3 + h) % 3;
             if (i.cancel)
             {
@@ -361,7 +389,7 @@ struct Session
             }
             else if (i.ok)
             {
-                g.stage = g.cursor + 1;
+                g.stage = k_order[g.cursor];
                 begin();
             }
             break;
@@ -469,25 +497,14 @@ struct Session
             {
                 if (g.single_stage())
                     page(Page::Result);
-                else if (g.stage == 2)
-                    page(Page::Branch, automatic() - 1);
-                else if (g.stage == 7)
+                else
                 {
-                    g.totalGrade = int(sum / 5);
-                    g.rank = rank(sum / 5);
+                    const float average = sum / std::max(1, g.stagesCleared);
+                    g.totalGrade = int(average);
+                    g.rank = rank(average);
                     insert = save = true;
                     page(Page::Ending);
                 }
-                else
-                    stage(g.stage == 1 ? 2 : g.stage <= 4 ? g.stage + 2 : 7);
-            }
-            break;
-        case Page::Branch:
-            select(2, h);
-            if (i.ok || g.timer >= 4)
-            {
-                g.route = i.ok ? g.cursor + 1 : automatic();
-                stage(g.route + 2);
             }
             break;
         case Page::Ending:

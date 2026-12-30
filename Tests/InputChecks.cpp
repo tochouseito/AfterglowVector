@@ -71,7 +71,7 @@ int main()
     tap(B::A);
     tap(B::Up);
     tap(B::Left);
-    assert(s.g.page == av::Page::StageSelect && s.g.cursor == 6 && s.g.craft == 2);
+    assert(s.g.page == av::Page::StageSelect && s.g.cursor == av::k_stageCount - 1 && s.g.craft == 2);
     tap(B::A);
     assert(s.g.page == av::Page::Fly && s.g.stage == 7 && s.g.craft == 2 && s.g.ammo == 12);
     tap(B::Start);
@@ -80,7 +80,7 @@ int main()
     tap(B::A);
     tap(B::Right);
     tap(B::A);
-    assert(s.g.page == av::Page::StageSelect && s.g.cursor == 6 && s.g.craft == 2);
+    assert(s.g.page == av::Page::StageSelect && s.g.cursor == av::k_stageCount - 1 && s.g.craft == 2);
     tap(B::Right);
     tap(B::B);
     assert(s.g.page == av::Page::MainMenu && !s.g.debugPlay);

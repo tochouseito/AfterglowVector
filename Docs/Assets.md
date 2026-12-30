@@ -58,7 +58,7 @@ python -B Tools/GenerateAssets.py --logo-only --output ../AfterglowVectorAssets/
 
 ## 空母の格納庫
 
-06「地下基地」は `Tools/CoastalBase.py` と `Assets/Source/Native/BaseRoute.h` の節点から両岸・基地の断面を組み立てます。入口 1,750 m から出口 11,750 m までは 1 km ごとの10区画です。両端の外景を含む12モデルに岩扉の左右2モデルを加えました。変更した `Inlet`、`Outlet`、`RockLeft`、`RockRight` と `Stage06_Tunnel.cuescene` は素材側 #38 で揃えます。シーン ID とファイル名は旧版から維持しています。既存の機体・材質を再利用しています。
+04B「地下基地」（内部ID 6）は `Tools/CoastalBase.py` と `Assets/Source/Native/BaseRoute.h` の節点から両岸・基地の断面を組み立てます。入口 1,750 m から出口 11,750 m までは 1 km ごとの10区画です。両端の外景を含む12モデルに岩扉の左右2モデルを加えました。変更した `Inlet`、`Outlet`、`RockLeft`、`RockRight` と `Stage06_Tunnel.cuescene` は素材側 #38 で揃えます。シーン ID とファイル名は旧版から維持しています。既存の機体・材質を再利用しています。
 
 #39 の経路を使う場合は、非公開素材も `issue/39-deep-base` 以降の同じ経路の版を使ってください。`BaseRoute.h` の `k_basePath` が経路、`k_baseBypass` が回避位置です。`Tools/CoastalBase.py` が両方を読み取り、飛行座標と同じ補間で壁、天井、床、支柱、配管を配置します。Generator と Reactor の境界は開放し、二つのモデルで一つの大空洞を構成しています。経路を変更したときは両方の素材セットを再生成してください。
 
@@ -124,3 +124,9 @@ pwsh -NoProfile -File Tools/Build.ps1 -LocalArt -ArtRoot ../AfterglowVectorAsset
 
 `-ArtRoot` を渡すとモデルとテクスチャを変換します。`Art/Prepared` がなければ旧構成の `Intermediate/Tripo/Prepared` を参照し、含まれない機種には仮モデルを使います。変換結果を検証し、素材側の Content に反映してからコミットします。`-LocalArt` のみで再ビルドすると、素材側の Content を優先し、差し替え前のデータは Intermediate/ContentPrevious-* に残します。
 ローカル版の出力先は `Intermediate/LocalArt/Build/Windows/x64/Release/App` です。
+
+## 21面構成の地形とシーン
+
+追加14面の地形は `Tools/Expedition.py` と `Assets/Source/Native/Expedition.h` で設計し、生成時に各面の静的な地形を1モデルにまとめます。既存の機体・艦船・兵器を共用し、天候表現、可動する機構、敵と誘導灯を実行時に重ねます。新しい音源はありません。
+
+素材リポジトリでは `issue/40-campaign-21` 以降の `Content` と `Public` を使います。追加対象は両方に `Models/Landscape8_White.cuemodel` ～ `Landscape21_White.cuemodel` と `Scenes/Stage08_Fleet.cuescene` ～ `Stage21_Spire.cuescene` です。シーンとモデルの番号は内部IDです。最終決戦は画面上の13に対して内部IDは7です。

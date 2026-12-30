@@ -266,11 +266,11 @@ template <class Submit> struct ArcadeMenu : ArcadePalette
         if (game.menuTime < k_menuDuration)
             return;
 
-        constexpr const char *k_tips[]{"救援航空隊を先導し、５つの戦場を飛び抜けろ。",
+        constexpr const char *k_tips[]{"救援航空隊を先導し、３度の分岐を越えろ。",
                                        "大渓谷を単独飛行。練習のスコアは記録されません。",
                                        "画面と操縦の設定を変更します。",
                                        "航路ごとのハイスコアを確認します。",
-                                       "DEBUG    /    全７ステージから選んで単独出撃。",
+                                       "DEBUG    /    全21ステージから選んで単独出撃。",
                                        "Alt+F4 またはウィンドウの × で終了します。"};
         footer();
         const bool notice = game.noticeTime > 0 && !game.notice.empty();

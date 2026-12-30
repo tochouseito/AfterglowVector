@@ -39,12 +39,12 @@ class StageView
     void place(Object root, Shape shape, Tint tint, V p, V size, V angles = {}, const TitleLight *a_light = nullptr)
     {
         constexpr const char *names[] = {
-            "Box",       "Ball",     "Floor",    "WallA",      "WallB",     "Pillar",  "Overhang",   "Player",
-            "Fighter",   "Line",     "PlayerB",  "PlayerC",    "Bomber",    "Boss",    "Heli",       "Drone",
-            "Ace",       "Ship",     "Logo",     "TitleLight", "TitleWave", "Hangar",  "FlightDeck", "Lift",
-            "LaunchBay", "Gate",     "Tug",      "Rolling",    "Gear",      "Inlet",   "Intake",     "FlightHall",
-            "Depot",     "Conduit",  "Airlock",  "Bulkhead",   "Generator", "Reactor", "Assembly",   "Spillway",
-            "Outlet",    "RockLeft", "RockRight"};
+            "Box",       "Ball",     "Floor",     "WallA",      "WallB",     "Pillar",  "Overhang",   "Player",
+            "Fighter",   "Line",     "PlayerB",   "PlayerC",    "Bomber",    "Boss",    "Heli",       "Drone",
+            "Ace",       "Ship",     "Logo",      "TitleLight", "TitleWave", "Hangar",  "FlightDeck", "Lift",
+            "LaunchBay", "Gate",     "Tug",       "Rolling",    "Gear",      "Inlet",   "Intake",     "FlightHall",
+            "Depot",     "Conduit",  "Airlock",   "Bulkhead",   "Generator", "Reactor", "Assembly",   "Spillway",
+            "Outlet",    "RockLeft", "RockRight", "Landscape"};
         constexpr const char *colors[] = {"Rock", "Sand", "Dark", "Sky",   "Ice",   "White", "Red",   "Orange",
                                           "Cyan", "Gold", "Sea",  "Glass", "Steel", "Green", "Purple"};
         const bool persistent =
@@ -164,8 +164,31 @@ class StageView
             place(root, Shape::Ball, Tint::Orange, offset(p, {0, 0, -8}), {11, 12, 10});
             break;
         case Kind::Core:
-            body(Shape::Boss, {64, 50, 30});
-            place(root, Shape::Ball, e.shielded ? Tint::Cyan : Tint::Orange, offset(p, {0, 0, -14}), {15, 15, 8});
+            if (g.stage == 8)
+            {
+                body(Shape::Ship, {68, 25, 116});
+                for (float side : {-1.f, 1.f})
+                    place(root, Shape::Box, Tint::Gold, offset(p, {side * 25, 7, 0}), {2, 2, 80});
+            }
+            else if (g.stage == 12)
+            {
+                body(Shape::Boss, {74, 30, 36});
+                for (float side : {-1.f, 1.f})
+                {
+                    place(root, Shape::Box, Tint::Steel, offset(p, {side * 37, 0, 4}), {42, 7, 22}, {0, side * 15, 0});
+                    place(root, Shape::Ball, Tint::Cyan, offset(p, {side * 46, 0, -7}), {9, 6, 8});
+                }
+            }
+            else if (g.stage == 13)
+            {
+                place(root, Shape::Box, Tint::Dark, p, {68, 46, 28});
+                for (int n = -3; n <= 3; ++n)
+                    place(root, Shape::Box, Tint::Steel, offset(p, {n * 10.f, 0, -12}), {6, 48, 6});
+            }
+            else
+                body(Shape::Boss, {64, 50, 30});
+            place(root, Shape::Ball, e.shielded ? Tint::Cyan : Tint::Orange,
+                  offset(p, {0, 0, g.stage == 8 ? -58.f : -17.f}), {15, 15, 8});
             break;
         default:
             body(Shape::Fighter, {8.71f, 2.8f, 10}, 12 * std::sin(e.age * 1.6f + e.id));
@@ -298,7 +321,8 @@ class StageView
 
         // 隣接空域は現在の原点から描き、海面だけは両方に重ねない。
         const int next = g.next_flight();
-        if (next && g.s >= g.length - 2000 && m_stream.instance(ScenePlan::area(next)).world)
+        if (next && g.s >= g.length - (g.branch_index() < 0 ? 2000 : 380) &&
+            m_stream.instance(ScenePlan::area(next)).world)
         {
             Game preview;
             preview.stage = next;
@@ -312,7 +336,7 @@ class StageView
                           });
             m_layer = ScenePlan::area(g.stage);
         }
-        if (g.stage == 7 && g.clearedStage == 6 && g.s < 400 && m_stream.instance(ScenePlan::area(6)).world)
+        if (g.stage == 8 && g.clearedStage == 6 && g.s < 400 && m_stream.instance(ScenePlan::area(6)).world)
         {
             m_layer = ScenePlan::area(6);
             place(root, Shape::Outlet, Tint::White, offset(Course::center(6, 12250), {0, 0, -k_length[6]}),

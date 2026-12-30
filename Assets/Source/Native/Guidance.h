@@ -11,7 +11,7 @@ struct Guidance
     std::array<bool, 3> crossed{};
     static bool available(const Game &g)
     {
-        return g.stage >= 2 && g.stage <= 6 && g.mission == 2 && g.s >= g.length - 1500;
+        return g.guidance_stage() && g.mission == 2 && g.s >= g.length - 1500;
     }
     static V ring(const Game &g, int n)
     {

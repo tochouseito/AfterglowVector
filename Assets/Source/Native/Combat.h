@@ -33,11 +33,15 @@ class Combat
         m_order = 0;
         m_random = 12345u + static_cast<unsigned>(a_game.stage);
         m_age = 0.0;
+        m_escape = -1;
+        m_blast = 0;
         m_gun = m_salvo = m_acquire = 0.0f;
         a_game.combo = a_game.maxCombo = a_game.kills = a_game.spawned = 0;
         a_game.progress = a_game.goal = a_game.mission = 0;
         a_game.warning = a_game.comboTime = a_game.reload = a_game.missionTime = a_game.deadline = 0.0f;
         a_game.bossKilled = false;
+        if (a_game.stage == 14)
+            a_game.acesCleared = false;
         a_game.shots.clear();
         a_game.shots.reserve(k_maxShots);
         a_game.enemies.clear();
@@ -100,6 +104,7 @@ class Combat
         // 最終時刻の命中を先に処理。敵配列は配置ID順を維持し、同時撃破の加点順を固定する
         move_shots(g, a_dt, evade, damage, a_blocked);
         resolve_hits(g);
+        escape_tower(g, a_dt);
         check_mission(g);
         std::erase_if(g.enemies, [](const Enemy &e) { return e.escaped || e.hp <= 0; });
         if (g.invincible <= 0.0f && damage > 0)
@@ -123,7 +128,10 @@ class Combat
     static constexpr std::size_t k_maxEnemies = 24;
     static constexpr std::size_t k_maxFlashes = 16;
     static constexpr float k_epsilon = 0.00001f;
-    static constexpr float k_limits[] = {0, 10, 6, 12, 10, 12, 0, 10};
+    // 内部ID順の任務制限時間（秒）。地下基地は隔壁の通過距離で判定
+    static constexpr float k_limits[] = {0,  10, 6,  12, 10, 12, 0, 10, 16, 12, 8,
+                                         10, 20, 18, 12, 10, 12, 7, 9,  8,  10, 12};
+    static_assert(std::size(k_limits) == std::size(k_length));
     struct Profile
     {
         int hp;
@@ -132,13 +140,12 @@ class Combat
         float radius;
         bool missile;
     };
-    // Kind の順。環塔の総耐久は中枢800に放熱器200が左右1基ずつ
+    // Kind の順。環塔は左右の砲塔・放熱器を経て中枢を攻撃
     inline static constexpr Profile k_profile[] = {
         {100, 100, 3, 4, false},  {100, 250, 4, 4, true},  {300, 500, 5, 9, true}, {50, 50, 4, 3, false},
         {150, 200, 3, 4, false},  {100, 100, 2, 4, false}, {200, 400, 5, 7, true}, {400, 800, 4, 10, true},
         {800, 3000, 3, 11, true}, {200, 0, 0, 5, false},   {100, 0, 0, 6, false}};
 
-    // 01〜07 の空中編隊は順に8、9、10、10、10、10、12組。固定目標は編隊数に含めない
     enum class Wave
     {
         Fighters,
@@ -148,6 +155,8 @@ class Combat
         Helicopters,
         Turrets,
         Carrier,
+        Intercept,
+        Escort,
         Mission,
         Tower
     };
@@ -160,49 +169,94 @@ class Combat
     };
 
     // 距離順を維持し、大渓谷の右岸とトンネルの隔壁では回避用に空白区間を置く
+    // 艦隊戦の巡洋艦と雷雲のエース隊は、残光誘導の開始前に撃破を狙える配置
     inline static constexpr Encounter k_encounters[] = {
-        {1, 1000, Wave::Fighters},  {1, 2100, Wave::Fighters},    {1, 3150, Wave::Fighters},
-        {1, 4000, Wave::Mission},   {1, 5500, Wave::Bombers},     {1, 6850, Wave::Fighters},
-        {1, 8000, Wave::Carrier},   {1, 8850, Wave::Fighters},    {1, 10000, Wave::Bombers},
+        {1, 1000, Wave::Fighters},     {1, 2100, Wave::Fighters},     {1, 3150, Wave::Fighters},
+        {1, 4000, Wave::Mission},      {1, 5500, Wave::Bombers},      {1, 6850, Wave::Fighters},
+        {1, 8000, Wave::Carrier},      {1, 8850, Wave::Fighters},     {1, 10000, Wave::Bombers},
 
-        {2, 300, Wave::Fighters},   {2, 1920, Wave::Mission},     {2, 3500, Wave::Drones},
-        {2, 4800, Wave::Fighters},  {2, 6000, Wave::Helicopters}, {2, 6000, Wave::Turrets},
-        {2, 7450, Wave::Fighters},  {2, 9000, Wave::Drones},      {2, 10100, Wave::Helicopters},
+        {2, 300, Wave::Fighters},      {2, 1920, Wave::Mission},      {2, 3500, Wave::Drones},
+        {2, 4800, Wave::Fighters},     {2, 6000, Wave::Helicopters},  {2, 6000, Wave::Turrets},
+        {2, 7450, Wave::Fighters},     {2, 9000, Wave::Drones},       {2, 10100, Wave::Helicopters},
         {2, 11100, Wave::Fighters},
 
-        {3, 500, Wave::Fighters},   {3, 1600, Wave::Hunters},     {3, 2600, Wave::Fighters},
-        {3, 3400, Wave::Turrets},   {3, 3900, Wave::Fighters},    {3, 5000, Wave::Mission},
-        {3, 6800, Wave::Hunters},   {3, 7950, Wave::Fighters},    {3, 8800, Wave::Turrets},
-        {3, 9250, Wave::Hunters},   {3, 10500, Wave::Fighters},   {3, 11500, Wave::Fighters},
+        {3, 500, Wave::Fighters},      {3, 1600, Wave::Hunters},      {3, 2600, Wave::Fighters},
+        {3, 3400, Wave::Turrets},      {3, 3900, Wave::Fighters},     {3, 5000, Wave::Mission},
+        {3, 6800, Wave::Hunters},      {3, 7950, Wave::Fighters},     {3, 8800, Wave::Turrets},
+        {3, 9250, Wave::Hunters},      {3, 10500, Wave::Fighters},    {3, 11500, Wave::Fighters},
 
-        {4, 400, Wave::Drones},     {4, 1550, Wave::Fighters},    {4, 2550, Wave::Fighters},
-        {4, 3450, Wave::Drones},    {4, 4650, Wave::Drones},      {4, 6000, Wave::Mission},
-        {4, 7500, Wave::Fighters},  {4, 8650, Wave::Drones},      {4, 10050, Wave::Fighters},
+        {4, 400, Wave::Drones},        {4, 1550, Wave::Fighters},     {4, 2550, Wave::Fighters},
+        {4, 3450, Wave::Drones},       {4, 4650, Wave::Drones},       {4, 6000, Wave::Mission},
+        {4, 7500, Wave::Fighters},     {4, 8650, Wave::Drones},       {4, 10050, Wave::Fighters},
         {4, 11400, Wave::Drones},
 
-        {5, 400, Wave::Fighters},   {5, 1650, Wave::Helicopters}, {5, 2400, Wave::Turrets},
-        {5, 3000, Wave::Fighters},  {5, 4300, Wave::Helicopters}, {5, 5650, Wave::Fighters},
-        {5, 7000, Wave::Mission},   {5, 8300, Wave::Fighters},    {5, 9300, Wave::Helicopters},
-        {5, 9800, Wave::Turrets},   {5, 10300, Wave::Fighters},   {5, 11500, Wave::Helicopters},
+        {5, 400, Wave::Fighters},      {5, 1650, Wave::Helicopters},  {5, 2400, Wave::Turrets},
+        {5, 3000, Wave::Fighters},     {5, 4300, Wave::Helicopters},  {5, 5650, Wave::Fighters},
+        {5, 7000, Wave::Mission},      {5, 8300, Wave::Fighters},     {5, 9300, Wave::Helicopters},
+        {5, 9800, Wave::Turrets},      {5, 10300, Wave::Fighters},    {5, 11500, Wave::Helicopters},
         {5, 12600, Wave::Fighters},
 
-        {6, 300, Wave::Drones},     {6, 1450, Wave::Fighters},    {6, 2200, Wave::Turrets},
-        {6, 2650, Wave::Drones},    {6, 3800, Wave::Fighters},    {6, 4600, Wave::Drones},
-        {6, 5600, Wave::Mission},   {6, 7200, Wave::Fighters},    {6, 8350, Wave::Drones},
-        {6, 8750, Wave::Turrets},   {6, 9200, Wave::Fighters},    {6, 11100, Wave::Drones},
+        {6, 300, Wave::Drones},        {6, 1450, Wave::Fighters},     {6, 2200, Wave::Turrets},
+        {6, 2650, Wave::Drones},       {6, 3800, Wave::Fighters},     {6, 4600, Wave::Drones},
+        {6, 5600, Wave::Mission},      {6, 7200, Wave::Fighters},     {6, 8350, Wave::Drones},
+        {6, 8750, Wave::Turrets},      {6, 9200, Wave::Fighters},     {6, 11100, Wave::Drones},
         {6, 12500, Wave::Fighters},
 
-        {7, 250, Wave::Fighters},   {7, 1000, Wave::Drones},      {7, 1750, Wave::Hunters},
-        {7, 2500, Wave::Bombers},   {7, 3400, Wave::Fighters},    {7, 4000, Wave::Mission},
-        {7, 5100, Wave::Hunters},   {7, 5750, Wave::Drones},      {7, 6600, Wave::Fighters},
-        {7, 7400, Wave::Drones},    {7, 8100, Wave::Bombers},     {7, 8950, Wave::Hunters},
-        {7, 10000, Wave::Tower}};
+        {7, 250, Wave::Fighters},      {7, 1000, Wave::Drones},       {7, 1750, Wave::Hunters},
+        {7, 2500, Wave::Bombers},      {7, 3400, Wave::Fighters},     {7, 4000, Wave::Mission},
+        {7, 5100, Wave::Hunters},      {7, 5750, Wave::Drones},       {7, 6600, Wave::Fighters},
+        {7, 7400, Wave::Drones},       {7, 8100, Wave::Bombers},      {7, 8950, Wave::Hunters},
+        {7, 10000, Wave::Tower},
+
+        {8, 150, Wave::Fighters},      {8, 850, Wave::Carrier},       {8, 1500, Wave::Helicopters},
+        {8, 2450, Wave::Mission},      {8, 5100, Wave::Fighters},
+
+        {9, 200, Wave::Drones},        {9, 1050, Wave::Helicopters},  {9, 1800, Wave::Mission},
+        {9, 3600, Wave::Hunters},
+
+        {10, 200, Wave::Hunters},      {10, 1050, Wave::Fighters},    {10, 1950, Wave::Mission},
+        {10, 3200, Wave::Drones},      {10, 4150, Wave::Hunters},
+
+        {11, 150, Wave::Turrets},      {11, 800, Wave::Helicopters},  {11, 1650, Wave::Mission},
+        {11, 2800, Wave::Bombers},     {11, 3700, Wave::Turrets},     {11, 4150, Wave::Fighters},
+
+        {12, 200, Wave::Drones},       {12, 1250, Wave::Fighters},    {12, 2200, Wave::Hunters},
+        {12, 3100, Wave::Mission},     {12, 6100, Wave::Drones},
+
+        {13, 150, Wave::Helicopters},  {13, 950, Wave::Turrets},      {13, 1550, Wave::Fighters},
+        {13, 2400, Wave::Turrets},     {13, 3350, Wave::Mission},     {13, 6050, Wave::Helicopters},
+
+        {14, 200, Wave::Fighters},     {14, 1100, Wave::Drones},      {14, 2050, Wave::Mission},
+        {14, 3950, Wave::Bombers},     {14, 5000, Wave::Fighters},
+
+        {15, 150, Wave::Hunters},      {15, 1100, Wave::Drones},      {15, 2000, Wave::Mission},
+        {15, 3250, Wave::Hunters},     {15, 3900, Wave::Helicopters},
+
+        {16, 200, Wave::Fighters},     {16, 1150, Wave::Helicopters}, {16, 2050, Wave::Mission},
+        {16, 3900, Wave::Drones},
+
+        {17, 200, Wave::Drones},       {17, 1150, Wave::Hunters},     {17, 2050, Wave::Mission},
+        {17, 3250, Wave::Fighters},    {17, 4150, Wave::Bombers},
+
+        {18, 200, Wave::Turrets},      {18, 950, Wave::Helicopters},  {18, 1800, Wave::Fighters},
+        {18, 2650, Wave::Mission},     {18, 3850, Wave::Drones},      {18, 4700, Wave::Hunters},
+
+        {19, 200, Wave::Drones},       {19, 1100, Wave::Fighters},    {19, 2050, Wave::Mission},
+        {19, 3350, Wave::Helicopters}, {19, 4250, Wave::Drones},
+
+        {20, 200, Wave::Escort},       {20, 1250, Wave::Intercept},   {20, 2350, Wave::Mission},
+        {20, 3950, Wave::Escort},      {20, 4900, Wave::Intercept},
+
+        {21, 150, Wave::Hunters},      {21, 1000, Wave::Turrets},     {21, 1700, Wave::Intercept},
+        {21, 2700, Wave::Mission},     {21, 4200, Wave::Turrets},     {21, 4650, Wave::Fighters}};
 
     std::size_t m_next{};
     int m_order{};
     unsigned m_random{};
     float m_gun{}, m_salvo{}, m_acquire{};
     double m_age{};
+    float m_escape{-1};
+    int m_blast{};
 
     /// @brief 現在の経路上の自機座標を得る
     static V position(const Game &a_game)
@@ -363,7 +417,7 @@ class Combat
             }
             int id = static_cast<int>(m_next) * 10;
             const float age = (g.s - event.distance) / std::max(1.0f, g.speed);
-            const auto add = [&](Kind a_kind, float a_x, float a_y, float a_s, bool a_target = false)
+            const auto add = [&](Kind a_kind, float a_x, float a_y, float a_s, bool a_target = false, int a_hp = 0)
             {
                 if (g.enemies.size() >= k_maxEnemies)
                 {
@@ -378,7 +432,10 @@ class Combat
                 e.age = age - a_dt;
                 e.nextAttack = (a_target && g.stage == 4) ? 2.0f : 2.0f + 0.25f * static_cast<float>((e.id % 10) - 1);
                 e.shielded = a_kind == Kind::Core;
-                e.maxHp = e.hp = profile(e).hp;
+                e.maxHp = e.hp = a_hp > 0 ? a_hp : profile(e).hp;
+                // 補給船団を失った敵は偶数番機の初弾と、全機の再装填を遅らせる
+                if (g.supplyCut && profile(e).missile && e.id % 2 == 0)
+                    e.nextAttack += profile(e).interval;
                 g.enemies.push_back(e);
                 if (a_kind != Kind::Vent && a_kind != Kind::Ally)
                 {
@@ -392,6 +449,13 @@ class Combat
                 add(a_kind, 0, y, 320, a_target);
                 add(a_kind, -12, y, 304, a_target);
                 add(a_kind, 12, y, 304, a_target);
+            };
+            const auto boss = [&](float a_height, int a_hull, int a_part)
+            {
+                const bool mission = event.wave == Wave::Mission;
+                add(Kind::Core, 0, a_height, 350, mission, a_hull);
+                add(Kind::Vent, -22, a_height, 350, mission, a_part);
+                add(Kind::Vent, 22, a_height, 350, mission, a_part);
             };
             switch (event.wave)
             {
@@ -426,10 +490,21 @@ class Combat
             case Wave::Carrier:
                 add(Kind::Ship, 0, -6, 620);
                 break;
+            case Wave::Intercept:
+                formation(Kind::Fighter);
+                add(Kind::Ace, -20, 7, 370);
+                add(Kind::Ace, 20, 7, 370);
+                break;
+            case Wave::Escort:
+                add(Kind::Ally, -23, -5, 150);
+                add(Kind::Ally, 23, -5, 150);
+                formation(Kind::Fighter);
+                add(Kind::Bomber, 0, 10, 390);
+                break;
             case Wave::Tower:
-                add(Kind::Core, 0, 0, 350);
-                add(Kind::Vent, -22, 0, 350);
-                add(Kind::Vent, 22, 0, 350);
+                boss(0, 800, 200);
+                add(Kind::Gun, -14, 10, 328);
+                add(Kind::Gun, 14, 10, 328);
                 break;
             case Wave::Mission:
                 g.mission = 1;
@@ -458,6 +533,70 @@ class Combat
                     add(Kind::Site, -14, -6, 450, true);
                     add(Kind::Site, 14, -6, 800, true);
                     break;
+                case 8:
+                    boss(-6, 400, 100);
+                    break;
+                case 9:
+                    g.goal = 2;
+                    add(Kind::Ship, -14, -6, 350, true, 200);
+                    add(Kind::Ship, 14, -6, 465, true, 200);
+                    break;
+                case 10:
+                    g.goal = 2;
+                    add(Kind::Ace, -12, 4, 300, true);
+                    add(Kind::Ace, 12, 0, 320, true);
+                    break;
+                case 11:
+                case 15:
+                    g.goal = 2;
+                    add(Kind::Site, -11, -6, 510, true);
+                    add(Kind::Site, 11, -6, 775, true);
+                    if (g.stage == 15)
+                        add(Kind::Ace, 0, 5, 320);
+                    break;
+                case 12:
+                    boss(6, 600, 200);
+                    break;
+                case 13:
+                    boss(-2, 500, 200);
+                    break;
+                case 14:
+                    g.goal = 3;
+                    formation(Kind::Ace, true);
+                    break;
+                case 16:
+                    g.goal = 2;
+                    add(Kind::Bomber, -12, 4, 340, true);
+                    add(Kind::Bomber, 12, -2, 380, true);
+                    break;
+                case 17:
+                    g.goal = 3;
+                    formation(Kind::Fighter, true);
+                    break;
+                case 18:
+                    g.goal = 3;
+                    add(Kind::Gun, -12, -5, 390, true);
+                    add(Kind::Gun, 12, -5, 580, true);
+                    add(Kind::Gun, -10, -5, 765, true);
+                    break;
+                case 19:
+                    g.goal = 5;
+                    formation(Kind::Drone, true);
+                    add(Kind::Drone, -15, -5, 370, true);
+                    add(Kind::Drone, 15, -5, 370, true);
+                    break;
+                case 20:
+                    g.goal = 3;
+                    formation(Kind::Ace, true);
+                    add(Kind::Fighter, -18, -4, 390);
+                    add(Kind::Fighter, 18, -4, 390);
+                    break;
+                case 21:
+                    g.goal = 3;
+                    add(Kind::Site, -12, -6, 490, true);
+                    add(Kind::Site, 12, -6, 690, true);
+                    add(Kind::Site, 0, -6, 830, true);
+                    break;
                 default:
                     break;
                 }
@@ -474,8 +613,10 @@ class Combat
     static void advance_enemies(Game &a_game, float a_dt)
     {
         auto &g = a_game;
-        const bool shielded = std::any_of(g.enemies.begin(), g.enemies.end(),
-                                          [](const Enemy &e) { return e.kind == Kind::Vent && e.hp > 0; });
+        const bool vents = std::any_of(g.enemies.begin(), g.enemies.end(),
+                                       [](const Enemy &e) { return e.kind == Kind::Vent && e.hp > 0; });
+        const bool weapons = g.stage == 7 && std::any_of(g.enemies.begin(), g.enemies.end(), [](const Enemy &e)
+                                                         { return e.kind == Kind::Gun && e.hp > 0; });
         for (auto &e : g.enemies)
         {
             e.previous = e.p;
@@ -483,13 +624,13 @@ class Combat
             if (e.target && g.mission == 1)
                 e.age = g.missionTime;
             const float age = e.age;
-            if (e.kind == Kind::Core || e.kind == Kind::Vent)
+            if (e.kind == Kind::Core || e.kind == Kind::Vent || (g.stage == 7 && e.kind == Kind::Gun))
             {
-                e.p.s = g.s + 350;
-                e.shielded = e.kind == Kind::Core && shielded;
+                e.p.s = g.s + e.formation.s;
+                e.shielded = e.kind == Kind::Core ? (weapons || vents) : (e.kind == Kind::Vent && weapons);
                 continue;
             }
-            if (e.kind == Kind::Site || e.kind == Kind::Gun || e.kind == Kind::Ship)
+            if (e.kind == Kind::Site || e.kind == Kind::Gun || (e.kind == Kind::Ship && !e.target))
             {
                 e.escaped = e.p.s < g.s - 100;
                 continue;
@@ -499,10 +640,24 @@ class Combat
             {
                 // 任務対象は追い抜けない。護衛中は味方機もゲームの進行距離に追従する
                 e.p.s = g.s + e.formation.s;
-                if (e.kind == Kind::Ace)
+                if (e.kind == Kind::Ace && g.stage == 3)
                 {
                     e.p.x = 16.0f * std::sin(age * 1.6f);
                     e.p.y = 7.0f * std::cos(age * 1.2f);
+                }
+                else if (e.kind == Kind::Ace)
+                {
+                    // 僚機と位相をずらして交差。成層圏の偵察機だけは追うほど距離が開く
+                    const float phase = age * 1.45f + e.formation.x * 0.18f;
+                    e.p.x = e.formation.x + 10 * std::sin(phase);
+                    e.p.y = e.formation.y + 6 * std::cos(phase);
+                    if (g.stage == 10)
+                        e.p.s += 36 * age;
+                }
+                else if (e.kind == Kind::Drone)
+                {
+                    e.p.x = e.formation.x + 4 * std::sin(age * 2 + e.formation.x);
+                    e.p.y = e.formation.y + 3 * std::cos(age * 2 + e.formation.s);
                 }
             }
             else
@@ -549,8 +704,9 @@ class Combat
     static bool obstructed(const Game &a_game, V a_target)
     {
         const float s = a_game.s;
-        return a_game.stage == 4 && ((s >= 3000 && s < 3400) || (s >= 8000 && s < 8400)) &&
-               length2(sub(a_target, position(a_game))) > 180.0f * 180.0f;
+        const bool cloud = a_game.stage == 4 && ((s >= 3000 && s < 3400) || (s >= 8000 && s < 8400));
+        const bool jamming = a_game.stage == 9 && ((s >= 850 && s < 1100) || (s >= 2560 && s < 2750));
+        return (cloud || jamming) && length2(sub(a_target, position(a_game))) > 180.0f * 180.0f;
     }
 
     /// @brief 発射予告後、現在の自機位置に向けて機種別の攻撃を行う
@@ -560,7 +716,9 @@ class Combat
         auto &e = a_enemy;
         const auto &type = profile(e);
         e.warning = false;
-        if (type.interval == 0.0f || e.p.s <= g.s || (!e.target && e.age >= 6.0f && e.kind != Kind::Core) ||
+        const bool tower = g.stage == 7 && (e.kind == Kind::Core || e.kind == Kind::Gun);
+        const float warning = (type.missile ? 1.2f : 0.8f) + (tower && g.radarIntel ? 0.8f : 0.f);
+        if (type.interval == 0.0f || e.p.s <= g.s || (!e.target && e.age >= 6.0f && !tower) ||
             (e.target && g.stage == 2 && e.age >= 6.0f))
         {
             return;
@@ -568,12 +726,12 @@ class Combat
         if (!e.visible)
         {
             e.burst = 0;
-            e.nextAttack = std::max(e.nextAttack, e.age + (type.missile ? 1.2f : 0.8f));
+            e.nextAttack = std::max(e.nextAttack, e.age + warning);
             return;
         }
         if (e.age + k_epsilon < e.nextAttack)
         {
-            e.warning = (e.nextAttack - e.age) <= (type.missile ? 1.2f : 0.8f) + k_epsilon;
+            e.warning = (e.nextAttack - e.age) <= warning + k_epsilon;
             if (e.warning && type.missile)
             {
                 g.warning = 0.20f;
@@ -614,6 +772,8 @@ class Combat
             {
                 e.burst = 0;
                 e.nextAttack += type.interval - (type.missile ? 0.0f : 0.24f);
+                if (g.supplyCut && type.missile)
+                    e.nextAttack += 1.5f;
             }
         }
         g.shots.push_back(shot);
@@ -953,6 +1113,7 @@ class Combat
     static void resolve_hits(Game &a_game)
     {
         auto &g = a_game;
+        bool destroyed = false;
         for (const auto &e : g.enemies)
         {
             if (e.hp > 0 || e.kind == Kind::Ally)
@@ -963,6 +1124,7 @@ class Combat
             if (e.kind == Kind::Core)
             {
                 g.bossKilled = true;
+                destroyed = true;
             }
             if (e.target && g.mission == 1 && g.stage != 4)
                 ++g.progress;
@@ -974,11 +1136,34 @@ class Combat
             if (!g.special)
                 g.gauge = std::min(100.0f, g.gauge + 8.0f);
         }
-        if (g.bossKilled)
+        if (destroyed)
         {
             std::erase_if(g.shots, [](const Shot &s) { return s.hostile; });
         }
         std::erase_if(g.shots, [&g](const Shot &s) { return s.target && !find_enemy(g, s.target); });
+    }
+
+    /// @brief 環塔崩壊の爆発を中央から左右に広げ、飛行を維持したまま脱出区間へ移る
+    void escape_tower(Game &a_game, float a_dt)
+    {
+        auto &g = a_game;
+        if (g.stage != 7 || !g.bossKilled)
+            return;
+        if (m_escape < 0)
+        {
+            m_escape = 0;
+            g.notice = "中枢破壊　環塔から脱出せよ";
+            g.noticeTime = 4;
+        }
+        m_escape += a_dt;
+        while (m_blast < 28 && m_escape >= 0.16f * m_blast)
+        {
+            const float side = (m_blast % 2 == 0) ? -1.f : 1.f;
+            const float radius = std::min(36.f, 4.f + 2.f * m_blast);
+            const float ahead = std::max(55.f, 350.f - 16.f * m_blast);
+            flash(g, {side * radius, 12.f * std::sin(m_blast * 2.4f), g.s + ahead}, true);
+            ++m_blast;
+        }
     }
 
     /// @brief 任務の成否を確定し、その面で再度報酬を発生させない
@@ -986,6 +1171,12 @@ class Combat
     {
         auto &g = a_game;
         g.mission = a_success ? 2 : 3;
+        if (g.stage == 9)
+            g.supplyCut = a_success;
+        if (g.stage == 14)
+            g.acesCleared = a_success;
+        if (g.stage == 15)
+            g.radarIntel = a_success;
         if (a_success)
             g.points += 5000;
         g.notice = a_success ? "任務成功   +5000" : "任務失敗";
@@ -1037,9 +1228,12 @@ class Combat
             conclude(g, true);
             return;
         }
-        const bool passed =
-            std::any_of(g.enemies.begin(), g.enemies.end(), [&g](const Enemy &e)
-                        { return e.target && e.hp > 0 && (e.escaped || (e.kind == Kind::Site && e.p.s <= g.s)); });
+        const bool passed = std::any_of(g.enemies.begin(), g.enemies.end(),
+                                        [&g](const Enemy &e)
+                                        {
+                                            const bool fixed = e.kind == Kind::Site || e.kind == Kind::Gun;
+                                            return e.target && e.hp > 0 && (e.escaped || (fixed && e.p.s <= g.s));
+                                        });
         if (g.deadline <= k_epsilon || g.s >= g.length || passed)
         {
             conclude(g, false);

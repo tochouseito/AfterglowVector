@@ -50,6 +50,29 @@ class Director : public cue::Behaviour
             m_joinShot = true;
             return true;
         }
+        if (count == 7 && name[0] == 'Z')
+        {
+            int value = 0;
+            for (int n = 1; n <= 5; ++n)
+            {
+                if (name[n] < '0' || name[n] > '9')
+                    return false;
+                value = value * 10 + name[n] - '0';
+            }
+            const int id = value / 1000;
+            if (id < 1 || id > k_stageCount)
+                return false;
+            auto &s = m_session;
+            s.stage_select(id);
+            s.g.stage = id;
+            s.begin();
+            s.g.s = s.g.length * (value % 1000) / 1000.f;
+            s.g.world = s.g.s / k_cruise;
+            s.course.constrain(s.g, 0);
+            s.flight.camera(s.g, s.course, 0);
+            m_screenShot = true;
+            return true;
+        }
         if (count == 7 && name[0] == 'B')
         {
             int distance = 0;

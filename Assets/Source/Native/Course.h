@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "BaseRoute.h"
+#include "Expedition.h"
 #include "GameTypes.h"
 
 namespace av
@@ -79,12 +80,19 @@ class Course
         Stack,
         Gate,
         Service,
-        Pylon
+        Pylon,
+        Hazard
     };
 
     /// @brief 調べる軌道と重なる区間だけを展開し、判定または描画に渡す
     template <class F> void each_block(int a_stage, float a_from, float a_to, F a_take) const
     {
+        if (a_stage >= 8)
+        {
+            Expedition::hazards(a_stage, a_from, a_to,
+                                [&](V a_pos, V a_size) { a_take(Feature::Hazard, Block{a_pos, a_size}); });
+            return;
+        }
         if (a_stage == 6)
         {
             for (const V gap : k_baseBypass)
@@ -207,7 +215,7 @@ class Course
     /// @brief 胴体・翼・カメラの掃引と光線で同じ障害物を調べる
     bool swept(int a_stage, V a_from, V a_to, V a_half) const
     {
-        if (a_stage < 1 || a_stage > 7)
+        if (a_stage < 1 || a_stage > k_stageCount)
         {
             return false;
         }
@@ -266,7 +274,14 @@ class Course
         switch (a_stage)
         {
         case 1:
-            return route({{0, 19, 0}, {0, 27, 800}, {-70, 34, 3900}, {76, 21, 7900}, {0, 56, 11000}}, a_s);
+            return route({{0, 19, 0},
+                          {0, 27, 800},
+                          {-70, 34, 3900},
+                          {76, 21, 7900},
+                          {0, 53, 10400},
+                          {0, 18, 10880},
+                          {0, 18, 11000}},
+                         a_s);
         case 2:
             return route({{0, 18, 0},
                           {-28, 13, 690},
@@ -279,22 +294,67 @@ class Course
                           {-32, 32, 7300},
                           {88, 18, 8850},
                           {-20, 18, 10400},
-                          {0, 56, 12000}},
+                          {0, 50, 11880},
+                          {0, 50, 12000}},
                          a_s);
         case 3:
-            return route(
-                {{0, 31, 0}, {148, 55, 2400}, {-103, 36, 4900}, {125, 49, 7800}, {-82, 25, 10200}, {0, 65, 12500}},
-                a_s);
+            return route({{0, 50, 0},
+                          {0, 50, 120},
+                          {0, 31, 600},
+                          {148, 55, 2400},
+                          {-103, 36, 4900},
+                          {125, 49, 7800},
+                          {-82, 25, 10200},
+                          {0, 59, 11900},
+                          {0, 24, 12380},
+                          {0, 24, 12500}},
+                         a_s);
         case 4:
-            return route({{0, 50, 0}, {-180, 5, 3200}, {180, 114, 5600}, {30, 0, 8200}, {0, 155, 12500}}, a_s);
-        case 5:
             return route(
-                {{0, 24, 0}, {105, 43, 3300}, {-38, 24, 6400}, {-38, 24, 8150}, {140, 36, 10800}, {0, 80, 13500}}, a_s);
+                {{0, 50, 0}, {-180, 5, 3200}, {180, 114, 5600}, {30, 0, 8200}, {0, 155, 12380}, {0, 155, 12500}}, a_s);
+        case 5:
+            return route({{0, 24, 0},
+                          {105, 43, 3300},
+                          {-38, 24, 6400},
+                          {-38, 24, 8150},
+                          {140, 36, 10800},
+                          {0, 74, 12900},
+                          {0, 38, 13380},
+                          {0, 38, 13500}},
+                         a_s);
         case 6:
             return route(k_basePath, a_s);
         case 7:
             return route({{0, 38, 0}, {0, 38, 150}, {110, 70, 3700}, {-20, 30, 6200}, {90, 45, 9700}, {90, 45, 15000}},
                          a_s);
+        case 8:
+            return route(k_leg8, a_s);
+        case 9:
+            return route(k_leg9, a_s);
+        case 10:
+            return route(k_leg10, a_s);
+        case 11:
+            return route(k_leg11, a_s);
+        case 12:
+            return route(k_leg12, a_s);
+        case 13:
+            return route(k_leg13, a_s);
+        case 14:
+            return route(k_leg14, a_s);
+        case 15:
+            return route(k_leg15, a_s);
+        case 16:
+            return route(k_leg16, a_s);
+        case 17:
+            return route(k_leg17, a_s);
+        case 18:
+            return route(k_leg18, a_s);
+        case 19:
+            return route(k_leg19, a_s);
+        case 20:
+            return route(k_leg20, a_s);
+        case 21:
+            return route(k_leg21, a_s);
         default:
             return {0, 0, a_s};
         }
@@ -339,20 +399,21 @@ class Course
             return true;
         // 急カーブをまたぐ照準は、実際の直線が壁の外に抜けないかも確かめる
         const float span = a_to.s - a_from.s;
-        if (a_stage == 6 && std::abs(span) > 36)
+        if ((a_stage == 6 || a_stage == 12 || a_stage == 19) && std::abs(span) > 36)
         {
-            const V start = center(6, a_from.s), end = center(6, a_to.s);
+            const V start = center(a_stage, a_from.s), end = center(a_stage, a_to.s);
             const int steps = static_cast<int>(std::ceil(std::abs(span) / 32));
             for (int i = 1; i < steps; ++i)
             {
                 const float t = float(i) / steps;
                 const float s = a_from.s + span * t;
-                if (s < 1750 || s > 11750 || (s > 7750 && s < 9750))
+                if (a_stage == 6 ? (s < 1750 || s > 11750 || (s > 7750 && s < 9750))
+                                 : !Expedition::interior(a_stage, s))
                     continue;
-                const V axis = center(6, s);
+                const V axis = center(a_stage, s);
                 const float x = std::lerp(start.x + a_from.x, end.x + a_to.x, t) - axis.x;
                 const float y = std::lerp(start.y + a_from.y, end.y + a_to.y, t) - axis.y;
-                if (std::abs(x) > (s >= 2750 && s < 3750 ? 79 : 39) || y < -18 || y > 24)
+                if (std::abs(x) > (a_stage == 6 && s >= 2750 && s < 3750 ? 79 : 39) || y < -18 || y > 24)
                     return true;
             }
         }
@@ -473,12 +534,13 @@ class Course
         // 昼の雲と太陽は共通の Skybox を使い、工業地帯だけ夜空で覆う
         if (a_g.stage == 5)
         {
-            a_draw(Shape::Ball, Tint::Cyan, {-315, 190, a_g.s + 710}, {77, 77, 77}, {});
-            a_draw(Shape::Box, Tint::Dark, {0, 0, a_g.s + 950}, {6200, 3600, 8}, {});
+            const float retreat = 3100 * ease(1 - std::min(a_g.s, k_length[5] - a_g.s) / 500);
+            a_draw(Shape::Ball, Tint::Cyan, {-315, retreat + 190, a_g.s + 710}, {77, 77, 77}, {});
+            a_draw(Shape::Box, Tint::Dark, {0, retreat, a_g.s + 950}, {6200, 3600, 8}, {});
             for (int i = 0; i < 12; ++i)
             {
                 const float x = (variation(i + 31) - .5f) * 1450;
-                const float y = 90 + 340 * variation(i + 71);
+                const float y = retreat + 90 + 340 * variation(i + 71);
                 const float size = 2 + 2 * variation(i);
                 a_draw(Shape::Ball, Tint::White, {x, y, a_g.s + 830}, {size, size, size}, {});
             }
@@ -506,11 +568,14 @@ class Course
     template <class Draw> static void draw_sea(const Game &a_g, Draw &a_draw)
     {
         const int stage = a_g.stage;
-        // 昇降機から周囲を見渡す間も継ぎ目のない同じ海面を使う
-        a_draw(Shape::Box, Tint::Sea, {0, -center(stage, a_g.s).y - 2, a_g.s}, {5400, 4, 5400}, {});
+        // 峡谷の谷底が海面より低くなるため、先読み中の谷には水面を延長しない
+        const float sea = stage == 1 && !a_g.single_stage() ? std::min(a_g.s, k_length[1] - 2700) : a_g.s;
+        a_draw(Shape::Box, Tint::Sea, {0, -center(stage, sea).y - 2, sea}, {5400, 4, 5400}, {});
         for (int i = static_cast<int>(a_g.s / 48); i < static_cast<int>(a_g.s / 48) + 10; ++i)
         {
             const float z = 48.f * i;
+            if (stage == 1 && z >= k_length[1])
+                break;
             const float x = (stage == 1 ? -1.f : 1.f) * (32 + variation(i) * 84);
             const float y = -center(stage, z).y;
             a_draw(Shape::Box, Tint::Glass, {x, y + .24f, z}, {33 + variation(i + 7) * 66, .35f, 2}, {});
@@ -520,6 +585,8 @@ class Course
         {
             const int index = static_cast<int>(a_g.s / 128) + i;
             const float z = 128.f * index;
+            if (stage == 1 && z >= k_length[1])
+                break;
             const float x = (index % 2 ? -1.f : 1.f) * (170 + 160 * variation(index));
             const float y = -center(stage, z).y;
             a_draw(Shape::Box, Tint::Dark, {x, y, z}, {94, 14, 45}, {0, 27, 0});
@@ -537,6 +604,8 @@ class Course
         for (int i = first; i < first + 10; ++i)
         {
             const float z = i * 64.f + 32;
+            if (z > k_length[2])
+                break;
             const float w = narrows(z);
             const float base = -15 + 6 * w;
             const float edge = 27 - 14 * w;
@@ -557,6 +626,8 @@ class Course
         {
             const int n = static_cast<int>(a_g.s / 112) + i;
             const float s = n * 112.f;
+            if (s > k_length[2])
+                break;
             const float x = (n % 2 ? -1.f : 1.f) * (90 + 110 * variation(n));
             const float h = 80 + 108 * variation(71 + n);
             a_draw(Shape::Pillar, Tint::Sand, {x, .36f * h, s}, {42, h, 42}, {0, n % 7 * 49.f, 0});
@@ -583,6 +654,8 @@ class Course
         for (int i = first; i < first + 10; ++i)
         {
             const float s = i * 60.f;
+            if (s >= k_length[a_g.stage])
+                break;
             const float h = plant ? 18.f : 50.f;
             a_draw(Shape::Box, Tint::Dark, {0, -h, s}, {280, 6, 68}, {});
             for (float sign : {-1.f, 1.f})
@@ -656,7 +729,11 @@ class Course
     {
         const float distance = a_g.s;
         if (distance < 2500 || distance > 11350)
-            a_draw(Shape::Box, Tint::Sea, {0, -center(6, distance).y - 2, distance}, {5400, 4, 5400}, {});
+        {
+            // 艦隊戦の固定海面と同一平面で重なるのを避ける
+            const float sea = a_g.single_stage() ? distance : std::min(distance, k_length[6] - 2700);
+            a_draw(Shape::Box, Tint::Sea, {0, -center(6, sea).y - 2, sea}, {5400, 4, 5400}, {});
+        }
         for (int i = 0; i < 12; ++i)
         {
             const float origin = 1250 + 1000.f * i;
@@ -716,7 +793,7 @@ class Course
     /// @brief 位置は経路中心との相対値、サイズは直径・全長、回転は度。描画予約はこの呼び出し内に完了する
     template <class Draw> void draw(const Game &a_g, Draw &&a_draw) const
     {
-        if (a_g.stage < 1 || a_g.stage > 7)
+        if (a_g.stage < 1 || a_g.stage > k_stageCount)
         {
             return;
         }
@@ -748,6 +825,15 @@ class Course
             draw_sea(a_g, a_draw);
             draw_crown(a_g, a_draw);
             break;
+        default:
+            a_draw(Shape::Landscape, Tint::White, {0, -center(a_g.stage, 0).y, 0}, {1000, 1000, 1000}, {});
+            // 最終決戦側はプレビュー時に海面を描かないため、外周の終点から奥を補う
+            if (a_g.stage == 21 && a_g.s > k_length[21] - 3500)
+                a_draw(Shape::Box, Tint::Sea, {0, -center(21, k_length[21]).y - 2, k_length[21] + 1350},
+                       {5400, 4, 2700}, {});
+            if (a_g.s >= 0)
+                Expedition::atmosphere(a_g, a_draw);
+            break;
         }
 
         each_block(a_g.stage, a_g.s - 48, a_g.s + 580,
@@ -756,6 +842,9 @@ class Course
                        const V p = a_b.pos;
                        switch (a_type)
                        {
+                       case Feature::Hazard:
+                           Expedition::obstacle(a_g, p, a_b.size, a_draw);
+                           break;
                        case Feature::Pillar:
                            a_draw(Shape::Pillar, Tint::Sand, p, a_b.size, {});
                            break;

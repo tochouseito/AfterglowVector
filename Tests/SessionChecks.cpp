@@ -22,6 +22,7 @@ struct Pilot
     const av::Game &g = session.g;
     static constexpr float k_frame = 1.0f / 60;
     int frames = 0;
+    int manual = 0;
     int lastRoll = -300;
     bool registration = false;
     float previousX = 0;
@@ -35,7 +36,7 @@ struct Pilot
         registration |= session.insert;
         assert(g.hp >= 0 && g.hp <= g.armor && g.lives >= 0 && g.lives <= 3);
         assert(g.ammo >= 0 && g.ammo <= 12 && g.gauge >= 0 && g.gauge <= 100);
-        assert(g.stage >= 1 && g.stage <= 7 && g.kills <= g.spawned);
+        assert(g.stage >= 1 && g.stage <= av::k_stageCount && g.kills <= g.spawned);
         assert(std::isfinite(g.x) && std::isfinite(g.y) && std::isfinite(g.s));
     }
 
@@ -106,7 +107,7 @@ struct Pilot
         in.gun = a_fire && g.s > 0 && g.invincible < 2.99f;
         in.missile = a_fire && (frames % 24 == 0);
         const float remaining = g.length - g.s;
-        const bool rings = a_guide && g.mission == 2 && g.stage >= 2 && g.stage <= 6 && remaining <= 1500;
+        const bool rings = a_guide && g.mission == 2 && g.guidance_stage() && remaining <= 1500;
         const auto gap = av::Course::bypass(g.stage, g.s);
         in.y = std::clamp((gap.y - g.y - .09f * session.flight.vy) / 3.f, -1.f, 1.f);
         const float target = gap.s ? gap.x : rings ? (remaining > 1200 ? -4.f : (remaining > 800 ? 4.f : 0.f)) : 0.f;
@@ -126,8 +127,31 @@ struct Pilot
                 }
             }
         }
+        if (g.stage >= 8 && !gap.s && !rings)
+        {
+            const av::Enemy *targetEnemy = nullptr;
+            for (const auto &e : g.enemies)
+            {
+                if (!e.visible || e.shielded || e.kind == av::Kind::Ally || e.p.s <= g.s)
+                    continue;
+                if (!targetEnemy || (targetEnemy->locked && !e.locked) ||
+                    (targetEnemy->locked == e.locked && e.p.s < targetEnemy->p.s))
+                    targetEnemy = &e;
+            }
+            if (targetEnemy)
+            {
+                in.x = std::clamp((targetEnemy->screen.x - .5f) / .18f, -1.f, 1.f);
+                in.y = std::clamp((.5f - targetEnemy->screen.y) / .22f, -1.f, 1.f);
+            }
+        }
+        if (g.branchTime > 0 && manual)
+        {
+            in.routeLeft = manual == 1;
+            in.routeRight = manual == 2;
+            in.ok = true;
+        }
         step(in);
-        if (gap.s)
+        if (gap.s && g.stage < 8)
             assert(!g.terrainHit);
     }
 
@@ -137,7 +161,8 @@ struct Pilot
         const int stage = g.stage;
         const int points = g.points;
         const int begin = frames;
-        const bool guide = !a_skipMission && stage >= 2 && stage <= 6;
+        const bool guide = !a_skipMission && g.guidance_stage();
+        int expected = 0;
         const int startSuccesses = g.successes;
         bool guided = false;
         int mission = 0;
@@ -152,16 +177,20 @@ struct Pilot
                 const bool skip = (a_skipMission && window) || (a_skipBoss && g.s > 9700);
                 guided = g.guided && g.rings == 3;
                 mission = g.mission;
+                expected = g.next_flight();
                 fly(!skip);
             }
         }
         if (g.stage != stage)
         {
-            assert(!g.single_stage() && (stage == 4 || stage == 6));
-            assert(g.page == Page::Fly && g.stage == (stage == 4 ? 6 : 7) && g.s < 3);
+            assert(!g.single_stage() && stage != 7);
+            assert(g.page == Page::Fly && g.stage == expected && g.s < 3);
             assert(g.clearedStage == stage && g.noticeTime > 0 && g.points >= points + 2000);
-            assert(guided == guide && mission == (a_skipMission ? 3 : 2));
-            assert(g.successes == startSuccesses + (a_skipMission ? 0 : 1));
+            if (stage < 8)
+                assert(guided == guide && mission == (a_skipMission ? 3 : 2));
+            else
+                assert(!guided || mission == 2);
+            assert(g.successes == startSuccesses + (mission == 2));
             assert(g.shots.empty() && g.enemies.empty() && g.grade >= 0 && g.grade <= 100);
             return;
         }
@@ -170,8 +199,14 @@ struct Pilot
                     int(g.page));
         assert(g.stage == stage && g.s >= g.length - .01f);
         assert(g.shots.empty() && g.enemies.empty());
-        assert(g.mission == (a_skipMission ? 3 : 2));
-        assert(g.guided == guide && (!guide || g.rings == 3));
+        if (stage < 8)
+            assert(g.mission == (a_skipMission ? 3 : 2));
+        else
+            assert(g.mission == 2 || g.mission == 3);
+        if (stage < 8)
+            assert(g.guided == guide && (!guide || g.rings == 3));
+        else
+            assert(!g.guided || (g.rings == 3 && g.mission == 2));
         if (a_skipBoss)
         {
             assert(g.page == Page::Failed && !g.bossKilled && g.lives > 0);
@@ -183,7 +218,7 @@ struct Pilot
         await_page(g.debugPlay ? Page::Result : Page::Grade, 125);
         assert(g.points == done && g.grade >= 0 && g.grade <= 100);
         if (!g.practice)
-            assert(g.successes == startSuccesses + (a_skipMission ? 0 : 1));
+            assert(g.successes == startSuccesses + (mission == 2));
     }
 };
 
@@ -193,51 +228,26 @@ void campaign(int a_craft, int a_route, bool a_automatic, bool a_skipMission = f
     Pilot p;
     const auto &g = p.g;
     p.start(a_craft);
-    const std::array<int, 5> route{1, 2, a_route == 1 ? 3 : 4, a_route == 1 ? 5 : 6, 7};
-    for (int stage : route)
+    p.manual = a_automatic ? 0 : a_route;
+    int count = 0;
+    for (;;)
     {
-        assert(g.page == Page::Fly && g.stage == stage && g.craft == a_craft);
+        const int stage = g.stage;
+        assert(++count <= 15);
+        assert(g.page == Page::Fly && g.craft == a_craft);
         assert(g.route == (stage <= 2 ? 0 : a_route));
         assert(g.combo == 0 && g.ammo == 12 && !g.hit);
         const bool missed = a_skipMission && (stage == 2 || (stage == 1 && !a_automatic));
         p.clear(missed, stage == 7 && a_skipBoss);
         if (stage == 7)
             break;
-        if (stage == 4 || stage == 6)
-            continue;
-        const int score = g.points, lives = g.lives;
-        const int healed = std::min(g.armor, g.hp + (g.armor + 3) / 4);
-        const float gauge = g.gauge;
-        if (stage == 2)
-        {
-            p.await_page(Page::Branch, 245);
-            const int suggested = (g.rank <= 2 && g.mission == 2) ? 1 : 2;
-            assert(g.cursor == suggested - 1);
-            if (a_automatic)
-            {
-                assert(a_route == suggested);
-                const int begin = p.frames;
-                p.await_page(Page::Transit, 245);
-                assert(p.frames - begin >= 239);
-            }
-            else
-            {
-                if (a_route != suggested)
-                    p.press(a_route == 1 ? &Input::left : &Input::right);
-                p.press(&Input::ok);
-                assert(g.page == Page::Transit);
-            }
-        }
-        else
-            p.await_page(Page::Transit, 245);
-        const int entering = p.frames;
-        p.await_page(Page::Fly, 303);
-        assert(p.frames - entering >= 297);
-        assert(g.points == score && g.lives == lives && g.hp == healed && g.gauge == gauge);
+        assert(g.page == Page::Fly && g.stagesCleared == count);
     }
     if (a_skipBoss)
         return;
-    assert(g.bossKilled && g.successes == (a_skipMission ? (a_automatic ? 4 : 3) : 5));
+    assert(g.bossKilled && g.stagesCleared == 13 + g.visitedS1 + g.visitedS2);
+    for (int choice : g.choices)
+        assert(a_automatic ? choice == 1 || choice == 2 : choice == a_route);
     p.await_page(Page::Ending, 245);
     p.await_page(Page::Credits, 485);
     p.await_page(Page::Result, 365);
@@ -249,7 +259,7 @@ void campaign(int a_craft, int a_route, bool a_automatic, bool a_skipMission = f
     p.press(&Input::ok);
     assert(g.page == Page::Result && g.route == a_route);
     assert(p.registration && !g.lost && g.totalGrade >= 0 && g.totalGrade <= 100);
-    assert((g.successes >= 4 && g.rank <= 1) == (!a_skipMission || a_automatic));
+    assert(g.totalGrade == int(p.session.sum / count));
     p.press(&Input::right);
     p.press(&Input::ok);
     assert(g.page == Page::Title);
@@ -343,13 +353,13 @@ void debug_stages()
     assert(g.page == Page::StageSelect && g.debugPlay && !g.practice);
     p.press(&Input::up);
     p.press(&Input::left);
-    assert(g.cursor == 6 && g.craft == 2);
+    assert(g.cursor == av::k_stageCount - 1 && g.craft == 2);
     p.press(&Input::down);
     p.press(&Input::right);
-    for (int stage = 1; stage <= 7; ++stage)
+    for (int stage : av::k_order)
     {
-        const int craft = (stage - 1) % 3;
-        assert(g.cursor == stage - 1 && g.craft == craft);
+        const int craft = av::stage_cursor(stage) % 3;
+        assert(g.cursor == av::stage_cursor(stage) && g.craft == craft);
         const av::ScenePlan selection(g);
         assert(selection.current == av::ScenePlan::k_carrier && selection.wanted[av::ScenePlan::area(stage)]);
         p.press(&Input::ok);
@@ -391,7 +401,8 @@ void debug_stages()
             p.press(&Input::right);
             p.press(&Input::ok);
         }
-        assert(g.page == Page::StageSelect && g.cursor == stage - 1 && g.craft == craft && !p.registration);
+        assert(g.page == Page::StageSelect && g.cursor == av::stage_cursor(stage) && g.craft == craft &&
+               !p.registration);
         p.press(&Input::down);
         p.press(&Input::right);
     }
@@ -529,7 +540,7 @@ void special_and_skip()
 /// @brief 誘導の有無以外の条件を固定し、二重加算と任務失敗時の誤発火を検出する
 void guidance_points()
 {
-    for (int stage = 1; stage <= 7; ++stage)
+    for (int stage : av::k_order)
     {
         for (bool success : {true, false})
             for (bool steer : {true, false})
@@ -548,9 +559,9 @@ void guidance_points()
                     guide.update(g, {g.x, 0, p.s - 1}, .02f);
                     guide.update(g, {g.x, 0, p.s - 1}, .02f);
                 }
-                const bool earned = stage > 1 && stage < 7 && success && steer;
+                const bool earned = stage != 1 && stage != 7 && success && steer;
                 assert(g.guided == earned && g.points == (earned ? 2100 : 100));
-                assert(g.rings == (stage >= 2 && stage <= 6 && success ? (steer ? 3 : 1) : 0));
+                assert(g.rings == (stage != 1 && stage != 7 && success ? (steer ? 3 : 1) : 0));
             }
     }
 }
@@ -629,7 +640,7 @@ void check_handoff()
         s.stage(stage);
         s.page(Page::Fly);
         g.s = g.length - 3300;
-        const int next = stage == 4 ? 6 : 7;
+        const int next = stage == 4 ? 6 : 8;
         assert(Plan(g).wanted[Plan::area(next)] && !Plan(g).required[Plan::area(next)]);
         g.s = g.length - .25f;
         s.combat.seek(g);
@@ -670,12 +681,12 @@ void check_streaming()
     g.page = Page::Launch;
     g.stage = 1;
     assert(Plan(g).required[Plan::area(1)] && Plan(g).required[Plan::k_carrier]);
-    for (int n = 1; n <= 7; ++n)
+    for (int n = 1; n <= av::k_stageCount; ++n)
     {
         g.page = Page::Fly;
         g.stage = n;
         g.length = av::k_length[n];
-        g.s = 1550;
+        g.s = 500;
         Plan active(g);
         assert(active.current == Plan::area(n) && !active.wanted[Plan::k_carrier]);
         assert(std::count(active.wanted.begin(), active.wanted.end(), true) == 1);
@@ -684,11 +695,16 @@ void check_streaming()
         if (n == 2)
         {
             assert(last.wanted[Plan::area(3)] && last.wanted[Plan::area(4)]);
-            g.page = Page::Branch;
+            g.page = Page::Pause;
             assert(Plan(g).wanted == last.wanted);
         }
-        else if (n < 7)
-            assert(last.wanted[Plan::area(n == 1 ? 2 : n < 5 ? n + 2 : 7)]);
+        else if (n == 8 || n == 14)
+        {
+            for (int i = 1; i <= 3; ++i)
+                assert(last.wanted[Plan::area(n + i)]);
+        }
+        else if (n != 7)
+            assert(last.wanted[Plan::area(g.next_flight())]);
     }
     g.practice = true;
     g.page = Page::Select;

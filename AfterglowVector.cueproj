@@ -6,5 +6,5 @@ sourceRoot=Assets/Source
 contentRoot=Assets/Content
 startupScene=Scenes/Main.cuescene
 gameTarget=CueGame_AfterglowVector
-engineVersion=0.1.0-preview.63
+engineVersion=0.1.0-preview.66
 scriptMode=cue-runtime

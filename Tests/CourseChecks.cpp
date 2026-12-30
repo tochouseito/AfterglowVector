@@ -18,7 +18,7 @@ using av::Shape;
 using av::Tint;
 using av::V;
 
-constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::RockRight) + 1;
+constexpr std::size_t k_shapes = static_cast<std::size_t>(Shape::Landscape) + 1;
 constexpr std::size_t k_tints = static_cast<std::size_t>(Tint::Purple) + 1;
 using Pool = std::array<std::array<int, k_tints>, k_shapes>;
 
@@ -29,6 +29,7 @@ constexpr Pool course_limits()
     auto reserve = [&](Shape a_shape, Tint a_tint, int a_count)
     { limits[static_cast<std::size_t>(a_shape)][static_cast<std::size_t>(a_tint)] = a_count; };
     reserve(Shape::Fighter, Tint::White, 12);
+    reserve(Shape::Landscape, Tint::White, 1);
     for (int n = static_cast<int>(Shape::Inlet); n <= static_cast<int>(Shape::RockRight); ++n)
         reserve(static_cast<Shape>(n), Tint::White, 1);
     reserve(Shape::Floor, Tint::Sand, 10);
@@ -84,10 +85,11 @@ int check_draw(const Course &a_course, const Game &a_game)
                       assert(used[i][j] <= limits[i][j]);
                       if (a_shape == Shape::Ball && a_game.stage != 5)
                       {
-                          assert(a_tint != Tint::Gold && a_size.x < 1000);
+                          assert((a_game.stage == 8 || a_tint != Tint::Gold) && a_size.x < 1000);
                       }
                   });
     assert(covered == (a_game.stage == 5));
+    assert(used[static_cast<int>(Shape::Landscape)][static_cast<int>(Tint::White)] == (a_game.stage >= 8 ? 1 : 0));
     if (a_game.stage == 6)
     {
         const auto visible = [&](Shape part)
@@ -136,6 +138,50 @@ void check_flight(int a_stage)
         }
     }
     std::printf("stage %d: peak %d draws\n", a_stage, maxDraw);
+}
+
+/// @brief シーン接続時の位置の一致と、後半全ステージの障害物の警告・被弾・退避を検査
+void check_expedition()
+{
+    constexpr int links[][2] = {{1, 2}, {2, 3}, {2, 4}, {3, 5}, {4, 6}, {5, 8}, {6, 8}, {10, 12}, {21, 7}};
+    for (auto &link : links)
+    {
+        const auto end = Course::center(link[0], av::k_length[link[0]]);
+        const auto start = Course::center(link[1], 0);
+        assert(end.x == start.x && end.y == start.y);
+    }
+    for (int stage = 8; stage <= av::k_stageCount; ++stage)
+    {
+        const float length = av::k_length[stage];
+        for (float s : {0.f, 120.f, length - 120, length})
+        {
+            const V pos = Course::center(stage, s);
+            const bool high = (stage == 10 && s > 120) || (stage == 12 && s <= 120);
+            assert(pos.x == 0 && pos.y == (high ? 410 : 38));
+        }
+        int count = 0;
+        av::Expedition::hazards(stage, 0, length,
+                                [&](V a_pos, V a_size)
+                                {
+                                    Course course;
+                                    Game g;
+                                    g.stage = stage;
+                                    g.length = length;
+                                    g.x = a_pos.x;
+                                    g.y = std::clamp(a_pos.y, -10.f, 10.f);
+                                    g.s = a_pos.s - 80;
+                                    course.constrain(g, .016f);
+                                    assert(g.terrainWarning > 0 && !g.terrainHit);
+                                    assert(course.blocked(stage, {g.x, g.y, g.s}, {g.x, g.y, a_pos.s + a_size.s}));
+                                    g.s = a_pos.s;
+                                    course.constrain(g, .016f);
+                                    assert(g.terrainHit && g.terrainDamage == 40);
+                                    course.constrain(g, .016f);
+                                    assert(!g.terrainHit && !g.terrainDamage);
+                                    ++count;
+                                });
+        assert(count >= 9);
+    }
 }
 
 /// @brief 右岸384 mを各速で3回通過し、実際の編隊位置まで出口後2秒間遮蔽がないことを確認
@@ -277,12 +323,13 @@ void check_recovery(int a_stage)
 
 int main()
 {
-    for (int stage = 1; stage <= 7; ++stage)
+    for (int stage = 1; stage <= av::k_stageCount; ++stage)
     {
         check_flight(stage);
         check_recovery(stage);
     }
     check_exit();
+    check_expedition();
     check_canyon();
     check_gates();
     check_service();

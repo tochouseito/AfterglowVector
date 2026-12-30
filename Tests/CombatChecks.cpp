@@ -77,7 +77,8 @@ void stage_checks(int a_stage, float a_speed)
 {
     Scenario s(a_stage, a_speed);
     s.input.gun = true;
-    int ventKills = 0;
+    bool weapons = false, vents = false, core = false, escape = false;
+    float destruction = 0;
     float lastRoll = -100.0f;
     int frameCount = 0;
     while (s.distance < s.game.length)
@@ -102,24 +103,61 @@ void stage_checks(int a_stage, float a_speed)
             s.game.x = av::approach(s.game.x, gap.x, 18 * s.frame);
             s.game.y = av::approach(s.game.y, gap.y, 14 * s.frame);
         }
+        if (a_stage >= 8)
+        {
+            // 後半は急旋回が続くため、通常入力の可動範囲内で未捕捉の敵から照準を合わせる
+            const av::Enemy *target = nullptr;
+            for (const auto &e : s.game.enemies)
+            {
+                if (e.kind == av::Kind::Ally || e.shielded || !e.visible || e.p.s < s.game.s + 30)
+                    continue;
+                if (!target || (target->locked && !e.locked) || (target->locked == e.locked && target->p.s > e.p.s))
+                    target = &e;
+            }
+            const float x = target ? std::clamp(target->screen.x, .32f, .68f) : .5f;
+            const float y = target ? std::clamp(target->screen.y, .28f, .72f) : .5f;
+            s.game.aimX = av::approach(s.game.aimX, x, s.frame);
+            s.game.aimY = av::approach(s.game.aimY, y, s.frame);
+        }
         s.input.missile = (++frameCount % 24) == 0;
         s.step();
-        if (a_stage == 7 && s.game.s > 10000 && s.game.s < 15000)
+        if ((a_stage == 8 || a_stage == 14) && s.game.s >= s.game.length - 1500)
+            assert(s.game.mission == 2);
+        if (a_stage == 7 && s.game.s >= 10000 && s.game.s < s.game.length)
         {
-            int vents = 0;
-            for (auto &e : s.game.enemies)
+            for (const auto &e : s.game.enemies)
             {
+                if (e.kind == av::Kind::Gun)
+                    weapons = true;
                 if (e.kind == av::Kind::Vent)
-                    ++vents;
+                {
+                    if (e.shielded)
+                        assert(!e.locked && e.hp == 200 && !vents);
+                    else
+                    {
+                        assert(weapons && !core);
+                        vents = true;
+                    }
+                }
+                if (e.kind == av::Kind::Core)
+                {
+                    if (e.shielded)
+                        assert(!e.locked && e.hp == 800 && !core);
+                    else
+                    {
+                        assert(vents);
+                        core = true;
+                    }
+                }
             }
-            if (vents > 0)
+            if (s.game.bossKilled)
             {
-                const auto core = std::find_if(s.game.enemies.begin(), s.game.enemies.end(),
-                                               [](auto &e) { return e.kind == av::Kind::Core; });
-                assert(core != s.game.enemies.end() && core->hp == 800 && !core->locked);
+                assert(core);
+                if (destruction == 0)
+                    destruction = s.game.world;
+                if (s.game.world > destruction + 2 && !s.game.flashes.empty())
+                    escape = true;
             }
-            if (vents == 0)
-                ++ventKills;
         }
     }
     const auto &g = s.game;
@@ -129,10 +167,52 @@ void stage_checks(int a_stage, float a_speed)
     assert(g.mission == 2 && g.points >= 5000);
     assert(g.hp > 0);
     assert(g.kills <= g.spawned && g.kills * 10 >= g.spawned * 8);
+    assert(g.bossKilled == (a_stage == 7 || a_stage == 8 || a_stage == 12 || a_stage == 13));
+    assert(g.supplyCut == (a_stage == 9));
+    assert(g.acesCleared == (a_stage == 14));
+    assert(g.radarIntel == (a_stage == 15));
     if (a_stage == 7)
+        assert(weapons && vents && core && escape);
+}
+
+/// @brief 無攻撃で飛行すると全新規任務が失敗し、進入条件と支援効果は得られない
+void missed_objectives()
+{
+    for (int stage = 8; stage < static_cast<int>(std::size(av::k_length)); ++stage)
     {
-        assert(g.bossKilled && ventKills);
+        Scenario s(stage, 145);
+        s.advance(s.game.length);
+        const auto &g = s.game;
+        assert(g.mission == 3 && !g.bossKilled && g.kills == 0 && g.points == 0);
+        assert(!g.supplyCut && !g.radarIntel && !g.acesCleared);
     }
+}
+
+/// @brief 同じ飛行位置で補給遮断による発射数の差と、通信傍受による予告時刻の差を確認する
+void special_support()
+{
+    Scenario standard(10), cut(10);
+    cut.game.supplyCut = true;
+    standard.advance(450);
+    cut.advance(450);
+    const auto missiles = [](const Scenario &s)
+    {
+        return std::count_if(s.game.shots.begin(), s.game.shots.end(),
+                             [](const av::Shot &shot) { return shot.hostile && shot.missile; });
+    };
+    assert(missiles(standard) == 2 && missiles(cut) == 1);
+    Scenario tower(7), intel(7);
+    intel.game.radarIntel = true;
+    for (auto *s : {&tower, &intel})
+    {
+        s->game.s = 10000;
+        s->distance = s->game.s;
+        s->combat.seek(s->game);
+        s->advance(10050);
+    }
+    assert(tower.game.warning == 0 && intel.game.warning > 0);
+    tower.advance(10100);
+    assert(tower.game.warning > 0);
 }
 
 /// @brief 右岸の発生位置を変えずに残弾不足、枠の保持、回復、報酬の重複防止を確認する
@@ -331,7 +411,7 @@ int main()
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     for (float speed : {65.0f, 100.0f, 145.0f})
     {
-        for (int stage = 1; stage <= 7; ++stage)
+        for (int stage = 1; stage < static_cast<int>(std::size(av::k_length)); ++stage)
             stage_checks(stage, speed);
         canyon_volley(speed);
     }
@@ -342,5 +422,7 @@ int main()
     visibility_and_clocks();
     damage_and_failure();
     gun_and_roll();
+    missed_objectives();
+    special_support();
     return 0;
 }

@@ -24,7 +24,22 @@ class SceneStream
                                             "f12176d8-50c4-5c6c-acf6-d8c998f309a0",
                                             "657e440c-8212-51ee-b76d-3b29cac1d1ed",
                                             "1976bccc-d67f-5725-8611-1c328d310eb4",
-                                            "1164ef6f-e994-5edb-b8f3-4af00fed903f"};
+                                            "1164ef6f-e994-5edb-b8f3-4af00fed903f",
+                                            "6bbf29df-16de-5131-8a11-72b22df0be07",
+                                            "008154a4-2b61-582b-b157-237b3a1721ad",
+                                            "f5946591-fd9a-5d47-a47f-9416138a2786",
+                                            "71187a94-dc8c-5e9b-8adc-3f5983c9b844",
+                                            "a5552482-2c7a-5eba-aee0-28235136099d",
+                                            "8963538d-93db-5816-87ef-40cf47b82547",
+                                            "76ff8674-6295-500a-bfed-8b66e3cc0c71",
+                                            "40b5f318-0526-5eb1-8499-f01d937688e7",
+                                            "51c60343-0a1b-5128-aeff-ded7630a0cbf",
+                                            "b236b9e7-eae1-51f9-beb3-7e9305996af5",
+                                            "2d4e3026-716d-597b-a87f-6e0199783bb5",
+                                            "bb7dce6d-5c86-5142-835d-66055933d5fe",
+                                            "bd0fa0a0-937f-53e1-9c61-b4e92049fc74",
+                                            "24995f8d-3d54-5f08-8f2d-49de3cd68c09"};
+    static_assert(sizeof(k_ids) / sizeof(*k_ids) == ScenePlan::k_count);
     std::array<Slot, ScenePlan::k_count> m_slots{};
 
     static void poll(cue::GameObject root, Slot &slot)

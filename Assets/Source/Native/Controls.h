@@ -22,8 +22,10 @@ inline Input controls(const cue::GameInputFrame &f)
     i.rightRoll = key(K::E);
     i.up = key(K::Up) || key(K::W);
     i.down = key(K::Down) || key(K::S);
-    i.left = key(K::Left) || key(K::A);
-    i.right = key(K::Right) || key(K::D);
+    i.routeLeft = key(K::Left);
+    i.routeRight = key(K::Right);
+    i.left = i.routeLeft || key(K::A);
+    i.right = i.routeRight || key(K::D);
     i.pause = i.cancel = key(K::Escape);
     i.ok = key(K::Enter);
     i.skip = down(K::Enter);
@@ -41,8 +43,10 @@ inline Input controls(const cue::GameInputFrame &f)
         i.throttle = std::clamp(i.throttle + a[5] - a[4], -1.f, 1.f);
         i.up |= button(B::Up);
         i.down |= button(B::Down);
-        i.left |= button(B::Left);
-        i.right |= button(B::Right);
+        i.routeLeft |= button(B::Left);
+        i.routeRight |= button(B::Right);
+        i.left |= i.routeLeft;
+        i.right |= i.routeRight;
         i.ok |= button(B::A);
         i.cancel |= button(B::B);
         i.skip |= button(B::A, cue::k_inputDown);

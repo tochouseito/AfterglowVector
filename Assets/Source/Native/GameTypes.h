@@ -75,7 +75,8 @@ enum class Shape
     Spillway,
     Outlet,
     RockLeft,
-    RockRight
+    RockRight,
+    Landscape
 };
 enum class Tint
 {
@@ -111,7 +112,6 @@ enum class Page
     Respawn,
     Clear,
     Grade,
-    Branch,
     Transit,
     Ending,
     Credits,
@@ -123,7 +123,7 @@ struct Input
 {
     float x{}, y{}, throttle{};
     bool gun{}, missile{}, special{}, leftRoll{}, rightRoll{}, pause{}, start{}, ok{}, cancel{}, up{}, down{}, left{},
-        right{}, skip{}, pad{};
+        right{}, routeLeft{}, routeRight{}, skip{}, pad{};
 };
 struct Enemy
 {
@@ -172,6 +172,16 @@ inline constexpr float k_menuStart = 1.3f, k_menuDuration = 1.8f;
 inline constexpr float k_hangarDuration = 1.1f;
 inline constexpr float k_sortieEnd = 25, k_shoot = 23, k_transit = 5;
 inline constexpr float k_cruise = 100, k_hudReveal = .65f;
+inline constexpr int k_stageCount = 21;
+// 既存シーンの番号は固定し、画面での順序と識別子を分ける。
+inline constexpr int k_order[] = {1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 7};
+inline constexpr int stage_cursor(int id)
+{
+    for (int i = 0; i < k_stageCount; ++i)
+        if (k_order[i] == id)
+            return i;
+    return 0;
+}
 struct Game
 {
     // 通常のタイトル復帰時は完了状態。起動時にだけ Director が開始する
@@ -190,6 +200,11 @@ struct Game
     float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};
     bool special{}, practice{}, debugPlay{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
+    std::array<int, 3> choices{};
+    int guidedCount{}, stagesCleared{}, branchChoice{};
+    float branchTime{};
+    bool visitedS1{}, visitedS2{};
+    bool supplyCut{}, radarIntel{}, acesCleared{}, branchStarted{};
     bool confirming{}, changingSize{};
     float resume{}, sortieIdle{}, skipProgress{}, hudReveal{};
     int terrainDamage{};
@@ -207,12 +222,80 @@ struct Game
         return practice || debugPlay;
     }
 
-    /// @brief 操縦を継続する接続だけを返す。単独出撃では必ずリザルトへ進む
+    bool guidance_stage() const
+    {
+        return stage != 1 && stage != 7;
+    }
+    int branch_index() const
+    {
+        if (single_stage())
+            return -1;
+        return stage == 2 ? 0 : stage == 8 ? 1 : stage == 14 ? 2 : -1;
+    }
+    float stage_grade() const
+    {
+        return 60.f * kills / std::max(1, spawned) + (mission == 2 ? 20 : 0) + (hit ? 0 : 10) + std::min(10, maxCombo);
+    }
+    int automatic() const
+    {
+        if (stage == 14)
+            return spawned > 0 && kills * 5 >= spawned * 4 ? 1 : 2;
+        return mission == 2 && stage_grade() >= (stage == 8 ? 75 : 60) ? 1 : 2;
+    }
+    int selected_route() const
+    {
+        return branchChoice ? branchChoice : automatic();
+    }
+    int ending() const
+    {
+        if (successes >= 10 && guidedCount >= 6 && rank <= 1)
+            return 0;
+        return successes >= 7 ? 1 : 2;
+    }
+    /// @brief 集計前の値から接続先を予測する。特別作戦の出口は突入前の選択を引き継ぐ。
     int next_flight() const
     {
         if (single_stage())
             return 0;
-        return stage == 4 ? 6 : stage == 6 ? 7 : 0;
+        switch (stage)
+        {
+        case 1:
+            return 2;
+        case 2:
+            return 2 + selected_route();
+        case 3:
+        case 4:
+            return stage + 2;
+        case 5:
+        case 6:
+            return 8;
+        case 8:
+            return guidedCount + guided >= 2 && stage_grade() >= 75 ? 9 : 9 + selected_route();
+        case 9:
+            return 9 + std::max(1, choices[1]);
+        case 10:
+        case 11:
+            return stage + 2;
+        case 12:
+        case 13:
+            return 14;
+        case 14:
+            return successes + (mission == 2) >= 6 && acesCleared ? 15 : 15 + selected_route();
+        case 15:
+            return 15 + std::max(1, choices[2]);
+        case 16:
+        case 17:
+            return stage + 2;
+        case 18:
+        case 19:
+            return 20;
+        case 20:
+            return 21;
+        case 21:
+            return 7;
+        default:
+            return 0;
+        }
     }
 
     float hud_opacity() const
@@ -228,9 +311,15 @@ struct Game
         return page == Page::Select || page == Page::Confirm ? 1 - remaining : remaining;
     }
 };
-inline constexpr float k_length[] = {0, 11000, 12000, 12500, 12500, 13500, 13500, 15000};
-inline constexpr const char *k_stage[] = {"",     "海上戦線",     "大渓谷",   "都市上空",
-                                          "雲海", "夜間工業地帯", "地下基地", "最終決戦"};
+inline constexpr float k_length[] = {0,    11000, 12000, 12500, 12500, 13500, 13500, 15000, 6500, 4500, 5000,
+                                     5000, 7000,  7000,  6000,  4500,  5000,  5000,  5500,  5500, 6000, 5500};
+inline constexpr const char *k_stage[] = {
+    "",           "海上戦線", "大渓谷",         "都市上空",     "雲海",     "夜間工業地帯",
+    "地下基地",   "最終決戦", "夕暮れの艦隊戦", "幽霊艦隊",     "成層圏",   "砂漠地帯",
+    "空中要塞",   "巨大ダム", "雷雲戦域",       "極光観測基地", "火山群島", "氷雪山脈",
+    "灼熱製鉄所", "氷河洞窟", "最終防衛線",     "環塔外周"};
+inline constexpr const char *k_code[] = {"",    "01",  "02",  "03A", "03B", "04A", "04B", "13",  "05",  "S1", "06A",
+                                         "06B", "07A", "07B", "08",  "S2",  "09A", "09B", "10A", "10B", "11", "12"};
 inline constexpr const char *k_craft[] = {"ツバメ", "ミサゴ", "イヌワシ"};
 inline constexpr int k_armor[] = {100, 125, 160};
 inline constexpr float k_top[] = {145, 135, 125};
