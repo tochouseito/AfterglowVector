@@ -23,7 +23,7 @@ class Director : public cue::Behaviour
     SceneStream::State m_sceneState{SceneStream::State::Ready};
     bool m_replay{};
     int m_frame{};
-    bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{};
+    bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -151,7 +151,8 @@ class Director : public cue::Behaviour
             return false;
         m_reticleRun = name[0] == 'A';
         m_limitRun = name[0] == 'E';
-        const int stage = m_reticleRun || m_limitRun ? 2 : name[0] - '0';
+        m_cameraRun = name[0] == 'F';
+        const int stage = m_reticleRun || m_limitRun || m_cameraRun ? 2 : name[0] - '0';
         if (stage < 1 || stage > 7)
             return false;
         auto &s = m_session;
@@ -314,7 +315,13 @@ class Director : public cue::Behaviour
             else if (m_replay && !m_screenShot)
             {
                 Input demo{};
-                if (m_limitRun)
+                if (m_cameraRun)
+                {
+                    // 中央巡航、右端での加速、減速、反対入力での切り返しを再生する
+                    demo.x = m_frame < 60 ? 0.f : m_frame < 300 ? 1.f : -1.f;
+                    demo.throttle = m_frame < 60 || m_frame >= 300 ? 0.f : m_frame < 200 ? 1.f : -1.f;
+                }
+                else if (m_limitRun)
                 {
                     // 上昇、上端保持、下降、下端保持、斜め入力を同じ区間で再生する
                     demo.y = m_frame < 150 || m_frame >= 320 ? 1.f : -1.f;

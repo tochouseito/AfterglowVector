@@ -61,7 +61,7 @@ struct Flight
 {
     float vx{}, vy{}, cx{}, cy{}, distance{18}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
-    float frameX{}, frameY{};
+    float limitX{}, limitY{}, frameX{}, frameY{};
     int direction{};
     View view{};
 
@@ -181,6 +181,32 @@ struct Flight
         view.orient(-std::asin(axis.x), -std::atan2(axis.y, axis.s), view.roll, a_fov);
     }
 
+    /// @brief 実位置から端の補正量を求め、変化速度を制限してから横と縦を別々に追従させる
+    void follow_player(const Game &a_game, float a_dt)
+    {
+        const V limits = Course::flight_limits(a_game.stage);
+        const float x = a_game.x / limits.x, y = a_game.y / limits.y;
+        const float lagX = std::exp2(-a_dt / .065f), lagY = std::exp2(-a_dt / .075f);
+        cx = std::lerp(x, cx, lagX);
+        cy = std::lerp(y, cy, lagY);
+        // 追従後の位置を再び平滑化すると、照準が止まった後から視点が回り始める
+        limitX = approach(limitX, x * limit_weight(x), 1.6f * a_dt);
+        limitY = approach(limitY, y * limit_weight(y), 2.f * a_dt);
+        frameX = std::lerp(limitX, frameX, lagX);
+        frameY = std::lerp(limitY, frameY, lagY);
+    }
+
+    /// @brief 広角時の後退を抑え、機体中心の奥行きで巡航時の投影倍率の 80% を確保する
+    float camera_arm() const
+    {
+        constexpr float k_cruiseArm = 18.f;
+        const float edge = std::clamp((std::abs(cx) - .4f) / .6f, 0.f, 1.f);
+        const float lower = std::clamp(-cy, 0.f, 1.f);
+        const float weight = 1.f - (1.f - edge * edge) * (1.f - lower * lower);
+        const float edgeArm = k_cruiseArm * std::tan(29.f * k_rad) / (.80f * view.tangent);
+        return std::lerp(k_cruiseArm, edgeArm, weight);
+    }
+
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
     void camera(Game &g, const Course &a_course, float a_dt)
     {
@@ -188,21 +214,15 @@ struct Flight
         // 短い旋回でも傾きが伝わるよう、追従させた後に表示角を制限する
         cameraBank = g.settings.bank ? std::lerp(g.bank / 3.f, cameraBank, std::exp2(-a_dt / .080f)) : 0.f;
         view.orient(0, 0, std::clamp(cameraBank, -9.f, 9.f) * k_rad, g.fov);
-        const V limits = Course::flight_limits(g.stage);
-        cx = std::lerp(g.x / limits.x, cx, std::exp2(-a_dt / .065f));
-        cy = std::lerp(g.y / limits.y, cy, std::exp2(-a_dt / .075f));
+        follow_player(g, a_dt);
 
-        // 下側と左右端では尾部まで収まるように引き、追従後の横位置は照準と合わせる
-        const float edge = std::max(0.f, (std::abs(cx) - .4f) / .6f);
-        const float arm = 18 + 6 * std::max(edge * edge, -cy);
+        // 高さを画面比で指定し、画角やカメラ距離の変化で機体が上下するのを防ぐ
+        const float arm = camera_arm();
         const float span = 2 * arm * view.tangent;
         const float lateral = std::clamp(cx * k_rangeX - lookAhead, -k_rangeX, k_rangeX);
         const float vertical = cy * (cy < 0 ? .07f : .11f);
-        // 切り返しでカメラだけが先に戻り、機首が再び外を向くのを防ぐ
-        frameX = approach(frameX, cx * limit_weight(cx), 1.6f * a_dt);
-        frameY = approach(frameY, cy * limit_weight(cy), 2.f * a_dt);
-        const float edgeHeight = frameY > 0 ? .20f * arm - span * k_rangeY : .08f * arm + span * k_rangeY;
-        const float height = std::lerp(4 * arm / 18 - span * vertical, edgeHeight, std::abs(frameY));
+        const float edgeY = frameY > 0 ? .46f : .78f;
+        const float height = span * (std::lerp(.70f - vertical, edgeY, std::abs(frameY)) - .5f);
         const float side = span * k_aspect * lateral;
         frame_limits(arm, side, height, g.fov);
         // 回転後の視点から機体を同じ画面位置に収め、その経路に沿って壁を検査する
@@ -245,8 +265,11 @@ struct Flight
         recover = std::max(0.f, recover - dt);
         g.speed = approach(g.speed, target, rate * dt);
         g.s = std::min(g.length, g.s + g.speed * dt);
-        float fov = 58 + (g.speed - 100) * (g.speed < 100 ? 4.f / 35 : 10 / top);
-        g.fov = approach(g.fov, fov, dt * (fov > g.fov ? 28.57f : 20));
+        const float fov = 58 + (g.speed - 100) * (g.speed < 100 ? 4.f / 35 : 10 / top);
+        // 加速時は早めに開き、減速時はゆっくり戻す。接触で速度が急変しても画角を跳ねさせない
+        const bool isWidening = fov > g.fov;
+        const float lag = std::exp2(-dt / (isWidening ? .075f : .12f));
+        g.fov = approach(g.fov, std::lerp(fov, g.fov, lag), dt * (isWidening ? 28.57f : 20.f));
         cool = std::max(0.f, cool - dt);
         if (cool == 0 && i.leftRoll != i.rightRoll)
         {

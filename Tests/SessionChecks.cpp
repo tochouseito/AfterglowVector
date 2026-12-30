@@ -821,6 +821,75 @@ void check_turn_response()
         }
 }
 
+/// @brief 翼端と尾部が画面に収まることを確認し、翼幅の投影長を基準画面の画素で返す
+float projected_span(const av::Game &a_game, const av::View &a_view)
+{
+    const auto body = av::Flight::aircraft(a_game);
+    const auto center = av::absolute(a_game.stage, {a_game.x, a_game.y, a_game.s});
+    const auto left = a_view.project(av::offset(center, body.right, -3.985f));
+    const auto right = a_view.project(av::offset(center, body.right, 3.985f));
+    const auto tail = a_view.project(av::offset(av::offset(center, body.forward, -6), body.up, -1.4f));
+    for (auto p : {left, right, tail})
+        assert(p.depth > 0 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1);
+    return std::hypot((left.x - right.x) * 960, (left.y - right.y) * 540);
+}
+
+/// @brief 加減速時の構図、移動端での角速度の急変、反転操作中の画面内の余裕を検査する
+void check_camera_framing()
+{
+    for (int hz : {30, 60, 120})
+        for (int craft = 0; craft < 3; ++craft)
+            for (const auto axis : {av::V{}, av::V{1, 0, 0}, av::V{0, 1, 0}, av::V{-1, -1, 0}, av::V{1, 1, 0}})
+            {
+                av::Game g;
+                av::Flight flight;
+                av::Course course;
+                g.stage = 4;
+                g.length = av::k_length[g.stage];
+                g.craft = craft;
+                const float dt = 1.f / hz;
+                flight.camera(g, course, 1.f);
+                const float cruise = projected_span(g, flight.view);
+                assert(cruise > 215 && cruise < 217);
+                Input input{};
+                input.x = axis.x;
+                input.y = axis.y;
+                float previousRate = 0;
+                for (int tick = 0; tick < 8 * hz; ++tick)
+                {
+                    if (tick == 2 * hz)
+                        input.throttle = 1;
+                    if (tick == 5 * hz)
+                        input.throttle = -1;
+                    if (tick == 7 * hz)
+                    {
+                        input.x = -axis.x;
+                        input.y = -axis.y;
+                    }
+                    const auto &view = flight.view;
+                    const float yaw = view.yaw, fov = g.fov;
+                    flight.move(g, input, course, dt, dt);
+                    assert(!g.terrainHit && std::abs(g.fov - fov) <= 29 * dt);
+                    const float span = projected_span(g, view);
+                    if (tick < 2 * hz && axis.x == 1 && axis.y == 0)
+                    {
+                        const float rate = (view.yaw - yaw) / (dt * av::k_rad);
+                        assert(std::abs(rate) < 35 && std::abs(rate - previousRate) < 650 * dt);
+                        previousRate = rate;
+                    }
+                    if (tick < 7 * hz && axis.y == 0)
+                    {
+                        const auto p = view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+                        assert(std::abs(p.y - .70f) * 540 < .1f);
+                    }
+                    if (tick == 5 * hz - 1)
+                        assert(g.fov > 67.9f && span >= cruise * .79f);
+                    if (tick == 7 * hz - 1)
+                        assert(g.fov < 54.5f && span >= cruise * .79f);
+                }
+            }
+}
+
 /// @brief 直進中は地形の曲がりだけで機体が傾かないことと、無操作では障害物に当たることを検査
 void check_manual_flight()
 {
@@ -1086,6 +1155,7 @@ int main()
     check_reticle_braking();
     check_reticle_flight();
     check_turn_response();
+    check_camera_framing();
     check_manual_flight();
     check_canyon_flight();
     check_base_flight();
