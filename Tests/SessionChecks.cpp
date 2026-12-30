@@ -774,6 +774,49 @@ void check_reticle_flight()
     assert(session.g.aimX == .5f && session.g.aimY == .5f && session.g.x == 0 && session.g.y == 0);
 }
 
+/// @brief 短い入力で実際に機体が動き、視点の追従で初動が消えないことを確かめる
+void check_short_input()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+            for (bool vertical : {false, true})
+            {
+                av::Game g;
+                av::Flight flight;
+                av::Course course;
+                g.stage = 1;
+                g.length = av::k_length[g.stage];
+                g.s = 500;
+                g.settings.bank = true;
+                const float dt = 1.f / hz;
+                Input input{};
+                if (vertical)
+                    input.y = sign;
+                else
+                    input.x = sign;
+                for (int tick = 0; tick < hz / 5; ++tick)
+                    flight.move(g, input, course, dt, dt);
+                const auto origin = av::absolute(g.stage, {g.x, g.y, g.s});
+                const auto p = flight.view.project(origin);
+                if (vertical)
+                {
+                    assert(g.y * sign > 2.5f);
+                    assert((av::Flight::k_cruiseY - p.y) * sign > .02f);
+                    assert((p.y - g.aimY) * sign > 0);
+                }
+                else
+                {
+                    assert(g.x * sign > 4.4f);
+                    assert((p.x - .5f) * sign > .022f && (g.aimX - p.x) * sign > 0);
+                    for (int tick = 0; tick < hz; ++tick)
+                        flight.move(g, {}, course, dt, dt);
+                    const auto settled = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+                    assert(std::abs(g.aimX - (.5f + sign * .084f)) < .0001f);
+                    assert(std::abs(settled.x - g.aimX) < .001f);
+                }
+            }
+}
+
 /// @brief 切り返し時の照準、尾部、バンク、視点を同じ入力時刻で比較する
 void check_turn_response()
 {
@@ -1311,6 +1354,7 @@ int main()
     mixed_routes();
     check_reticle_braking();
     check_reticle_flight();
+    check_short_input();
     check_turn_response();
     check_turn_inertia();
     check_settling();

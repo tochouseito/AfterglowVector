@@ -265,16 +265,19 @@ struct Flight
         // 高さを画面比で指定し、画角やカメラ距離の変化で機体が上下するのを防ぐ
         const float arm = camera_arm();
         const float span = 2 * arm * view.tangent;
-        const float lateral = std::clamp(cx * k_rangeX - lookAhead, -k_rangeX, k_rangeX);
+        // 横移動は画面中央で大きく見せ、端では先読みを抜いて照準と機体を揃える
+        const V limits = Course::flight_limits(g.stage);
+        const float y = std::lerp(cy, g.y / limits.y, .75f);
+        const float lateral = cx * k_rangeX + lookAhead * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
-        const float vertical = cy * (cy < 0 ? .085f : .08f);
-        const float edgeY = frameY > 0 ? .41f : .67f;
-        // 旋回の内側の翼が下端の計器に入らないよう、追従済みの傾きに応じて構図を少し上げる
+        const float vertical = y * (y < 0 ? .085f : .135f);
+        const float edgeY = frameY > 0 ? .37f : .67f;
+        // 視点より先に傾く内翼にも、計器の上に余白を取る
         const float tilt = cameraBank / k_cameraRoll;
-        const float lift = (.055f + .033f * cx * cx) * tilt * tilt;
+        const float lift = .055f * tilt * tilt + .033f * bank * bank;
         const float rise = vertical + .018f * heave;
         // 斜め下降の終端でも左右の計器より上に翼を収める
-        const float sideWeight = std::clamp((std::abs(cx) - .27f) * 2.f, 0.f, 1.f);
+        const float sideWeight = std::clamp((std::abs(lateral) / k_rangeX - .27f) * 2.f, 0.f, 1.f);
         const float downWeight = std::clamp(-cy * 1.6f, 0.f, 1.f);
         // 端で視点が正面を向いた後は余白を戻し、照準より下に尾部を残す
         // 切り返しの瞬間に横速度がゼロを通っても、傾いた翼のための余白は維持する
@@ -339,8 +342,8 @@ struct Flight
         // ロールによる横ずれは回転中だけ保ち、終了後は保持した照準へ戻す
         const float shift = direction * step * 4 / .6f;
         const float rollOffset = step > 0 ? direction * (.6f - spin - step) * 4 / .6f : 0;
-        const float nextX = track(g.x, vx, targetX + rollOffset, 18.f, sx, 420.f, dt) + shift;
-        const float nextY = track(g.y, vy, targetY, 18.f, sy, 300.f, dt);
+        const float nextX = track(g.x, vx, targetX + rollOffset, 22.f, sx, 420.f, dt) + shift;
+        const float nextY = track(g.y, vy, targetY, 22.f, sy, 300.f, dt);
         // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
         const float turn = x * g.x > 0 ? x * (1.f - limit_weight(g.x / limits.x)) : x;
         const float targetBank = -k_maxBank * (.72f * turn + .28f * vx / sx);
@@ -362,8 +365,8 @@ struct Flight
         if (g.y != nextY)
             vy = 0;
         // 照準が反転しても、横滑りとバンクが残る間は先読み方向を維持する
-        const float lead = .015f * (.65f * vx / sx - .35f * g.bank / k_maxBank);
-        spring(lookAhead, leadRate, lead, 19.f, dt);
+        const float lead = .028f * (.65f * vx / sx - .35f * g.bank / k_maxBank);
+        spring(lookAhead, leadRate, lead, 9.f, dt);
         camera(g, a_course, dt);
     }
 };
