@@ -89,7 +89,7 @@ class StageView
             place(root, Shape::TitleLight, Tint::White, deck.point(pos), size, deck.angles(rot), &light);
         };
         if (g.page == Page::Launch)
-            pose.draw(craft(g.craft), model, glow, s.flight.view);
+            pose.draw(craft(g.craft), model, glow, Flight::aircraft(g));
         else
             Hangar::draw(g.timer, craft(g.craft), model, glow);
     }
@@ -289,11 +289,6 @@ class StageView
             m_view.eye = offset(m_view.eye, {0, 7 * end, -8 * end});
             m_view.orient(m_view.yaw, m_view.pitch - .21f * end, 0, m_fov);
         }
-        if (g.page == Page::Fly && g.damageTime > .18f)
-        {
-            float shake = .04f * g.settings.shake;
-            m_view.eye = offset(m_view.eye, {std::sin(g.world * 154) * shake, std::cos(g.world * 120) * shake, 0});
-        }
         if (hangar || launch)
             deck.camera(m_view, m_fov, pose, s.flight.view, g.fov);
         auto camera = cue::script::require(root.find_by_name("Camera"));
@@ -348,13 +343,11 @@ class StageView
         if (g.page != Page::Respawn && (g.invincible <= .5f || int(12 * g.world) % 3 != 0))
         {
             auto p = absolute(g.stage, {g.x, g.y, g.s});
-            V rot{s.flight.view.pitch / k_rad + s.flight.vy * .4f, -s.flight.view.yaw / k_rad - s.flight.vx * .24f,
-                  g.bank + g.roll};
+            const View body = Flight::aircraft(g);
+            const V rot{body.pitch / k_rad, -body.yaw / k_rad, body.roll / k_rad};
             if (s.flight.distance > 5)
                 place(root, craft(g.craft), Tint::White, p, {7.97f, 2.8f, 12}, rot);
             float length = g.speed > 110 ? 3.3f : 1.15f;
-            View body;
-            body.orient(-rot.y * k_rad, rot.x * k_rad, rot.s * k_rad, 58);
             float spacing = .87f, height = -.47f;
 #ifdef AV_LOCAL_AIRCRAFT
             if (g.craft == 0)

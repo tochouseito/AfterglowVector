@@ -8,6 +8,7 @@
 #include <iterator>
 
 #include "Course.h"
+#include "Flight.h"
 #include "GameTypes.h"
 
 namespace av
@@ -34,7 +35,6 @@ class Combat
         m_order = m_aceId = 0;
         a_game.pursuit = 0;
         a_game.pursuitTime = 0;
-        m_random = 12345u + static_cast<unsigned>(a_game.stage);
         m_age = 0.0;
         m_escape = -1;
         m_blast = 0;
@@ -69,8 +69,9 @@ class Combat
     }
 
     /// @brief 飛行中に毎ステップ1回実行。投影と遮蔽の判定を同じ経路座標で受け取る
-    template <class Project, class Blocked>
-    void update(Game &a_game, const Input &a_input, float a_dt, float a_realDt, Project a_project, Blocked a_blocked)
+    template <class Blocked>
+    void update(Game &a_game, const Input &a_input, float a_dt, float a_realDt, const Flight &a_flight,
+                Blocked a_blocked)
     {
         auto &g = a_game;
         advance_timers(g, a_dt, a_realDt);
@@ -80,7 +81,7 @@ class Combat
         const bool evade = std::abs(g.roll) >= 60.0f && std::abs(g.roll) < 270.0f;
         for (auto &enemy : g.enemies)
         {
-            enemy.screen = a_project(enemy.p);
+            enemy.screen = a_flight.view.project(absolute(g.stage, enemy.p));
             const V from = position(g);
             enemy.visible = !obstructed(g, enemy.p) && !a_blocked(from, enemy.p);
             if (enemy.kind == Kind::Ally || enemy.escaped)
@@ -94,6 +95,7 @@ class Combat
             fire_enemy(g, enemy);
         }
 
+        refine_sight(g, a_flight);
         acquire(g, a_realDt);
         if (a_input.missile && m_salvo <= k_epsilon)
         {
@@ -101,7 +103,7 @@ class Combat
         }
         if (a_input.gun && m_gun <= k_epsilon)
         {
-            fire_gun(g, a_project);
+            fire_gun(g);
         }
 
         // 最終時刻の命中を先に処理。敵配列は配置ID順を維持し、同時撃破の加点順を固定する
@@ -259,7 +261,6 @@ class Combat
 
     std::size_t m_next{};
     int m_order{}, m_aceId{};
-    unsigned m_random{};
     float m_gun{}, m_salvo{}, m_acquire{};
     double m_age{};
     float m_escape{-1};
@@ -847,8 +848,8 @@ class Combat
                     continue;
                 }
             }
-            const float dx = (p.x - g.aimX) * (16.0f / 9.0f);
-            const float dy = p.y - g.aimY;
+            const float dx = (p.x - g.sight.screen.x) * (16.0f / 9.0f);
+            const float dy = p.y - g.sight.screen.y;
             if (!inView || range < 30 || range > 850 || e.cooldown > k_epsilon || std::abs(dx) > half ||
                 std::abs(dy) > half)
             {
@@ -894,6 +895,7 @@ class Combat
     void launch(Game &a_game)
     {
         auto &g = a_game;
+        const View body = Flight::aircraft(g);
         int n = 0;
         while ((g.special || g.ammo > 0) && g.shots.size() < k_maxShots)
         {
@@ -910,13 +912,10 @@ class Combat
             Shot shot;
             shot.missile = true;
             shot.target = target->id;
-            shot.p = position(g);
             const float side = (n % 2 == 0) ? -1.0f : 1.0f;
-            shot.p.x += side * 2.7f;
-            shot.p.y -= 0.5f;
+            shot.p = step(step(position(g), body.right, side * 2.7f), body.up, -.5f);
             shot.prev = shot.p;
-            const V direction = sub(target->p, shot.p);
-            shot.velocity = unit(step(unit(direction), {side, 0.1f, 0}, 0.3f), 600.0f);
+            shot.velocity = unit(sub(g.sight.point, shot.p), 600.f);
             target->tracking = true;
             g.shots.push_back(shot);
             ++n;
@@ -929,58 +928,31 @@ class Combat
         }
     }
 
-    /// @brief 一面ごとに同じ拡散パターンを生成し再生結果を比較可能にする
-    float scatter()
+    /// @brief 照準線が可視の敵を通る場合、機首がすれ違い時に急転しないよう捕捉可能な距離で視差を補正する
+    static void refine_sight(Game &a_game, const Flight &a_flight)
     {
-        m_random = m_random * 1664525u + 1013904223u;
-        return static_cast<float>(m_random >> 8) * (1.0f / 16777216.0f);
-    }
-
-    /// @brief スクリーン上の照準を、同じ投影を使って弾道上の目標面に戻す
-    template <class Project> static V sight_point(const Game &a_game, float a_distance, Project a_project)
-    {
-        V p{a_game.x, a_game.y, a_game.s + a_distance};
-        for (int i = 0; i < 2; ++i)
+        for (const auto &enemy : a_game.enemies)
         {
-            const Screen center = a_project(p);
-            const Screen right = a_project(step(p, {1, 0, 0}, 1));
-            const Screen up = a_project(step(p, {0, 1, 0}, 1));
-            const float xx = right.x - center.x, xy = up.x - center.x;
-            const float yx = right.y - center.y, yy = up.y - center.y;
-            const float determinant = xx * yy - xy * yx;
-            if (std::abs(determinant) < 1.0e-9f)
-                break;
-            const float x = a_game.aimX - center.x, y = a_game.aimY - center.y;
-            p.x += (x * yy - y * xy) / determinant;
-            p.y += (y * xx - x * yx) / determinant;
+            if (!enemy.visible || enemy.shielded || enemy.escaped || enemy.kind == Kind::Ally ||
+                enemy.p.s - a_game.s < 30.f || enemy.p.s >= a_game.sight.point.s)
+                continue;
+            const Sight candidate = a_flight.sight_at(a_game, enemy.p.s - a_game.s);
+            const float radius = profile(enemy).radius;
+            if (length2(sub(candidate.point, enemy.p)) <= radius * radius)
+                a_game.sight = candidate;
         }
-        return p;
     }
 
-    /// @brief 機関砲は照準を通る最も近い対象までの距離で視差を補正し、弾自体は誘導しない
-    template <class Project> void fire_gun(Game &a_game, Project a_project)
+    /// @brief 機関砲は機首から照準点へ直進させ、発射後に誘導しない
+    void fire_gun(Game &g)
     {
-        auto &g = a_game;
         if (g.shots.size() >= k_maxShots)
             return;
-        float range = 600.0f;
-        for (const auto &e : g.enemies)
-        {
-            if (e.shielded || e.kind == Kind::Ally || !e.visible || e.p.s <= g.s || e.p.s >= g.s + range)
-                continue;
-            V point = sight_point(g, e.p.s - g.s, a_project);
-            const float radius = profile(e).radius;
-            if (length2(sub(point, e.p)) <= radius * radius)
-            {
-                range = e.p.s - g.s;
-            }
-        }
         Shot shot;
-        shot.prev = shot.p = position(g);
-        const float theta = 6.283185307f * scatter();
-        const float radius = 0.008726646f * std::sqrt(scatter());
-        const auto direction = unit(sub(sight_point(g, range, a_project), shot.p));
-        shot.velocity = unit(step(direction, {std::cos(theta), std::sin(theta), 0}, radius), 1000.0f);
+        const V origin = position(g);
+        const V direction = unit(sub(g.sight.point, origin));
+        shot.prev = shot.p = step(origin, direction, 5.5f);
+        shot.velocity = step({}, direction, 1000.f);
         g.shots.push_back(shot);
         m_gun += 1.0f / 15;
     }
@@ -1108,7 +1080,8 @@ class Combat
                     }
                     g.warning = 0.20f;
                 }
-                else if (target)
+                // 離脱の初回は共通の照準点を向き、次のステップから各捕捉先を追う
+                else if (target && s.age > 0)
                 {
                     s.velocity = steer(s.velocity, sub(target->p, s.p), 600.0f, 3.14159265f * dt);
                 }

@@ -315,7 +315,12 @@ class Director : public cue::Behaviour
                 Input demo{};
                 if (m_reticleRun)
                 {
-                    // 右へ20フレーム入力して離し、追従後に左下へ切り返して再び離す
+                    // 旋回中と照準保持中に発砲し、左端までの機首と弾道を確認する
+                    demo.gun = m_frame >= 120 && m_frame < 540;
+                    if (m_frame >= 400 && m_frame < 428)
+                        demo.x = -1;
+                    if (m_frame >= 440 && m_frame < 462)
+                        demo.y = 1;
                     if (m_frame >= 120 && m_frame < 140)
                         demo.x = 1;
                     if (m_frame >= 230 && m_frame < 266)

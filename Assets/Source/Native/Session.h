@@ -204,9 +204,7 @@ struct Session
         g.elapsed += real;
         V before{g.x, g.y, g.s};
         flight.move(g, i, course, dt, real);
-        combat.update(
-            g, i, dt, real, [&](V p) { return flight.view.project(absolute(g.stage, p)); },
-            [&](V from, V to) { return course.blocked(g.stage, from, to); });
+        combat.update(g, i, dt, real, flight, [&](V from, V to) { return course.blocked(g.stage, from, to); });
         guidance.update(g, before, dt);
         if (g.special)
         {

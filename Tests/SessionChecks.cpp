@@ -673,6 +673,10 @@ void check_reticle_flight()
             for (int i = 0; i < hz * 2; ++i)
                 flight.move(g, input, course, dt, dt);
             assert(g.aimX == .5f - av::Flight::k_rangeX && g.aimY == y);
+            for (int i = 0; i < hz; ++i)
+                flight.move(g, {}, course, dt, dt);
+            const auto edge = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+            assert(std::abs(edge.x - g.sight.screen.x) * 1920 < .1f);
             input.x = 1;
             flight.move(g, input, course, dt, dt);
             assert(g.aimX > .5f - av::Flight::k_rangeX && g.aimY == y);

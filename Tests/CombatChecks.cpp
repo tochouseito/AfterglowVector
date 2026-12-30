@@ -44,9 +44,8 @@ struct Scenario
         if (useTerrain)
             terrain.constrain(game, dt);
         flight.camera(game, terrain, dt);
-        combat.update(
-            game, input, dt, frame, [this](av::V p) { return flight.view.project(av::absolute(game.stage, p)); },
-            [this](av::V from, av::V to) { return wall || (useTerrain && terrain.blocked(game.stage, from, to)); });
+        combat.update(game, input, dt, frame, flight, [this](av::V from, av::V to)
+                      { return wall || (useTerrain && terrain.blocked(game.stage, from, to)); });
         assert(game.enemies.size() <= 24 && game.shots.size() <= 96 && game.flashes.size() <= 16);
         assert(game.ammo >= 0 && game.ammo <= 12);
         assert(game.kills <= game.spawned);
@@ -219,6 +218,84 @@ void special_support()
     assert(tower.game.warning > 0);
 }
 
+/// @brief 機首軸と発射直後の弾道を目標面まで延ばし、同じ画素を指すことを検査する
+void check_sight(const Scenario &a_run)
+{
+    const auto &g = a_run.game;
+    const auto &camera = a_run.flight.view;
+    const auto body = av::Flight::aircraft(g);
+    const auto verify = [&](av::V origin, av::V axis)
+    {
+        assert(axis.s > 0 && origin.s < g.sight.point.s);
+        const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
+        const auto screen = camera.project(av::absolute(g.stage, point));
+        assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
+        assert(std::abs(screen.x - g.aimX) * 1920 < .01f && std::abs(screen.y - g.aimY) * 1080 < .01f);
+        assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
+        assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
+    };
+    verify({g.x, g.y, g.s}, body.forward);
+    for (const auto &shot : g.shots)
+        if (!shot.hostile && shot.age <= a_run.frame)
+            verify(shot.prev, shot.velocity);
+}
+
+/// @brief 画面端、被弾時、バンクとロールの組み合わせでも照準を保持する
+void shared_sight()
+{
+    for (float x : {.32f, .5f, .68f})
+        for (float y : {.28f, .5f, .72f})
+            for (float fov : {54.f, 58.f, 68.f})
+                for (float bank : {-48.f, 0.f, 48.f})
+                    for (float roll : {0.f, 135.f, 270.f})
+                    {
+                        Scenario run(4);
+                        auto &g = run.game;
+                        g.page = av::Page::Fly;
+                        g.damageTime = .29f;
+                        g.aimX = x;
+                        g.aimY = y;
+                        g.fov = fov;
+                        g.x = 9;
+                        g.y = -5;
+                        g.bank = bank;
+                        g.roll = roll;
+                        run.input.gun = true;
+                        run.step();
+                        assert(g.shots.size() == 1 && !g.shots.front().missile);
+                        assert(g.sight.point.s == g.s + 600);
+                        check_sight(run);
+                    }
+
+    // 複数の標的が重なる場合は画面座標を変えずに奥行きだけを切り替える
+    Scenario run(4, 0);
+    auto &g = run.game;
+    g.aimX = .58f;
+    g.aimY = .45f;
+    run.flight.camera(g, run.terrain, 0);
+    for (float range : {300.f, 90.f})
+    {
+        av::Enemy e{};
+        e.id = ++g.spawned;
+        e.kind = av::Kind::Site;
+        e.hp = e.maxHp = 100;
+        e.nextAttack = 30;
+        e.p = run.flight.sight_at(g, range).point;
+        e.p.x += 1.f;
+        g.enemies.push_back(e);
+    }
+    run.input.gun = true;
+    run.step();
+    assert(g.sight.point.s == 90 && g.shots.size() == 1);
+    check_sight(run);
+    g.enemies.back().shielded = true;
+    run.step();
+    assert(g.sight.point.s == 300);
+    run.wall = true;
+    run.step();
+    assert(g.sight.point.s == 600);
+}
+
 /// @brief 開けた直線での残弾不足、枠の保持、回復、報酬の重複防止を確認する
 void canyon_volley(float a_speed)
 {
@@ -240,6 +317,8 @@ void canyon_volley(float a_speed)
     run.step();
     run.input.missile = false;
     assert(run.count(true) == 2 && g.ammo == 0);
+    assert(g.shots.size() == 2 && g.shots[0].target != g.shots[1].target);
+    check_sight(run);
     for (int i = 0; i < 48; ++i)
         run.step();
     assert(g.ammo == 1 && run.count() == 1 && run.count(true) == 0 && g.progress == 2);
@@ -475,6 +554,7 @@ int main()
     lock_budget(true);
     visibility_and_clocks();
     damage_and_failure();
+    shared_sight();
     gun_and_roll();
     missed_objectives();
     special_support();

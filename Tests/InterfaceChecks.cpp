@@ -280,8 +280,7 @@ void reticle_size()
 {
     av::Game game;
     game.page = av::Page::Fly;
-    game.aimX = .36f;
-    game.aimY = .64f;
+    game.sight.screen = {.36f, .64f, 618};
     for (bool special : {false, true})
     {
         game.special = special;
@@ -291,7 +290,7 @@ void reticle_size()
         {
             if (tint != av::Tint::Cyan)
                 return;
-            const float dx = (u - game.aimX) * 960, dy = (v - game.aimY) * 540;
+            const float dx = (u - game.sight.screen.x) * 960, dy = (v - game.sight.screen.y) * 540;
             assert(std::abs(std::abs(dx) - half) < .001f && std::abs(std::abs(dy) - half) < .001f);
             assert(std::abs(width * 540 - (special ? 2.3f : 1.2f)) < .001f);
             const float length = std::hypot((u - x) * 960, (v - y) * 540);

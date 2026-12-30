@@ -82,8 +82,28 @@ struct Flight
         aim_at(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, .5f - k_rangeY * a_target.y / limits.y, a_real);
     }
 
+    /// @brief 画面上の入力位置を通る視線と、指定した進行距離にある平面の交点を求める
+    Sight sight_at(const Game &a_game, float a_ahead) const
+    {
+        // 飛行時は yaw と pitch がゼロなのでカメラの奥行きと経路の距離が一致する
+        const float s = a_game.s + a_ahead;
+        const V world = view.point(a_game.aimX, a_game.aimY, s - view.eye.s);
+        const V center = Course::center(a_game.stage, s);
+        return {{world.x - center.x, world.y - center.y, s}, view.project(world)};
+    }
+
+    /// @brief 照準点を向く機首軸の周りでバンクとロールを適用する
+    static View aircraft(const Game &a_game)
+    {
+        const V delta = offset(a_game.sight.point, {a_game.x, a_game.y, a_game.s}, -1);
+        View body;
+        body.orient(std::atan2(delta.x, delta.s), std::atan2(delta.y, std::hypot(delta.x, delta.s)),
+                    (a_game.bank + a_game.roll) * k_rad, a_game.fov);
+        return body;
+    }
+
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
-    void camera(const Game &g, const Course &a_course, float a_dt)
+    void camera(Game &g, const Course &a_course, float a_dt)
     {
         const float roll = g.settings.bank ? std::clamp(g.bank * .25f, -9.f, 9.f) : 0.f;
         view.orient(0, 0, roll * k_rad, g.fov);
@@ -92,11 +112,11 @@ struct Flight
         cx = std::lerp(g.x / limits.x, cx, lag);
         cy = std::lerp(g.y / limits.y, cy, lag);
 
-        // 画面下側では尾部まで収まるように引き、左右端では翼と HUD の重なりを抑える
+        // 下側と左右端では尾部まで収まるように引き、追従後の横位置は照準と合わせる
         const float edge = std::max(0.f, (std::abs(cx) - .4f) / .6f);
         const float arm = 18 + 6 * std::max(edge * edge, -cy);
         const float span = 2 * arm * view.tangent;
-        const float lateral = std::clamp(cx * k_rangeX, -.13f, .13f);
+        const float lateral = cx * k_rangeX;
         const float vertical = cy * (cy < 0 ? .07f : .11f);
         const V player{g.x, g.y, g.s};
         const V behind = offset(offset({0, 0, -arm}, view.right, -span * k_aspect * lateral), view.up,
@@ -104,6 +124,13 @@ struct Flight
         const float d = a_course.camera_distance(g.stage, player, offset(player, behind));
         distance = std::clamp(d, .5f, distance + 60 * a_dt);
         view.eye = offset(absolute(g.stage, player), behind, distance / arm);
+        // 被弾演出も照準と描画の両方に同じ変換を使う
+        if (g.page == Page::Fly && g.damageTime > .18f)
+        {
+            const float shake = .04f * g.settings.shake;
+            view.eye = offset(view.eye, {std::sin(g.world * 154) * shake, std::cos(g.world * 120) * shake, 0});
+        }
+        g.sight = sight_at(g, 600.f);
     }
 
     /// @brief 入力は実時間で照準に積算し、機体はゲーム内時間で目標へ追従する

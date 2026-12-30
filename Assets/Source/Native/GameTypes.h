@@ -17,6 +17,12 @@ struct Screen
 {
     float x{}, y{}, depth{};
 }; // 0..1、左上原点
+/// @brief 飛行レール基準の目標点と、その点を飛行カメラで投影した位置
+struct Sight
+{
+    V point{};
+    Screen screen{.5f, .5f, 0};
+};
 enum class Kind
 {
     Fighter,
@@ -216,6 +222,8 @@ struct Game
     // mission は 0 未発令、1 進行中、2 成功、3 失敗。rank は S=0..D=4
     float s{}, length{12000}, speed{k_cruise}, x{}, y{}, roll{}, bank{}, fov{58}, gauge{}, invincible{}, damageTime{},
         world{}, elapsed{}, timer{};
+    Sight sight{};
+    // 入力で保持する座標と投影結果を分け、再投影の丸め誤差を次フレームへ持ち越さない
     float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};
     bool special{}, practice{}, debugPlay{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};

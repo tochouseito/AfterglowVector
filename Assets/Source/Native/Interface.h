@@ -520,7 +520,7 @@ class Interface final
         /// @brief 通常時は照準中心を小さく示し、閃航中は拡大した捕捉範囲の四隅を示す
         void sight() const
         {
-            const float x = game.aimX * 960, y = game.aimY * 540;
+            const float x = game.sight.screen.x * 960, y = game.sight.screen.y * 540;
             // 960×540 基準。通常時の捕捉判定は機体を追いやすい広さに保つ
             const float half = game.special ? 540 * 0.08f * std::sqrt(3.0f) : 8.f;
             const float inner = game.special ? half * 0.67f : 4.f;
