@@ -843,8 +843,21 @@ void check_short_input()
                 if (vertical)
                 {
                     assert(g.y * sign > 2.5f);
-                    assert((av::Flight::k_cruiseY - p.y) * sign > .02f);
+                    // 下降では腹側から捉えるため、機体は照準より上に大きく移る
+                    assert(av::Flight::k_cruiseY - p.y > (sign > 0 ? .02f : .07f));
                     assert((p.y - g.aimY) * sign > 0);
+                    assert((flight.view.eye.y - origin.y) * sign > 1.f);
+
+                    // 解放直後は回り込みが続き、静止後は照準位置を保ったまま収束する
+                    const float orbit = flight.orbitY;
+                    for (int tick = 0; tick < hz / 10; ++tick)
+                        flight.move(g, {}, course, dt, dt);
+                    assert((flight.orbitY - orbit) * sign > .005f);
+                    const float aim = g.aimY;
+                    for (int tick = 0; tick < hz; ++tick)
+                        flight.move(g, {}, course, dt, dt);
+                    assert(std::abs(flight.orbitY) < .001f && std::abs(flight.orbitRateY) < .001f);
+                    assert(std::abs(aim - g.aimY) < .00001f);
                 }
                 else
                 {

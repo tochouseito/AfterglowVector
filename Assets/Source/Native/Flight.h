@@ -69,7 +69,7 @@ struct Flight
     float turnMomentum{}, turnRate{};
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
     float frameX{}, frameY{};
-    float orbitX{}, orbitRateX{};
+    float orbitX{}, orbitRateX{}, orbitY{}, orbitRateY{};
     float edgeOrbit{}, edgeOrbitRate{};
     float sway{}, swayRate{}, pullback{}, pullbackRate{};
     int direction{};
@@ -286,7 +286,7 @@ struct Flight
         const V limits = Course::flight_limits(a_game.stage);
         const float x = a_game.x / limits.x, y = a_game.y / limits.y;
         spring(cx, cxRate, x, 21.f, a_dt);
-        spring(cy, cyRate, y, 15.f, a_dt);
+        spring(cy, cyRate, y, 10.f, a_dt);
         // 上昇開始時は機体が先に動き、水平に戻ると遅れて視点が追いつく
         spring(heave, heaveRate, std::clamp(vy / 21.f, -1.f, 1.f), 11.f, a_dt);
         const float speed = a_game.speed - k_cruise;
@@ -364,7 +364,7 @@ struct Flight
         const float span = 2 * (arm - pullback) * view.tangent;
         // 端での回り込みは視点の平行移動で作り、機首を進行方向へ向けたままにする
         const V limits = Course::flight_limits(g.stage);
-        const float y = std::lerp(cy, g.y / limits.y, .75f);
+        const float y = std::lerp(cy, g.y / limits.y, .5f);
         // 視点が近づいた分、停止後まで残る回り込みの横ずれを抑える
         const float position = screen_axis(.5f + cx * k_rangeX, k_rangeX) - .5f;
         const float turn = g.settings.bank ? -cameraBank / k_cameraRoll : orbitX;
@@ -388,7 +388,11 @@ struct Flight
         const float clearance = .032f + .095f * drift + .04f * std::abs(heave) + .006f * std::max(0.f, thrust);
         const float margin = clearance * sideWeight * sideWeight * (3 - 2 * sideWeight) * downWeight;
         // 下降時は視点を機体の下へ、上昇時は背面側へ回す。端では直進時の構図へ戻す
-        const float orbit = heave * heave * heave * (heave < 0 ? .105f : .032f) * (1.f - tilt * tilt);
+        // 斜め下降で上側の翼が切れないよう、画面に対する機体の傾きに応じて回り込みを弱める
+        const float bankDelta = std::clamp((g.bank - cameraBank) / k_maxBank, -1.f, 1.f);
+        const float room = 1.f - std::max(.56f * tilt * tilt, .76f * bankDelta * bankDelta);
+        // 昇降速度が乗った後は機体自身の移動で構図が変わるため、追加の変位を抑える
+        const float orbit = orbitY * (1.f - .32f * heave * heave) * room;
         const float center = std::lerp(k_cruiseY - rise + orbit, edgeY, limit_weight(frameY));
         // 機体が先行する分は実距離で残し、下降中は腹側への回り込みを優先する
         const float bob = heave * (heave > 0 ? 1.25f : .65f - 1.15f * heave * heave) * (1.f - y * y);
@@ -437,7 +441,12 @@ struct Flight
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
         g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_horizontal, a_real);
+        const float previousY = g.aimY;
         g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_vertical, a_real);
+        // 短い昇降にも反応し、照準が端に止まった後は押し続けても視点を戻す
+        const float pitch = a_real > 0 ? (previousY - g.aimY) / (k_rateY * a_real) : 0.f;
+        const float orbit = (pitch < 0 ? .225f : .055f) * std::tanh(4.f * pitch);
+        spring(orbitY, orbitRateY, orbit, 11.f, dt);
         const V limits = Course::flight_limits(g.stage);
         const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
         const float height = .5f - g.aimY;
