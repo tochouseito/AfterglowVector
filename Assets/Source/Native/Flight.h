@@ -62,7 +62,7 @@ struct Flight
     static constexpr float k_cruiseArm = 14.2f;
     static constexpr float k_cruiseY = .56f;
     static constexpr float k_cameraRoll = 22.f;
-    static constexpr float k_edgeScale = .94f;
+    static constexpr float k_lowerScale = .94f, k_sideScale = .975f;
     float thrust{}, thrustRate{}, heave{}, heaveRate{};
     float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
@@ -70,6 +70,7 @@ struct Flight
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
     float frameX{}, frameY{};
     float orbitX{}, orbitRateX{};
+    float edgeOrbit{}, edgeOrbitRate{};
     float sway{}, swayRate{}, pullback{}, pullbackRate{};
     int direction{};
     View view{};
@@ -129,6 +130,7 @@ struct Flight
     static constexpr ReticleBounds k_vertical{.16f, .72f};
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_rateX = k_rangeX / .50f, k_rateY = .23f / .30f;
+    static constexpr float k_edgeCurve = 2.5f;
 
     /// @brief 上下の可動幅が異なるため、機体の高度と照準の変換には同じ側の幅を使う
     static constexpr float vertical_range(float a_height)
@@ -141,8 +143,30 @@ struct Flight
         return .5f - a_fraction * vertical_range(a_fraction);
     }
 
-    /// @brief リプレイで指定した画面座標まで照準を動かす入力を作る
-    static void aim_at(Input &a_input, const Game &a_game, float a_x, float a_y, float a_real)
+    /// @brief 移動域の内側半分は等倍、外側は勾配を連続させて視点の回転を抑える
+    static float screen_axis(float a_position, float a_range)
+    {
+        const float delta = a_position - .5f;
+        const float outer = std::abs(delta) / a_range - .5f;
+        if (outer <= 0)
+            return a_position;
+        return .5f + std::copysign(a_range * (.5f + outer / (1.f + k_edgeCurve * outer)), delta);
+    }
+
+    /// @brief 画面上の標的を操縦座標へ逆変換し、範囲外なら端を狙う
+    static float control_axis(float a_screen, float a_range)
+    {
+        const float delta = a_screen - .5f;
+        const float outer = std::abs(delta) / a_range - .5f;
+        if (outer <= 0)
+            return a_screen;
+        if (outer >= .5f / (1.f + .5f * k_edgeCurve))
+            return .5f + std::copysign(a_range, delta);
+        return .5f + std::copysign(a_range * (.5f + outer / (1.f - k_edgeCurve * outer)), delta);
+    }
+
+    /// @brief リプレイで指定した操縦座標へ移動する入力を作る
+    static void drive_to(Input &a_input, const Game &a_game, float a_x, float a_y, float a_real)
     {
         if (a_real <= 0)
         {
@@ -155,11 +179,17 @@ struct Flight
             a_input.y = -a_input.y;
     }
 
+    /// @brief 画面上の敵を狙うときだけ外周の補正を逆変換する
+    static void aim_at(Input &a_input, const Game &a_game, float a_x, float a_y, float a_real)
+    {
+        drive_to(a_input, a_game, control_axis(a_x, k_rangeX), control_axis(a_y, vertical_range(.5f - a_y)), a_real);
+    }
+
     /// @brief 通過点をリプレイ用の照準入力へ変換する
     static void steer(Input &a_input, const Game &a_game, V a_target, float a_real)
     {
         const V limits = Course::flight_limits(a_game.stage);
-        aim_at(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, reticle_y(a_target.y / limits.y), a_real);
+        drive_to(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, reticle_y(a_target.y / limits.y), a_real);
     }
 
     /// @brief 画面上の入力位置を通る視線と、指定した進行距離にある平面の交点を求める
@@ -167,7 +197,8 @@ struct Flight
     {
         // 端では視線と飛行軸が異なるため、経路距離の平面まで視線を延ばす
         const float s = a_game.s + a_ahead;
-        const V ray = view.ray(a_game.aimX, a_game.aimY);
+        const V ray = view.ray(screen_axis(a_game.aimX, k_rangeX),
+                               screen_axis(a_game.aimY, vertical_range(.5f - a_game.aimY)));
         const V world = offset(view.eye, ray, (s - view.eye.s) / ray.s);
         const V center = Course::center(a_game.stage, s);
         return {{world.x - center.x, world.y - center.y, s}, view.project(world)};
@@ -202,7 +233,8 @@ struct Flight
             return;
 
         // 生入力を使うと逆操作まで打ち消すため、追従済みの機体位置から基準の視線を求める
-        const V ray = view.ray(.5f + frameX * k_rangeX, reticle_y(frameY));
+        const V ray = view.ray(screen_axis(.5f + frameX * k_rangeX, k_rangeX),
+                               screen_axis(reticle_y(frameY), vertical_range(frameY)));
         const V player = offset(offset({0, 0, a_arm}, view.right, a_lateral), view.up, -a_height);
         // カメラ座標で機体から視線への垂線を求め、前方 600 m の照準点までの単位方向を復元する
         const float length2 = dot(ray, ray);
@@ -266,6 +298,9 @@ struct Flight
         frameY = track(frameY, frameRateY, pan_target(y, climb), 15.f, 2.f, 28.f, a_dt);
         // 切り返し直後は視線が先に変わり、視点の位置には直前の勢いが残る
         spring(orbitX, orbitRateX, vx / 31.f, 6.5f, a_dt);
+        // 端へ押す間は機体を斜め後方から捉え、解放や切り返しでも位置と速度を引き継ぐ
+        const float pressure = a_horizontal * x > 0 ? a_horizontal * limit_weight(x) : 0.f;
+        spring(edgeOrbit, edgeOrbitRate, pressure, 12.f, a_dt);
         // 微調整では横ずれを抑え、大きな旋回だけ機体の先行を残す
         spring(sway, swayRate, orbitX * std::abs(orbitX), 17.f, a_dt);
         // 操縦の強さは実速度で測り、端で押し続けても距離を戻す
@@ -277,13 +312,15 @@ struct Flight
         spring(pullback, pullbackRate, target, 10.f, a_dt);
     }
 
-    /// @brief 壁による短縮前の目標奥行き。操縦が収まった端では巡航時の投影倍率の 94% を目標にする
+    /// @brief 壁による短縮前の目標奥行き。横端では浅くなった視線角に合わせて翼幅を保つ
     float camera_arm() const
     {
         const float edge = std::clamp((std::abs(cx) - .4f) / .6f, 0.f, 1.f);
         const float lower = std::clamp(-cy, 0.f, 1.f);
         const float weight = 1.f - (1.f - edge * edge) * (1.f - lower * lower);
-        const float edgeArm = k_cruiseArm * std::tan(29.f * k_rad) / (k_edgeScale * view.tangent);
+        // 下隅では横端の倍率より、計器と翼端の余白を優先する
+        const float scale = std::lerp(k_lowerScale, k_sideScale, edge * edge * (1.f - lower * lower));
+        const float edgeArm = k_cruiseArm * std::tan(29.f * k_rad) / (scale * view.tangent);
         return std::lerp(k_cruiseArm - .86f * thrust, edgeArm, weight) + pullback;
     }
 
@@ -306,15 +343,16 @@ struct Flight
         // 構図の基準を巡航時の距離に置き、引いた距離に比例して位置を固定しない
         const float arm = camera_arm();
         const float span = 2 * (arm - pullback) * view.tangent;
-        // 横移動は画面中央で大きく見せ、端では先読みを抜いて照準と機体を揃える
+        // 端での回り込みは視点の平行移動で作り、機首を進行方向へ向けたままにする
         const V limits = Course::flight_limits(g.stage);
         const float y = std::lerp(cy, g.y / limits.y, .75f);
         // 視点が近づいた分、停止後まで残る回り込みの横ずれを抑える
-        const float lateral = cx * k_rangeX + (.45f * lookAhead + .018f * orbitX) * (1.f - cx * cx);
+        const float lateral = screen_axis(.5f + cx * k_rangeX, k_rangeX) - .5f - .036f * edgeOrbit +
+                              (.45f * lookAhead + .018f * orbitX) * (1.f - cx * cx);
         const float lag = 3.3f * sway * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
         const float vertical = y * (y < 0 ? .11f : .135f);
-        const float edgeY = frameY > 0 ? .37f : .67f;
+        const float edgeY = frameY > 0 ? .42f : .64f;
         // 水平旋回では機体を画面下側に残し、翼端と計器の余白は別に確保する
         const float tilt = cameraBank / k_cameraRoll;
         const float lift = .012f * tilt * tilt + .024f * bank * bank;
@@ -340,8 +378,8 @@ struct Flight
         const float right = std::clamp(.5f + 6.f * side / (span * k_aspect), 0.f, 1.f);
         const float wing = std::clamp((cameraBank - g.bank) / 32.f, 0.f, 1.f);
         // 視点ロールを切ると翼だけが傾き、水平線を傾ける場合より翼端が下がる
-        const float padding = g.settings.bank ? .027f * wing * wing : .075f * wing;
-        const float available = std::max(0.f, baseHeight / span + (g.settings.bank ? .02f : .055f));
+        const float padding = g.settings.bank ? .027f * wing * wing : .1f * wing;
+        const float available = std::max(0.f, baseHeight / span + (g.settings.bank ? .02f : .125f));
         const float wingMargin = std::min(padding + .035f * downWeight * wing, available);
         const float height = baseHeight - span * wingMargin * right * right * (3.f - 2.f * right);
         orient_camera(arm, side, height, g.fov);
@@ -412,9 +450,10 @@ struct Flight
         const float nextX = track(g.x, vx, targetX + rollOffset, 22.f, sx, accel, dt) + shift;
         const float nextY = track(g.y, vy, targetY, 22.f, sy, 300.f, dt);
         // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
-        const float turn = x * g.x > 0 ? x * (1.f - limit_weight(g.x / limits.x)) : x;
-        const float effort = .18f * turn + .82f * vx / sx;
-        const float response = std::lerp(24.f, 12.f, std::min(1.f, std::abs(turn) + std::abs(vx) / 8.f));
+        // 端では速度がゼロでも外向きの操縦を残し、逆入力では直前の旋回の勢いから反転する
+        const float edge = x * g.x > 0 ? limit_weight(g.x / limits.x) : 0.f;
+        const float effort = std::lerp(vx / sx, x, .18f + .045f * edge);
+        const float response = std::lerp(24.f, 12.f, std::min(1.f, std::abs(x) + std::abs(vx) / 8.f));
         spring(turnMomentum, turnRate, effort, response, dt);
         const float targetBank = -k_maxBank * turn_curve(turnMomentum);
         // 中立への復帰だけを弱い減衰にし、反転入力の応答と最大傾斜を維持する

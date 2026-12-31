@@ -758,7 +758,7 @@ void check_reticle_flight()
                 flight.move(g, input, course, dt, dt);
             const auto tail = flight.view.project(av::absolute(g.stage, {g.x, g.y - 1.4f, g.s - 6}));
             assert(g.aimY == .72f && g.y < -9.99f);
-            assert(tail.y < 1 && tail.y > g.aimY && tail.x > 0 && tail.x < 1);
+            assert(tail.y < 1 && tail.y > g.sight.screen.y && tail.x > 0 && tail.x < 1);
         }
 
     av::Session session;
@@ -797,15 +797,18 @@ void check_vertical_reticle()
                 {
                     flight.move(g, input, course, dt, dt);
                     assert(g.aimX == .5f && g.aimY >= .16f && g.aimY <= .72f);
-                    assert(std::abs(g.sight.screen.y - g.aimY) < .00001f);
+                    const float range = av::Flight::vertical_range(.5f - g.aimY);
+                    assert(std::abs(av::Flight::control_axis(g.sight.screen.y, range) - g.aimY) < .00001f);
                 }
             };
             drive(1, hz);
             assert(g.aimY == .16f && flight.aimVertical.remaining == 0);
+            assert(std::abs(g.sight.screen.y - .25444f) < .0001f);
             drive(-1, hz * 3 / 10);
             assert(std::abs(g.aimY - .39f) < .00001f);
             drive(-1, hz);
             assert(g.aimY == .72f && flight.aimVertical.remaining == 0);
+            assert(std::abs(g.sight.screen.y - .65889f) < .0001f);
             drive(1, hz * 3 / 10);
             assert(std::abs(g.aimY - .49f) < .00001f);
             drive(0, hz);
@@ -876,8 +879,9 @@ void check_camera_orbit()
             for (int tick = 0; tick < ticks; ++tick)
             {
                 flight.move(g, input, course, dt, dt);
-                assert(std::abs(g.sight.screen.x - g.aimX) < .00001f);
-                assert(std::abs(g.sight.screen.y - g.aimY) < .00001f);
+                const float range = av::Flight::vertical_range(.5f - g.aimY);
+                assert(std::abs(av::Flight::control_axis(g.sight.screen.x, av::Flight::k_rangeX) - g.aimX) < .00001f);
+                assert(std::abs(av::Flight::control_axis(g.sight.screen.y, range) - g.aimY) < .00001f);
             }
         };
         const auto player = [&]() { return av::absolute(g.stage, {g.x, g.y, g.s}); };
@@ -889,7 +893,7 @@ void check_camera_orbit()
         assert(flight.view.eye.y > player().y + 2);
         drive(0, -1, 3 * hz / 5);
         assert(std::abs(g.aimY - .62f) < .00001f);
-        assert(g.aimY - flight.view.project(player()).y > .11f);
+        assert(g.sight.screen.y - flight.view.project(player()).y > .11f);
         drive(0, -1, hz / 5);
         assert(flight.view.eye.y < player().y - .3f);
 
@@ -1040,7 +1044,8 @@ void check_reversal_order()
             {
                 const float aim = g.aimX;
                 flight.move(g, input, course, dt, dt);
-                assert(g.aimX < aim && std::abs(g.aimX - g.sight.screen.x) < .00001f);
+                assert(g.aimX < aim);
+                assert(std::abs(av::Flight::control_axis(g.sight.screen.x, av::Flight::k_rangeX) - g.aimX) < .00001f);
                 if (!slide && flight.vx < 0)
                     slide = tick;
                 if (!bank && g.bank > 0)
@@ -1089,14 +1094,70 @@ void check_turn_inertia()
             lastSpeed = speed;
             peak = std::max(peak, std::abs(flight.cameraBank));
         }
-        // 機体が端に着いてから視点の慣性が収まるまでの間も確認する
-        assert(peak > 20 && peak <= 22 && std::abs(flight.cameraBank) < .25f);
+        // 端へ押し続ける間は旋回の傾きを残し、解放したときだけ水平へ戻す
+        assert(peak > 20 && peak <= 22 && flight.cameraBank > 5 && flight.cameraBank < 9);
         Input held{};
         held.x = -1;
         for (int tick = 0; tick < hz / 4; ++tick)
             flight.move(g, held, course, dt, dt);
-        assert(std::abs(flight.cameraBank) < .03f);
+        assert(flight.cameraBank > 5 && flight.cameraBank < 9);
+        for (int tick = 0; tick < hz; ++tick)
+            flight.move(g, {}, course, dt, dt);
+        assert(std::abs(flight.cameraBank) < .03f && std::abs(g.bank) < .03f);
     }
+}
+
+/// @brief 横端の保持から解放と逆入力を別々に試し、機首と視点の回り込みを検査する
+void check_edge_orbit()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+            for (bool roll : {false, true})
+            {
+                av::Game g;
+                av::Course course;
+                av::Flight flight;
+                g.stage = 1;
+                g.length = av::k_length[1];
+                // 発艦時の空母との接触を避け、左右とも同じ開けた区間から試す
+                g.s = 500;
+                g.settings.bank = roll;
+                const float dt = 1.f / hz;
+                const auto drive = [&](float axis, int ticks)
+                {
+                    Input input{};
+                    input.x = axis;
+                    for (int i = 0; i < ticks; ++i)
+                    {
+                        flight.move(g, input, course, dt, dt);
+                        assert(!g.terrainHit);
+                    }
+                };
+                drive(sign, 2 * hz);
+                const auto center = av::absolute(g.stage, {g.x, g.y, g.s});
+                const float aim = g.sight.screen.x;
+                assert(std::abs(aim - (.5f + .13f * sign)) < .0001f);
+                assert((aim - flight.view.project(center).x) * sign > .03f);
+                assert((flight.view.eye.x - center.x) * sign > .8f);
+                assert(std::abs(flight.view.yaw) < 15 * av::k_rad);
+                assert(-g.bank * sign >= 10 && -g.bank * sign <= 18);
+                if (roll)
+                    assert(-flight.cameraBank * sign >= 5 && -flight.cameraBank * sign <= 9);
+                else
+                    assert(flight.view.roll == 0);
+
+                drive(0, hz);
+                assert(std::abs(g.sight.screen.x - aim) < .00001f && std::abs(g.bank) < .01f);
+                assert(std::abs(flight.cameraBank) < .01f && std::abs(flight.edgeOrbit) < .001f);
+                drive(sign, hz);
+                drive(-sign, 1);
+                assert((aim - g.sight.screen.x) * sign > 0 && av::Flight::aircraft(g).yaw * sign < 0);
+                assert(flight.edgeOrbit * sign > .9f && -g.bank * sign > 10);
+                if (roll)
+                    assert(-flight.cameraBank * sign > 5);
+                drive(-sign, hz / 2);
+                assert(g.bank * sign > 30 && (roll ? flight.cameraBank * sign > 5 : flight.cameraBank == 0));
+            }
 }
 
 /// @brief 姿勢の揺り戻しは短時間で収まり、微振動を切っても射線が変わらないことを確認する
@@ -1260,7 +1321,7 @@ void check_camera_framing()
                     {
                         // 端では視点も回るため、奥行き倍率と横軸上の見かけの翼幅は別々に検査する
                         const float scale = av::Flight::k_cruiseArm / flight.camera_arm();
-                        assert(std::abs(scale - .94f) < .001f);
+                        assert(std::abs(scale - av::Flight::k_sideScale) < .001f);
                         assert(span >= cruise * .99f && span <= cruise * 1.02f);
                     }
                     if (tick == 5 * hz - 1)
@@ -1553,6 +1614,7 @@ int main()
     check_turn_response();
     check_reversal_order();
     check_turn_inertia();
+    check_edge_orbit();
     check_settling();
     check_flight_effects();
     check_camera_framing();

@@ -120,8 +120,9 @@ void stage_checks(int a_stage, float a_speed)
             const float x = target ? std::clamp(target->screen.x, .32f, .68f) : .5f;
             const auto bounds = av::Flight::k_vertical;
             const float y = target ? std::clamp(target->screen.y, bounds.min, bounds.max) : .5f;
-            s.game.aimX = av::approach(s.game.aimX, x, s.frame);
-            s.game.aimY = av::approach(s.game.aimY, y, s.frame);
+            s.game.aimX = av::approach(s.game.aimX, av::Flight::control_axis(x, av::Flight::k_rangeX), s.frame);
+            const float range = av::Flight::vertical_range(.5f - y);
+            s.game.aimY = av::approach(s.game.aimY, av::Flight::control_axis(y, range), s.frame);
         }
         s.input.missile = (++frameCount % 24) == 0;
         s.step();
@@ -231,7 +232,9 @@ void check_sight(const Scenario &a_run)
         const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
         const auto screen = camera.project(av::absolute(g.stage, point));
         assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
-        assert(std::abs(screen.x - g.aimX) * 1920 < .01f && std::abs(screen.y - g.aimY) * 1080 < .01f);
+        const float x = av::Flight::screen_axis(g.aimX, av::Flight::k_rangeX);
+        const float y = av::Flight::screen_axis(g.aimY, av::Flight::vertical_range(.5f - g.aimY));
+        assert(std::abs(screen.x - x) * 1920 < .01f && std::abs(screen.y - y) * 1080 < .01f);
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };
@@ -261,7 +264,7 @@ void turn_sight()
     assert(hasOppositeBank && !g.shots.empty());
 }
 
-/// @brief 上下左右と四隅で押し続けても直進に戻り、逆入力ですぐ内側を向くことを検査する
+/// @brief 上下左右と四隅で押し続けても機首と射線は進行方向に揃い、バンクだけが残ることを検査する
 void limit_sight()
 {
     for (int hz : {30, 60, 120})
@@ -287,17 +290,24 @@ void limit_sight()
                     for (int i = 0; i < hz * 3; ++i)
                         move();
                     const auto body = av::Flight::aircraft(g);
-                    assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f && std::abs(g.bank) < .01f);
+                    assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f);
+                    if (x == 0)
+                        assert(std::abs(g.bank) < .01f);
+                    else
+                        assert(-g.bank * x >= 10 && -g.bank * x <= 18);
                     const float aimY = y > 0 ? .16f : (y < 0 ? .72f : .5f);
                     assert(g.aimX == .5f + x * av::Flight::k_rangeX && g.aimY == aimY);
                     const auto limits = av::Course::flight_limits(g.stage);
                     assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - y * limits.y) < .001f);
+                    if (x == 0 && craft == 1)
+                        assert(std::abs(run.flight.view.pitch) < (y > 0 ? 16.f : 11.f) * av::k_rad);
                     input.gun = true;
                     run.combat.update(g, input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
                     assert(!g.shots.empty());
                     check_sight(run);
                     const auto near = run.flight.sight_at(g, 45);
-                    assert(std::abs(near.screen.x - g.aimX) < .00001f && std::abs(near.screen.y - g.aimY) < .00001f);
+                    assert(std::abs(near.screen.x - g.sight.screen.x) < .00001f);
+                    assert(std::abs(near.screen.y - g.sight.screen.y) < .00001f);
                     const float heldX = g.aimX, heldY = g.aimY;
                     input = {};
                     for (int i = 0; i < hz / 2; ++i)
@@ -589,8 +599,8 @@ void gun_and_roll()
     while (s.distance < 1200 && !s.game.enemies.empty())
     {
         const auto aim = s.game.enemies.front().screen;
-        s.game.aimX = aim.x;
-        s.game.aimY = aim.y;
+        s.game.aimX = av::Flight::control_axis(aim.x, av::Flight::k_rangeX);
+        s.game.aimY = av::Flight::control_axis(aim.y, av::Flight::vertical_range(.5f - aim.y));
         s.step();
     }
     assert(s.game.kills >= 1 && s.game.ammo == 12);
