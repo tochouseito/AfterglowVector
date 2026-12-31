@@ -62,7 +62,7 @@ struct Flight
     static constexpr float k_cruiseArm = 14.2f;
     static constexpr float k_cruiseY = .56f;
     static constexpr float k_cameraRoll = 45.f;
-    static constexpr float k_lowerScale = .94f, k_sideScale = .975f;
+    static constexpr float k_lowerScale = .94f, k_sideScale = .984f;
     float thrust{}, thrustRate{}, heave{}, heaveRate{};
     float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
@@ -301,8 +301,10 @@ struct Flight
         // 端へ押す間は機体を斜め後方から捉え、解放や切り返しでも位置と速度を引き継ぐ
         const float pressure = a_horizontal * x > 0 ? a_horizontal * limit_weight(x) : 0.f;
         spring(edgeOrbit, edgeOrbitRate, pressure, 12.f, a_dt);
-        // 微調整では横ずれを抑え、大きな旋回だけ機体の先行を残す
-        spring(sway, swayRate, orbitX * std::abs(orbitX), 17.f, a_dt);
+        // 照準の動きを遅れて追い、切り返しで自機が照準の先まで滑るのを抑える
+        const float aim = screen_axis(a_game.aimX, k_rangeX) - .5f;
+        const float settle = std::clamp(1.f - std::abs(vx) / 10.f - std::abs(a_horizontal), 0.f, 1.f);
+        spring(sway, swayRate, aim, std::lerp(5.4f, 15.f, settle), a_dt);
         // 操縦の強さは実速度で測り、端で押し続けても距離を戻す
         const float lateral = vx / 31.f, vertical = vy / 21.f;
         const float motion = std::min(1.f, std::hypot(lateral, vertical));
@@ -340,7 +342,7 @@ struct Flight
         const float motion = std::min(1.f, std::abs(vx) / 10.f + std::abs(a_horizontal));
         // 移動限界で止まったときは外向きに押している分だけを残す
         const float pressure = x * a_horizontal > 0 ? a_horizontal : 0.f;
-        float target = std::lerp(-k_cameraRoll * turn * motion, -7.f * pressure, limit_weight(x));
+        float target = std::lerp(-k_cameraRoll * turn * motion, -24.f * pressure, limit_weight(x));
         // 端から中央へ戻るときに、弱まった傾きが元の方向へ再び強まるのを防ぐ
         if (turn * speed < 0)
             target = std::clamp(target, -std::abs(cameraBank), std::abs(cameraBank));
@@ -364,9 +366,10 @@ struct Flight
         const V limits = Course::flight_limits(g.stage);
         const float y = std::lerp(cy, g.y / limits.y, .75f);
         // 視点が近づいた分、停止後まで残る回り込みの横ずれを抑える
-        const float lateral = screen_axis(.5f + cx * k_rangeX, k_rangeX) - .5f - .036f * edgeOrbit +
-                              (.45f * lookAhead + .018f * orbitX) * (1.f - cx * cx);
-        const float lag = 3.3f * sway * (1.f - cx * cx);
+        const float position = screen_axis(.5f + cx * k_rangeX, k_rangeX) - .5f;
+        const float turn = g.settings.bank ? -cameraBank / k_cameraRoll : orbitX;
+        const float lateral = std::lerp(position, sway, .70f) - .056f * edgeOrbit +
+                              (1.2f * lookAhead + .035f * turn) * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
         const float vertical = y * (y < 0 ? .11f : .135f);
         const float edgeY = frameY > 0 ? .42f : .64f;
@@ -389,14 +392,14 @@ struct Flight
         const float center = std::lerp(k_cruiseY - rise + orbit, edgeY, limit_weight(frameY));
         // 機体が先行する分は実距離で残し、下降中は腹側への回り込みを優先する
         const float bob = heave * (heave > 0 ? 1.25f : .65f - 1.15f * heave * heave) * (1.f - y * y);
-        const float offsetX = span * k_aspect * lateral + lag;
+        const float offsetX = span * k_aspect * lateral;
         const float baseHeight = span * (center - lift - margin - .5f) - bob;
         // 右下へ傾く翼端が弾数欄に近づくときだけ補う。下降時に確保した余白は重ねない
         const float right = std::clamp(.5f + 6.f * offsetX / (span * k_aspect), 0.f, 1.f);
         const float wing = std::clamp((cameraBank - g.bank) / 32.f, 0.f, 1.f);
         // 視点ロールを切ると翼だけが傾き、水平線を傾ける場合より翼端が下がる
         const float padding = g.settings.bank ? .039f * wing * (2.f - wing) : .1f * wing;
-        const float available = std::max(0.f, baseHeight / span + (g.settings.bank ? .02f : .125f));
+        const float available = std::max(0.f, baseHeight / span + (g.settings.bank ? .02f : .11f));
         const float weight = right * right * (3.f - 2.f * right);
         const float wingMargin = std::min(padding + .035f * downWeight * wing, available);
         const float height = baseHeight - span * wingMargin * weight;
@@ -474,10 +477,16 @@ struct Flight
         // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
         // 端では速度がゼロでも外向きの操縦を残し、逆入力では直前の旋回の勢いから反転する
         const float edge = x * g.x > 0 ? limit_weight(g.x / limits.x) : 0.f;
-        const float effort = std::lerp(vx / sx, x, .18f + .045f * edge);
+        const float effort = std::lerp(vx / sx, x, .18f + (g.settings.bank ? .32f : .045f) * edge);
         const float response = std::lerp(24.f, 12.f, std::min(1.f, std::abs(x) + std::abs(vx) / 8.f));
         spring(turnMomentum, turnRate, effort, response, dt);
-        const float targetBank = -k_maxBank * turn_curve(turnMomentum);
+        // 視点の追従中も翼が立ちすぎないよう、視点との差を滑らかに抑える
+        const float command = -k_maxBank * turn_curve(turnMomentum);
+        const float reference = cameraBank + .105f * cameraBankRate;
+        const float targetBank = g.settings.bank
+                                     ? std::clamp(reference + 19.f * std::tanh((command - reference) / 23.f),
+                                                  -k_maxBank, k_maxBank)
+                                     : command;
         // 中立への復帰だけを弱い減衰にし、反転入力の応答と最大傾斜を維持する
         const float damping = std::abs(targetBank) < 2.f ? .62f : 1.f;
         g.bank = track(g.bank, bankRate, targetBank, 18.f, 300.f, 3800.f, dt, damping);

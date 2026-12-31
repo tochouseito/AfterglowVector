@@ -293,6 +293,13 @@ void limit_sight()
                     assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f);
                     if (x == 0)
                         assert(std::abs(g.bank) < .01f);
+                    else if (g.settings.bank)
+                    {
+                        const float expected = y == 0 ? 24.f : 24.f / std::sqrt(2.f);
+                        assert(std::abs(-run.flight.cameraBank * x - expected) < .1f);
+                        const float relative = (run.flight.cameraBank - g.bank) * x;
+                        assert(relative > 4.f && relative < 8.f);
+                    }
                     else
                         assert(-g.bank * x >= 10 && -g.bank * x <= 18);
                     const float aimY = y > 0 ? .16f : (y < 0 ? .72f : .5f);
