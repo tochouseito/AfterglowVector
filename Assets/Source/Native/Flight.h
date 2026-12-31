@@ -71,7 +71,7 @@ struct Flight
     float frameX{}, frameY{};
     float orbitX{}, orbitRateX{}, orbitY{}, orbitRateY{};
     float edgeOrbit{}, edgeOrbitRate{};
-    float sway{}, swayRate{}, pullback{}, pullbackRate{};
+    float sway{}, swayRate{}, travel{}, travelRate{}, pullback{}, pullbackRate{};
     int direction{};
     View view{};
 
@@ -280,6 +280,12 @@ struct Flight
         return a_position + center * (.11f * a_motion - .35f * a_position);
     }
 
+    /// @brief 視点の傾きと横移動に共通の旋回の強さを返す
+    float turn_activity(float a_horizontal) const
+    {
+        return std::min(1.f, std::abs(vx) / 10.f + std::abs(a_horizontal));
+    }
+
     /// @brief 視線の向きと機体を回り込む位置を別の時定数で追従させる
     void follow_player(const Game &a_game, float a_dt, float a_horizontal, float a_vertical)
     {
@@ -303,8 +309,12 @@ struct Flight
         spring(edgeOrbit, edgeOrbitRate, pressure, 12.f, a_dt);
         // 照準の動きを遅れて追い、切り返しで自機が照準の先まで滑るのを抑える
         const float aim = screen_axis(a_game.aimX, k_rangeX) - .5f;
-        const float settle = std::clamp(1.f - std::abs(vx) / 10.f - std::abs(a_horizontal), 0.f, 1.f);
-        spring(sway, swayRate, aim, std::lerp(5.4f, 15.f, settle), a_dt);
+        const float activity = turn_activity(a_horizontal);
+        spring(travel, travelRate, activity, 14.f, a_dt);
+        // 短い入力の初動を保ち、照準が先行した切り返しだけ追い付くまでの時間を延ばす
+        const float gap = std::clamp((std::abs(aim - sway) - .05f) / .06f, 0.f, 1.f);
+        const float follow = std::lerp(5.4f, 3.95f, gap);
+        spring(sway, swayRate, aim, std::lerp(15.f, follow, activity), a_dt);
         // 操縦の強さは実速度で測り、端で押し続けても距離を戻す
         const float lateral = vx / 31.f, vertical = vy / 21.f;
         const float motion = std::min(1.f, std::hypot(lateral, vertical));
@@ -339,7 +349,10 @@ struct Flight
         const float speed = std::clamp(vx / 31.f, -1.f, 1.f);
         // 切り返しでも機体が外側にいる間は、直前の旋回方向を残す
         const float turn = std::clamp(1.9f * x + .14f * speed, -1.f, 1.f);
-        const float motion = std::min(1.f, std::abs(vx) / 10.f + std::abs(a_horizontal));
+        // 旋回中に照準を小さく動かす間も水平線の傾きを残し、静止後の昇降からは旋回を始めない
+        const float active = std::clamp((std::abs(cameraBank) - 2.f) / 10.f, 0.f, 1.f);
+        const float correction = active * std::min(.78f, std::hypot(vx, vy) * .68f);
+        const float motion = std::max(correction, turn_activity(a_horizontal));
         // 移動限界で止まったときは外向きに押している分だけを残す
         const float pressure = x * a_horizontal > 0 ? a_horizontal : 0.f;
         float target = std::lerp(-k_cameraRoll * turn * motion, -24.f * pressure, limit_weight(x));
@@ -367,7 +380,8 @@ struct Flight
         const float y = std::lerp(cy, g.y / limits.y, .5f);
         // 視点が近づいた分、停止後まで残る回り込みの横ずれを抑える
         const float position = screen_axis(.5f + cx * k_rangeX, k_rangeX) - .5f;
-        const float turn = g.settings.bank ? -cameraBank / k_cameraRoll : orbitX;
+        // 微調整中に水平線だけが傾いても、機体を照準の外側へ押し出さない
+        const float turn = g.settings.bank ? -cameraBank / k_cameraRoll * travel * (2.f - travel) : orbitX;
         const float lateral = std::lerp(position, sway, .70f) - .056f * edgeOrbit +
                               (1.2f * lookAhead + .035f * turn) * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
@@ -491,10 +505,14 @@ struct Flight
         spring(turnMomentum, turnRate, effort, response, dt);
         // 視点の追従中も翼が立ちすぎないよう、視点との差を滑らかに抑える
         const float command = -k_maxBank * turn_curve(turnMomentum);
-        const float reference = cameraBank + .105f * cameraBankRate;
+        const float leadBank = .105f * cameraBankRate;
+        const float reference = cameraBank + leadBank;
+        // 旋回速度が上がるほど翼を深く傾け、同方向に回る視点に機体の傾きが埋もれないようにする
+        const float speed = std::min(1.f, std::abs(turnMomentum) + std::abs(cameraBankRate) / 160.f);
+        const float lean = std::lerp(14.f, 20.f, speed);
+        const float relative = command - leadBank - edge * cameraBank;
         const float targetBank = g.settings.bank
-                                     ? std::clamp(reference + 19.f * std::tanh((command - reference) / 23.f),
-                                                  -k_maxBank, k_maxBank)
+                                     ? std::clamp(reference + lean * std::tanh(relative / 23.f), -k_maxBank, k_maxBank)
                                      : command;
         // 中立への復帰だけを弱い減衰にし、反転入力の応答と最大傾斜を維持する
         const float damping = std::abs(targetBank) < 2.f ? .62f : 1.f;

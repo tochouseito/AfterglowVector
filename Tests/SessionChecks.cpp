@@ -1044,6 +1044,46 @@ void check_turn_response()
         }
 }
 
+/// @brief 旋回中の微調整と、静止後に同じ縦入力をしたときの水平線を比較する
+void check_turn_correction()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+        {
+            av::Game g;
+            av::Flight flight;
+            av::Course course;
+            g.stage = 1;
+            g.s = 500;
+            g.length = av::k_length[g.stage];
+            g.settings.bank = true;
+            const float dt = 1.f / hz;
+            const auto drive = [&](float x, float y, int ticks)
+            {
+                Input input{};
+                input.x = sign * x;
+                input.y = y;
+                for (int tick = 0; tick < ticks; ++tick)
+                    flight.move(g, input, course, dt, dt);
+            };
+            drive(1, 0, hz / 5);
+            drive(0, .06f, hz / 2);
+            assert(-flight.cameraBank * sign > 24 && -flight.cameraBank * sign < 35);
+            assert(std::abs(g.bank - flight.cameraBank) < 7);
+
+            // 強く切り返すと翼が先に傾き、尾部は照準から遅れて追う
+            drive(-1, 0, 2 * hz / 5);
+            assert((g.bank - flight.cameraBank) * sign > 14);
+            const auto center = av::absolute(g.stage, {g.x, g.y, g.s});
+            const auto tail = flight.view.project(av::offset(center, av::Flight::aircraft(g).forward, -6));
+            const float lag = (tail.x - g.sight.screen.x) * sign;
+            assert(lag > .13f && lag < .16f);
+            drive(0, 0, 2 * hz);
+            drive(0, .06f, hz / 2);
+            assert(std::abs(flight.cameraBank) < .01f && std::abs(g.bank) < .01f);
+        }
+}
+
 /// @brief 操縦を反転しても照準、横移動、バンク、水平線の順に切り替わることを検査する
 void check_reversal_order()
 {
@@ -1655,6 +1695,7 @@ int main()
     check_camera_orbit();
     check_chase_distance();
     check_turn_response();
+    check_turn_correction();
     check_reversal_order();
     check_turn_inertia();
     check_edge_orbit();
