@@ -856,6 +856,55 @@ void check_short_input()
             }
 }
 
+/// @brief 操縦直後の向き、反転中の慣性、上下からの回り込みを同じ時刻で比較する
+void check_camera_orbit()
+{
+    for (int hz : {30, 60, 120})
+    {
+        av::Flight flight;
+        av::Game g;
+        av::Course course;
+        g.stage = 1;
+        g.s = 500;
+        g.length = av::k_length[g.stage];
+        const float dt = 1.f / hz;
+        const auto drive = [&](float x, float y, int ticks)
+        {
+            Input input{};
+            input.x = x;
+            input.y = y;
+            for (int tick = 0; tick < ticks; ++tick)
+            {
+                flight.move(g, input, course, dt, dt);
+                assert(std::abs(g.sight.screen.x - g.aimX) < .00001f);
+                assert(std::abs(g.sight.screen.y - g.aimY) < .00001f);
+            }
+        };
+        const auto player = [&]() { return av::absolute(g.stage, {g.x, g.y, g.s}); };
+        drive(0, 1, 1);
+        assert(flight.view.pitch < 0);
+        drive(0, 1, hz / 5 - 1);
+        assert(g.y < 4 && flight.view.pitch < -2 * av::k_rad && flight.view.pitch > -4 * av::k_rad);
+        drive(0, 1, 4 * hz / 5);
+        assert(flight.view.eye.y > player().y + 2);
+        drive(0, -1, 3 * hz / 5);
+        assert(std::abs(g.aimY - .62f) < .00001f);
+        assert(g.aimY - flight.view.project(player()).y > .11f);
+        drive(0, -1, hz / 5);
+        assert(flight.view.eye.y < player().y - .3f);
+
+        // ロールを切ったままでも左右に回り込み、反転時は視線と位置が別々に戻る
+        g.settings.bank = false;
+        drive(1, 0, hz / 5);
+        assert(flight.view.yaw < -av::k_rad && flight.view.roll == 0);
+        drive(1, 0, hz / 5);
+        assert(flight.view.eye.x < player().x);
+        drive(-1, 0, 3 * hz / 10);
+        assert(flight.vx < 0 && flight.frameRateX < 0 && flight.orbitX > 0);
+        assert(flight.view.yaw < 0);
+    }
+}
+
 /// @brief 切り返し時の照準、尾部、バンク、視点を同じ入力時刻で比較する
 void check_turn_response()
 {
@@ -1178,7 +1227,8 @@ void check_manual_flight()
                     flight.move(g, input, course, 1.f / hz, 1.f / hz);
                     if (g.terrainHit)
                         std::printf("manual hit %d %d %d %.2f %.2f %.2f\n", stage, craft, hz, g.x, g.y, g.s);
-                    assert(!g.terrainHit && flight.view.yaw == 0 && flight.view.pitch == 0 && flight.distance > 5);
+                    assert(!g.terrainHit && flight.distance > 5);
+                    assert(std::abs(flight.view.yaw) < 30 * av::k_rad && std::abs(flight.view.pitch) < 30 * av::k_rad);
                     bank = std::max(bank, std::abs(g.bank));
                     height = std::max(height, std::abs(g.y));
                 }
@@ -1221,7 +1271,7 @@ void check_canyon_flight()
                 assert(!g.terrainHit && session.flight.distance > 5);
             }
             assert(g.s >= 11400 && g.pursuit == 2 && g.lives == 3);
-            assert(bank > .12f && pitch == 0 && yaw == 0);
+            assert(bank > .12f && pitch > .04f && yaw > .06f);
         }
 }
 
@@ -1249,13 +1299,15 @@ void check_base_flight()
                 input.throttle = 1;
                 av::Flight::steer(input, g, gap, 1.f / hz);
                 flight.move(g, input, course, dt, dt);
-                assert(!g.terrainHit && std::abs(flight.distance - flight.camera_arm()) < .01f);
+                // 回り込み中はレール方向の距離とカメラの奥行きが異なる
+                const auto center = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+                assert(!g.terrainHit && std::abs(center.depth - flight.camera_arm()) < .01f);
                 left = std::min(left, flight.view.yaw);
                 right = std::max(right, flight.view.yaw);
                 dive = std::min(dive, flight.view.pitch);
                 climb = std::max(climb, flight.view.pitch);
             }
-            assert(left == 0 && right == 0 && dive == 0 && climb == 0);
+            assert(left < -.10f && right > .10f && dive < -.10f && climb > .10f);
         }
     }
 }
@@ -1395,6 +1447,7 @@ int main()
     check_reticle_flight();
     check_vertical_reticle();
     check_short_input();
+    check_camera_orbit();
     check_turn_response();
     check_turn_inertia();
     check_settling();

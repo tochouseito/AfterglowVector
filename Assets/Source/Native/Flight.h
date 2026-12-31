@@ -67,7 +67,8 @@ struct Flight
     float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
-    float limitX{}, limitY{}, frameX{}, frameY{};
+    float frameX{}, frameY{};
+    float orbitX{}, orbitRateX{};
     int direction{};
     View view{};
 
@@ -192,8 +193,8 @@ struct Flight
         return t * t * (3.f - 2.f * t);
     }
 
-    /// @brief 端に追いついた軸では機体の正面が照準位置に映るよう、視点の向きを補正する
-    void frame_limits(float a_arm, float a_lateral, float a_height, float a_fov)
+    /// @brief 操縦に合わせて視線を回し、端に追いついた軸では機体の正面を照準に揃える
+    void orient_camera(float a_arm, float a_lateral, float a_height, float a_fov)
     {
         if (frameX == 0 && frameY == 0)
             return;
@@ -238,8 +239,15 @@ struct Flight
         return a_value;
     }
 
-    /// @brief 実位置から端の補正量を求め、変化速度を制限してから横と縦を別々に追従させる
-    void follow_player(const Game &a_game, float a_dt)
+    /// @brief 入力と実速度で視線を先行させ、端では逆操作を妨げないよう実位置へ収束させる
+    static float pan_target(float a_position, float a_motion)
+    {
+        const float center = 1.f - a_position * a_position;
+        return a_position + center * (.11f * a_motion - .35f * a_position);
+    }
+
+    /// @brief 視線の向きと機体を回り込む位置を別の時定数で追従させる
+    void follow_player(const Game &a_game, float a_dt, float a_horizontal, float a_vertical)
     {
         const V limits = Course::flight_limits(a_game.stage);
         const float x = a_game.x / limits.x, y = a_game.y / limits.y;
@@ -250,11 +258,12 @@ struct Flight
         const float speed = a_game.speed - k_cruise;
         const float scale = speed > 0 ? k_top[a_game.craft] - k_cruise : 35.f;
         spring(thrust, thrustRate, std::clamp(speed / scale, -1.f, 1.f), 9.f, a_dt);
-        // 追従後の位置を再び平滑化すると、照準が止まった後から視点が回り始める
-        limitX = approach(limitX, x * limit_weight(x), 1.6f * a_dt);
-        limitY = approach(limitY, y * limit_weight(y), 2.f * a_dt);
-        spring(frameX, frameRateX, limitX, 19.f, a_dt);
-        spring(frameY, frameRateY, limitY, 17.f, a_dt);
+        const float turn = .4f * a_horizontal + .6f * vx / 31.f;
+        const float climb = .4f * a_vertical + .6f * vy / 21.f;
+        frameX = track(frameX, frameRateX, pan_target(x, turn), 16.f, 1.3f, 19.f, a_dt);
+        frameY = track(frameY, frameRateY, pan_target(y, climb), 15.f, 2.f, 28.f, a_dt);
+        // 切り返し直後は視線が先に変わり、視点の位置には直前の勢いが残る
+        spring(orbitX, orbitRateX, vx / 31.f, 6.5f, a_dt);
     }
 
     /// @brief 加速時には広角化を少し相殺し、画面端では巡航時の投影倍率の 94% を目標にする
@@ -268,7 +277,7 @@ struct Flight
     }
 
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
-    void camera(Game &g, const Course &a_course, float a_dt)
+    void camera(Game &g, const Course &a_course, float a_dt, float a_horizontal = 0, float a_vertical = 0)
     {
         // 回避ロールを視点に伝えず、切り返しでは機体が水平を通過した後も傾きを残す
         // バンクの端で勾配を緩め、水平線が途中で急に止まるのを防ぐ
@@ -278,7 +287,7 @@ struct Flight
         else
             cameraBank = cameraBankRate = 0.f;
         view.orient(0, 0, cameraBank * k_rad, g.fov);
-        follow_player(g, a_dt);
+        follow_player(g, a_dt, a_horizontal, a_vertical);
 
         // 高さを画面比で指定し、画角やカメラ距離の変化で機体が上下するのを防ぐ
         const float arm = camera_arm();
@@ -286,7 +295,7 @@ struct Flight
         // 横移動は画面中央で大きく見せ、端では先読みを抜いて照準と機体を揃える
         const V limits = Course::flight_limits(g.stage);
         const float y = std::lerp(cy, g.y / limits.y, .75f);
-        const float lateral = cx * k_rangeX + lookAhead * (1.f - cx * cx);
+        const float lateral = cx * k_rangeX + (.45f * lookAhead + .022f * orbitX) * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
         const float vertical = y * (y < 0 ? .11f : .135f);
         const float edgeY = frameY > 0 ? .37f : .67f;
@@ -301,12 +310,15 @@ struct Flight
         // 端で視点が正面を向いた後は余白を戻し、照準より下に尾部を残す
         // 切り返しの瞬間に横速度がゼロを通っても、傾いた翼のための余白は維持する
         const float motion = std::min(1.f, 4.f * cxRate * cxRate + 16.f * tilt * tilt);
-        const float drift = motion * (2 - motion) * (1.f - frameX * frameX);
+        const float drift = motion * (2 - motion) * (1.f - limit_weight(frameX));
         const float clearance = .032f + .095f * drift + .04f * std::abs(heave) + .006f * std::max(0.f, thrust);
         const float margin = clearance * sideWeight * sideWeight * (3 - 2 * sideWeight) * downWeight;
-        const float height = span * (std::lerp(k_cruiseY - rise, edgeY, std::abs(frameY)) - lift - margin - .5f);
+        // 下降時は視点を機体の下へ、上昇時は背面側へ回す。端では直進時の構図へ戻す
+        const float orbit = heave * heave * heave * (heave < 0 ? .105f : .032f) * (1.f - tilt * tilt);
+        const float center = std::lerp(k_cruiseY - rise + orbit, edgeY, limit_weight(frameY));
+        const float height = span * (center - lift - margin - .5f);
         const float side = span * k_aspect * lateral;
-        frame_limits(arm, side, height, g.fov);
+        orient_camera(arm, side, height, g.fov);
         // 回転後の視点から機体を同じ画面位置に収め、その経路に沿って壁を検査する
         const V player{g.x, g.y, g.s};
         const V behind = offset(offset(offset({}, view.forward, -arm), view.right, -side), view.up, height);
@@ -387,7 +399,7 @@ struct Flight
         // 照準が反転しても、横滑りとバンクが残る間は先読み方向を維持する
         const float lead = .028f * (.65f * vx / sx - .35f * g.bank / k_maxBank);
         spring(lookAhead, leadRate, lead, 9.f, dt);
-        camera(g, a_course, dt);
+        camera(g, a_course, dt, x, y);
     }
 };
 } // namespace av
