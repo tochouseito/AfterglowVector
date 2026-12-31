@@ -71,6 +71,11 @@ struct Flight
     int direction{};
     View view{};
 
+    struct ReticleBounds
+    {
+        float min, max;
+    };
+
     /// @brief 入力中の速度と、離した後に減速できる時間を軸ごとに保持する
     struct ReticleAxis
     {
@@ -85,7 +90,7 @@ struct Flight
         }
 
         /// @brief 入力中は即応し、離した後だけ残距離の差分で進める
-        float advance(float a_position, float a_speed, float a_range, float a_real)
+        float advance(float a_position, float a_speed, ReticleBounds a_bounds, float a_real)
         {
             if (a_real <= 0)
                 return a_position;
@@ -106,19 +111,32 @@ struct Flight
                 if (remaining == 0)
                     *this = {};
             }
-            if (a_position <= .5f - a_range || a_position >= .5f + a_range)
+            if (a_position <= a_bounds.min || a_position >= a_bounds.max)
             {
                 *this = {};
-                return std::clamp(a_position, .5f - a_range, .5f + a_range);
+                return std::clamp(a_position, a_bounds.min, a_bounds.max);
             }
             return a_position;
         }
     };
     ReticleAxis aimHorizontal{}, aimVertical{};
 
-    static constexpr float k_rangeX = .18f, k_rangeY = .22f;
+    static constexpr float k_rangeX = .18f;
+    static constexpr ReticleBounds k_horizontal{.5f - k_rangeX, .5f + k_rangeX};
+    static constexpr ReticleBounds k_vertical{.16f, .72f};
     static constexpr float k_sightRange = 600.f;
-    static constexpr float k_rateX = k_rangeX / .50f, k_rateY = k_rangeY / .375f;
+    static constexpr float k_rateX = k_rangeX / .50f, k_rateY = .23f / .30f;
+
+    /// @brief 上下の可動幅が異なるため、機体の高度と照準の変換には同じ側の幅を使う
+    static constexpr float vertical_range(float a_height)
+    {
+        return a_height > 0 ? .5f - k_vertical.min : k_vertical.max - .5f;
+    }
+
+    static constexpr float reticle_y(float a_fraction)
+    {
+        return .5f - a_fraction * vertical_range(a_fraction);
+    }
 
     /// @brief リプレイで指定した画面座標まで照準を動かす入力を作る
     static void aim_at(Input &a_input, const Game &a_game, float a_x, float a_y, float a_real)
@@ -138,7 +156,7 @@ struct Flight
     static void steer(Input &a_input, const Game &a_game, V a_target, float a_real)
     {
         const V limits = Course::flight_limits(a_game.stage);
-        aim_at(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, .5f - k_rangeY * a_target.y / limits.y, a_real);
+        aim_at(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, reticle_y(a_target.y / limits.y), a_real);
     }
 
     /// @brief 画面上の入力位置を通る視線と、指定した進行距離にある平面の交点を求める
@@ -181,7 +199,7 @@ struct Flight
             return;
 
         // 生入力を使うと逆操作まで打ち消すため、追従済みの機体位置から基準の視線を求める
-        const V ray = view.ray(.5f + frameX * k_rangeX, .5f - frameY * k_rangeY);
+        const V ray = view.ray(.5f + frameX * k_rangeX, reticle_y(frameY));
         const V player = offset(offset({0, 0, a_arm}, view.right, a_lateral), view.up, -a_height);
         // カメラ座標で機体から視線への垂線を求め、前方 600 m の照準点までの単位方向を復元する
         const float length2 = dot(ray, ray);
@@ -270,7 +288,7 @@ struct Flight
         const float y = std::lerp(cy, g.y / limits.y, .75f);
         const float lateral = cx * k_rangeX + lookAhead * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
-        const float vertical = y * (y < 0 ? .085f : .135f);
+        const float vertical = y * (y < 0 ? .11f : .135f);
         const float edgeY = frameY > 0 ? .37f : .67f;
         // 視点より先に傾く内翼にも、計器の上に余白を取る
         const float tilt = cameraBank / k_cameraRoll;
@@ -278,12 +296,13 @@ struct Flight
         const float rise = vertical + .018f * heave;
         // 斜め下降の終端でも左右の計器より上に翼を収める
         const float sideWeight = std::clamp((std::abs(lateral) / k_rangeX - .27f) * 2.f, 0.f, 1.f);
-        const float downWeight = std::clamp(-cy * 1.6f, 0.f, 1.f);
+        // 上下の切り返しで機体が中央を横切る前から下降速度に合わせて余白を取る
+        const float downWeight = std::clamp((-y + .3f * std::max(0.f, -heave)) * 1.6f, 0.f, 1.f);
         // 端で視点が正面を向いた後は余白を戻し、照準より下に尾部を残す
         // 切り返しの瞬間に横速度がゼロを通っても、傾いた翼のための余白は維持する
         const float motion = std::min(1.f, 4.f * cxRate * cxRate + 16.f * tilt * tilt);
         const float drift = motion * (2 - motion) * (1.f - frameX * frameX);
-        const float clearance = .032f + .095f * drift + .024f * std::abs(heave);
+        const float clearance = .032f + .095f * drift + .04f * std::abs(heave) + .006f * std::max(0.f, thrust);
         const float margin = clearance * sideWeight * sideWeight * (3 - 2 * sideWeight) * downWeight;
         const float height = span * (std::lerp(k_cruiseY - rise, edgeY, std::abs(frameY)) - lift - margin - .5f);
         const float side = span * k_aspect * lateral;
@@ -310,11 +329,12 @@ struct Flight
     {
         const float mag = std::max(1.f, std::hypot(i.x, i.y));
         const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
-        g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_rangeX, a_real);
-        g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_rangeY, a_real);
+        g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_horizontal, a_real);
+        g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_vertical, a_real);
         const V limits = Course::flight_limits(g.stage);
         const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
-        const float targetY = (.5f - g.aimY) * limits.y / k_rangeY;
+        const float height = .5f - g.aimY;
+        const float targetY = height * limits.y / vertical_range(height);
         const float sx = 31.f - g.craft * 3, sy = 21.f - g.craft * 2;
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
         float rate =

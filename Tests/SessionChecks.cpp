@@ -633,7 +633,7 @@ void check_reticle_braking()
 {
     using Axis = av::Flight::ReticleAxis;
     constexpr float rate = av::Flight::k_rateX;
-    constexpr float range = av::Flight::k_rangeX;
+    constexpr auto range = av::Flight::k_horizontal;
     for (int hz : {30, 60, 120, 144})
     {
         Axis axis;
@@ -681,7 +681,7 @@ void check_reticle_braking()
     assert(std::abs(reversed - (x - rate * .01f)) < 1.e-6f);
     x = axis.advance(.64f, rate, range, .1f);
     x = axis.advance(x, 0, range, .08f);
-    assert(x == .5f + range && axis.speed == 0 && axis.remaining == 0);
+    assert(x == range.max && axis.speed == 0 && axis.remaining == 0);
 }
 
 /// @brief 斜め入力を離すと減速して止まり、その位置へ自機が追いつくことを検査する
@@ -703,8 +703,9 @@ void check_reticle_flight()
             for (int i = 0; i < hz / 5; ++i)
                 flight.move(g, input, course, dt, dt);
             const float sign = invert ? -1.f : 1.f;
-            assert(std::abs(g.aimX - .5576f) < .0001f && std::abs(g.aimY - (.5f - sign * .0704f)) < .0001f);
-            assert(g.x > 0 && g.x < 22 * .32f && g.y * sign > 0 && g.y * sign < 10 * .32f);
+            const float rangeY = invert ? .22f : .34f;
+            assert(std::abs(g.aimX - .5576f) < .0001f && std::abs(g.aimY - (.5f - sign * .092f)) < .0001f);
+            assert(g.x > 0 && g.x < 22 * .32f && g.y * sign > 0 && g.y * sign < 10 * .092f / rangeY);
             const float before = g.x;
             for (int i = 0; i < hz / 10; ++i)
             {
@@ -715,8 +716,9 @@ void check_reticle_flight()
             const float x = g.aimX, y = g.aimY;
             const float fraction = .32f * (1 + 1.f / 6);
             assert(std::abs(x - (.5f + .18f * fraction)) < .00001f);
-            assert(std::abs(y - (.5f - sign * .22f * fraction)) < .00001f);
-            const float targetX = 22 * fraction, targetY = 10 * fraction;
+            const float travelY = .092f * (1 + 1.f / 6);
+            assert(std::abs(y - (.5f - sign * travelY)) < .00001f);
+            const float targetX = 22 * fraction, targetY = 10 * travelY / rangeY;
             for (int i = 0; i < hz * 2; ++i)
             {
                 flight.move(g, {}, course, dt, dt);
@@ -755,7 +757,7 @@ void check_reticle_flight()
             for (int i = 0; i < 3 * hz; ++i)
                 flight.move(g, input, course, dt, dt);
             const auto tail = flight.view.project(av::absolute(g.stage, {g.x, g.y - 1.4f, g.s - 6}));
-            assert(g.aimY == .5f + av::Flight::k_rangeY && g.y < -9.99f);
+            assert(g.aimY == .72f && g.y < -9.99f);
             assert(tail.y < 1 && tail.y > g.aimY && tail.x > 0 && tail.x < 1);
         }
 
@@ -772,6 +774,43 @@ void check_reticle_flight()
     assert(session.g.page == Page::Pause && held > .5f && session.g.aimX == held);
     session.begin(true);
     assert(session.g.aimX == .5f && session.g.aimY == .5f && session.g.x == 0 && session.g.y == 0);
+}
+
+/// @brief 上下端の保持と即時反転、最大入力での0.30秒間の移動量を検査する
+void check_vertical_reticle()
+{
+    for (int hz : {30, 60, 120})
+        for (bool invert : {false, true})
+        {
+            av::Game g;
+            av::Flight flight;
+            av::Course course;
+            g.stage = 1;
+            g.length = av::k_length[g.stage];
+            g.settings.invert = invert;
+            const float dt = 1.f / hz;
+            const auto drive = [&](float y, int ticks)
+            {
+                Input input{};
+                input.y = invert ? -y : y;
+                for (int tick = 0; tick < ticks; ++tick)
+                {
+                    flight.move(g, input, course, dt, dt);
+                    assert(g.aimX == .5f && g.aimY >= .16f && g.aimY <= .72f);
+                    assert(std::abs(g.sight.screen.y - g.aimY) < .00001f);
+                }
+            };
+            drive(1, hz);
+            assert(g.aimY == .16f && flight.aimVertical.remaining == 0);
+            drive(-1, hz * 3 / 10);
+            assert(std::abs(g.aimY - .39f) < .00001f);
+            drive(-1, hz);
+            assert(g.aimY == .72f && flight.aimVertical.remaining == 0);
+            drive(1, hz * 3 / 10);
+            assert(std::abs(g.aimY - .49f) < .00001f);
+            drive(0, hz);
+            assert(std::abs(g.aimY - (.49f - av::Flight::k_rateY / 30.f)) < .00001f);
+        }
 }
 
 /// @brief 短い入力で実際に機体が動き、視点の追従で初動が消えないことを確かめる
@@ -1242,7 +1281,7 @@ void check_handoff()
         g.y = 1;
         const auto limits = av::Course::flight_limits(stage);
         g.aimX = .5f + av::Flight::k_rangeX * g.x / limits.x;
-        g.aimY = .5f - av::Flight::k_rangeY * g.y / limits.y;
+        g.aimY = av::Flight::reticle_y(g.y / limits.y);
         const float heldY = g.aimY;
         g.gauge = 80;
         g.special = true;
@@ -1354,6 +1393,7 @@ int main()
     mixed_routes();
     check_reticle_braking();
     check_reticle_flight();
+    check_vertical_reticle();
     check_short_input();
     check_turn_response();
     check_turn_inertia();

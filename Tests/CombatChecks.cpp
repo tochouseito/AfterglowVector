@@ -118,7 +118,8 @@ void stage_checks(int a_stage, float a_speed)
                     target = &e;
             }
             const float x = target ? std::clamp(target->screen.x, .32f, .68f) : .5f;
-            const float y = target ? std::clamp(target->screen.y, .28f, .72f) : .5f;
+            const auto bounds = av::Flight::k_vertical;
+            const float y = target ? std::clamp(target->screen.y, bounds.min, bounds.max) : .5f;
             s.game.aimX = av::approach(s.game.aimX, x, s.frame);
             s.game.aimY = av::approach(s.game.aimY, y, s.frame);
         }
@@ -287,7 +288,8 @@ void limit_sight()
                         move();
                     const auto body = av::Flight::aircraft(g);
                     assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f && std::abs(g.bank) < .01f);
-                    assert(g.aimX == .5f + x * av::Flight::k_rangeX && g.aimY == .5f - y * av::Flight::k_rangeY);
+                    const float aimY = y > 0 ? .16f : (y < 0 ? .72f : .5f);
+                    assert(g.aimX == .5f + x * av::Flight::k_rangeX && g.aimY == aimY);
                     const auto limits = av::Course::flight_limits(g.stage);
                     assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - y * limits.y) < .001f);
                     input.gun = true;
@@ -313,7 +315,7 @@ void limit_sight()
 void shared_sight()
 {
     for (float x : {.32f, .5f, .68f})
-        for (float y : {.28f, .5f, .72f})
+        for (float y : {.16f, .28f, .5f, .72f})
             for (float fov : {54.f, 58.f, 68.f})
                 for (float bank : {-48.f, 0.f, 48.f})
                     for (float roll : {0.f, 135.f, 270.f})

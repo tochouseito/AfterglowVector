@@ -26,7 +26,7 @@ class Director : public cue::Behaviour
     bool m_replay{};
     int m_frame{};
     bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
-    bool m_oceanRun{};
+    bool m_oceanRun{}, m_verticalRun{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -155,7 +155,8 @@ class Director : public cue::Behaviour
         m_reticleRun = name[0] == 'A';
         m_limitRun = name[0] == 'E';
         m_cameraRun = name[0] == 'F';
-        m_oceanRun = name[0] == 'O';
+        m_verticalRun = name[0] == 'Y';
+        m_oceanRun = name[0] == 'O' || m_verticalRun;
         const int stage = m_oceanRun ? 1 : (m_reticleRun || m_limitRun || m_cameraRun ? 2 : name[0] - '0');
         if (stage < 1 || stage > 7)
             return false;
@@ -187,6 +188,26 @@ class Director : public cue::Behaviour
             demo.x = a_tick < 456 || a_tick >= 504 ? -.8f : .8f;
             demo.y = -.75f * demo.x;
             demo.throttle = a_tick < 480 ? 1.f : -1.f;
+        }
+        return demo;
+    }
+
+    /// @brief 海上で上下端からの反転、短い操作と停止、斜め入力を60 Hzで再現する
+    static Input vertical_input(int a_tick)
+    {
+        Input demo{};
+        if (a_tick >= 60 && a_tick < 246)
+            demo.y = a_tick < 120 || a_tick >= 186 ? 1.f : -1.f;
+        if (a_tick >= 246 && a_tick < 264)
+            demo.y = -1.f;
+        if (a_tick >= 312 && a_tick < 324)
+            demo.y = .5f;
+        if (a_tick >= 360 && a_tick < 372)
+            demo.y = -.5f;
+        if (a_tick >= 408 && a_tick < 552)
+        {
+            demo.x = a_tick < 444 || a_tick >= 516 ? .8f : -.8f;
+            demo.y = a_tick < 444 || (a_tick >= 480 && a_tick < 516) ? -.6f : .6f;
         }
         return demo;
     }
@@ -343,7 +364,9 @@ class Director : public cue::Behaviour
                 constexpr float k_dt = 1.f / 60;
                 g.world += k_dt;
                 g.timer += k_dt;
-                s.flight.move(g, ocean_input(m_frame++), s.course, k_dt, k_dt);
+                const Input demo = m_verticalRun ? vertical_input(m_frame) : ocean_input(m_frame);
+                ++m_frame;
+                s.flight.move(g, demo, s.course, k_dt, k_dt);
             }
             else if (m_replay && !m_screenShot)
             {
