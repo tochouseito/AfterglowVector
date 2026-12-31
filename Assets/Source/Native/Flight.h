@@ -69,6 +69,7 @@ struct Flight
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
     float frameX{}, frameY{};
     float orbitX{}, orbitRateX{};
+    float sway{}, swayRate{}, pullback{}, pullbackRate{};
     int direction{};
     View view{};
 
@@ -264,16 +265,25 @@ struct Flight
         frameY = track(frameY, frameRateY, pan_target(y, climb), 15.f, 2.f, 28.f, a_dt);
         // 切り返し直後は視線が先に変わり、視点の位置には直前の勢いが残る
         spring(orbitX, orbitRateX, vx / 31.f, 6.5f, a_dt);
+        // 微調整では横ずれを抑え、大きな旋回だけ機体の先行を残す
+        spring(sway, swayRate, orbitX * std::abs(orbitX), 17.f, a_dt);
+        // 操縦の強さは実速度で測り、端で押し続けても距離を戻す
+        const float lateral = vx / 31.f, vertical = vy / 21.f;
+        const float motion = std::min(1.f, std::hypot(lateral, vertical));
+        // 実速度が追従方向と逆になる切り返しでは、視点が追いつくまで周囲を広く見せる
+        const float reverse = std::clamp(-orbitX * lateral - heave * vertical, 0.f, 1.f);
+        const float target = 3.2f * motion * motion + 1.8f * reverse;
+        spring(pullback, pullbackRate, target, 10.f, a_dt);
     }
 
-    /// @brief 加速時には広角化を少し相殺し、画面端では巡航時の投影倍率の 94% を目標にする
+    /// @brief 壁による短縮前の目標奥行き。操縦が収まった端では巡航時の投影倍率の 94% を目標にする
     float camera_arm() const
     {
         const float edge = std::clamp((std::abs(cx) - .4f) / .6f, 0.f, 1.f);
         const float lower = std::clamp(-cy, 0.f, 1.f);
         const float weight = 1.f - (1.f - edge * edge) * (1.f - lower * lower);
         const float edgeArm = k_cruiseArm * std::tan(29.f * k_rad) / (k_edgeScale * view.tangent);
-        return std::lerp(k_cruiseArm - .86f * thrust, edgeArm, weight);
+        return std::lerp(k_cruiseArm - .86f * thrust, edgeArm, weight) + pullback;
     }
 
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
@@ -289,13 +299,14 @@ struct Flight
         view.orient(0, 0, cameraBank * k_rad, g.fov);
         follow_player(g, a_dt, a_horizontal, a_vertical);
 
-        // 高さを画面比で指定し、画角やカメラ距離の変化で機体が上下するのを防ぐ
+        // 構図の基準を巡航時の距離に置き、引いた距離に比例して位置を固定しない
         const float arm = camera_arm();
-        const float span = 2 * arm * view.tangent;
+        const float span = 2 * (arm - pullback) * view.tangent;
         // 横移動は画面中央で大きく見せ、端では先読みを抜いて照準と機体を揃える
         const V limits = Course::flight_limits(g.stage);
         const float y = std::lerp(cy, g.y / limits.y, .75f);
         const float lateral = cx * k_rangeX + (.45f * lookAhead + .022f * orbitX) * (1.f - cx * cx);
+        const float lag = 3.3f * sway * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
         const float vertical = y * (y < 0 ? .11f : .135f);
         const float edgeY = frameY > 0 ? .37f : .67f;
@@ -316,10 +327,12 @@ struct Flight
         // 下降時は視点を機体の下へ、上昇時は背面側へ回す。端では直進時の構図へ戻す
         const float orbit = heave * heave * heave * (heave < 0 ? .105f : .032f) * (1.f - tilt * tilt);
         const float center = std::lerp(k_cruiseY - rise + orbit, edgeY, limit_weight(frameY));
-        const float height = span * (center - lift - margin - .5f);
-        const float side = span * k_aspect * lateral;
+        // 機体が先行する分は実距離で残し、下降中は腹側への回り込みを優先する
+        const float bob = heave * (heave > 0 ? 1.25f : .65f - 1.15f * heave * heave) * (1.f - y * y);
+        const float height = span * (center - lift - margin - .5f) - bob;
+        const float side = span * k_aspect * lateral + lag;
         orient_camera(arm, side, height, g.fov);
-        // 回転後の視点から機体を同じ画面位置に収め、その経路に沿って壁を検査する
+        // 操縦による移動を含めた視点までの経路に沿って壁を検査する
         const V player{g.x, g.y, g.s};
         const V behind = offset(offset(offset({}, view.forward, -arm), view.right, -side), view.up, height);
         const float d = a_course.camera_distance(g.stage, player, offset(player, behind));

@@ -905,6 +905,57 @@ void check_camera_orbit()
     }
 }
 
+/// @brief 旋回と昇降でカメラが引き、停止後は元の奥行きと構図に戻ることを検査する
+void check_chase_distance()
+{
+    for (int hz : {30, 60, 120})
+        for (int craft = 0; craft < 3; ++craft)
+            for (bool vertical : {false, true})
+            {
+                av::Game g;
+                g.stage = 1;
+                g.length = av::k_length[g.stage];
+                g.s = 500;
+                g.craft = craft;
+                g.settings.bank = true;
+                av::Flight flight;
+                av::Course course;
+                const float dt = 1.f / hz;
+                const float cruise = av::Flight::k_cruiseArm;
+                float lastDepth = cruise, left = .5f, right = .5f;
+                const auto drive = [&](float axis, int ticks)
+                {
+                    Input input{};
+                    input.x = vertical ? 0.f : axis;
+                    input.y = vertical ? axis : 0.f;
+                    for (int tick = 0; tick < ticks; ++tick)
+                    {
+                        flight.move(g, input, course, dt, dt);
+                        const auto p = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+                        assert(p.depth >= cruise - .001f && p.depth < cruise + 6.f);
+                        assert(std::abs(p.depth - lastDepth) < 16.f * dt);
+                        assert(std::abs(g.fov - 58.f) < .001f);
+                        left = std::min(left, p.x);
+                        right = std::max(right, p.x);
+                        lastDepth = p.depth;
+                    }
+                };
+                drive(.1f, hz / 5);
+                assert(lastDepth < cruise + .15f);
+                drive(1, 2 * hz / 5);
+                assert(lastDepth > cruise + 1.2f);
+                drive(-1, 4 * hz / 5);
+                assert(lastDepth > cruise + 1.2f);
+                drive(1, 2 * hz / 5);
+                if (!vertical && craft == 0)
+                    assert(right - left > .25f);
+                drive(0, 2 * hz);
+                assert(std::abs(lastDepth - cruise) < .01f);
+                const auto settled = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
+                assert(std::abs(settled.x - g.aimX) < .001f);
+            }
+}
+
 /// @brief 切り返し時の照準、尾部、バンク、視点を同じ入力時刻で比較する
 void check_turn_response()
 {
@@ -1448,6 +1499,7 @@ int main()
     check_vertical_reticle();
     check_short_input();
     check_camera_orbit();
+    check_chase_distance();
     check_turn_response();
     check_turn_inertia();
     check_settling();
