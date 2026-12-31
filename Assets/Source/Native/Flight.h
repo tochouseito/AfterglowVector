@@ -271,9 +271,9 @@ struct Flight
         // 操縦の強さは実速度で測り、端で押し続けても距離を戻す
         const float lateral = vx / 31.f, vertical = vy / 21.f;
         const float motion = std::min(1.f, std::hypot(lateral, vertical));
-        // 実速度が追従方向と逆になる切り返しでは、視点が追いつくまで周囲を広く見せる
+        // 切り返しの余白は残しつつ、通常の旋回で機体が縮みすぎないようにする
         const float reverse = std::clamp(-orbitX * lateral - heave * vertical, 0.f, 1.f);
-        const float target = 3.2f * motion * motion + 1.8f * reverse;
+        const float target = 2.2f * motion * motion + .7f * reverse;
         spring(pullback, pullbackRate, target, 10.f, a_dt);
     }
 
@@ -309,14 +309,15 @@ struct Flight
         // 横移動は画面中央で大きく見せ、端では先読みを抜いて照準と機体を揃える
         const V limits = Course::flight_limits(g.stage);
         const float y = std::lerp(cy, g.y / limits.y, .75f);
-        const float lateral = cx * k_rangeX + (.45f * lookAhead + .022f * orbitX) * (1.f - cx * cx);
+        // 視点が近づいた分、停止後まで残る回り込みの横ずれを抑える
+        const float lateral = cx * k_rangeX + (.45f * lookAhead + .018f * orbitX) * (1.f - cx * cx);
         const float lag = 3.3f * sway * (1.f - cx * cx);
         // 巡航時は排気口を画面の下 1/3 付近に置き、下降時にも尾翼と噴射の余白を残す
         const float vertical = y * (y < 0 ? .11f : .135f);
         const float edgeY = frameY > 0 ? .37f : .67f;
-        // 視点より先に傾く内翼にも、計器の上に余白を取る
+        // 水平旋回では機体を画面下側に残し、翼端と計器の余白は別に確保する
         const float tilt = cameraBank / k_cameraRoll;
-        const float lift = .055f * tilt * tilt + .033f * bank * bank;
+        const float lift = .012f * tilt * tilt + .024f * bank * bank;
         const float rise = vertical + .018f * heave;
         // 斜め下降の終端でも左右の計器より上に翼を収める
         const float sideWeight = std::clamp((std::abs(lateral) / k_rangeX - .27f) * 2.f, 0.f, 1.f);
@@ -333,8 +334,16 @@ struct Flight
         const float center = std::lerp(k_cruiseY - rise + orbit, edgeY, limit_weight(frameY));
         // 機体が先行する分は実距離で残し、下降中は腹側への回り込みを優先する
         const float bob = heave * (heave > 0 ? 1.25f : .65f - 1.15f * heave * heave) * (1.f - y * y);
-        const float height = span * (center - lift - margin - .5f) - bob;
         const float side = span * k_aspect * lateral + lag;
+        const float baseHeight = span * (center - lift - margin - .5f) - bob;
+        // 右下へ傾く翼端が弾数欄に近づくときだけ補う。下降時に確保した余白は重ねない
+        const float right = std::clamp(.5f + 6.f * side / (span * k_aspect), 0.f, 1.f);
+        const float wing = std::clamp((cameraBank - g.bank) / 32.f, 0.f, 1.f);
+        // 視点ロールを切ると翼だけが傾き、水平線を傾ける場合より翼端が下がる
+        const float padding = g.settings.bank ? .027f * wing * wing : .075f * wing;
+        const float available = std::max(0.f, baseHeight / span + (g.settings.bank ? .02f : .055f));
+        const float wingMargin = std::min(padding + .035f * downWeight * wing, available);
+        const float height = baseHeight - span * wingMargin * right * right * (3.f - 2.f * right);
         orient_camera(arm, side, height, g.fov);
         // 操縦による移動を含めた視点までの経路に沿って壁を検査する
         const V player{g.x, g.y, g.s};

@@ -922,7 +922,7 @@ void check_chase_distance()
                 av::Course course;
                 const float dt = 1.f / hz;
                 const float cruise = av::Flight::k_cruiseArm;
-                float lastDepth = cruise, left = .5f, right = .5f;
+                float lastDepth = cruise, left = .5f, right = .5f, lastY = av::Flight::k_cruiseY;
                 const auto drive = [&](float axis, int ticks)
                 {
                     Input input{};
@@ -932,7 +932,14 @@ void check_chase_distance()
                     {
                         flight.move(g, input, course, dt, dt);
                         const auto p = flight.view.project(av::absolute(g.stage, {g.x, g.y, g.s}));
-                        assert(p.depth >= cruise - .001f && p.depth < cruise + 6.f);
+                        // 切り返しても機体が急に縮まず、水平旋回では画面の下半分に残る
+                        assert(p.depth >= cruise - .001f && p.depth < cruise + 2.6f);
+                        if (!vertical)
+                        {
+                            assert(p.y >= .5f && p.y <= av::Flight::k_cruiseY + .001f);
+                            assert(std::abs(p.y - lastY) < .5f * dt);
+                        }
+                        lastY = p.y;
                         assert(std::abs(p.depth - lastDepth) < 16.f * dt);
                         assert(std::abs(g.fov - 58.f) < .001f);
                         left = std::min(left, p.x);
