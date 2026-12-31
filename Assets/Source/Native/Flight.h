@@ -61,7 +61,7 @@ struct Flight
 {
     static constexpr float k_cruiseArm = 14.2f;
     static constexpr float k_cruiseY = .56f;
-    static constexpr float k_cameraRoll = 22.f;
+    static constexpr float k_cameraRoll = 45.f;
     static constexpr float k_lowerScale = .94f, k_sideScale = .975f;
     float thrust{}, thrustRate{}, heave{}, heaveRate{};
     float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
@@ -324,19 +324,36 @@ struct Flight
         return std::lerp(k_cruiseArm - .86f * thrust, edgeArm, weight) + pullback;
     }
 
+    /// @brief 機体のバンクとは別に、飛行域の横位置と横速度から水平線の傾きを追う
+    void follow_roll(const Game &a_game, float a_horizontal, float a_dt)
+    {
+        if (!a_game.settings.bank)
+        {
+            cameraBank = cameraBankRate = 0.f;
+            return;
+        }
+
+        const float x = a_game.x / Course::flight_limits(a_game.stage).x;
+        const float speed = std::clamp(vx / 31.f, -1.f, 1.f);
+        // 切り返しでも機体が外側にいる間は、直前の旋回方向を残す
+        const float turn = std::clamp(1.9f * x + .14f * speed, -1.f, 1.f);
+        const float motion = std::min(1.f, std::abs(vx) / 10.f + std::abs(a_horizontal));
+        // 移動限界で止まったときは外向きに押している分だけを残す
+        const float pressure = x * a_horizontal > 0 ? a_horizontal : 0.f;
+        float target = std::lerp(-k_cameraRoll * turn * motion, -7.f * pressure, limit_weight(x));
+        // 端から中央へ戻るときに、弱まった傾きが元の方向へ再び強まるのを防ぐ
+        if (turn * speed < 0)
+            target = std::clamp(target, -std::abs(cameraBank), std::abs(cameraBank));
+        const float response = std::lerp(17.f, 8.f, motion);
+        spring(cameraBank, cameraBankRate, target, response, a_dt);
+    }
+
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
     void camera(Game &g, const Course &a_course, float a_dt, float a_horizontal = 0, float a_vertical = 0)
     {
         // 操縦による旋回だけを視点で追う。機体の揺り戻しや回避ロールは水平線に伝えない
         const float bank = g.bank / k_maxBank;
-        if (g.settings.bank)
-        {
-            const float roll = -turnMomentum;
-            const float response = std::lerp(21.f, 7.f, std::min(1.f, std::abs(vx) / 10.f + std::abs(roll)));
-            spring(cameraBank, cameraBankRate, k_cameraRoll * turn_curve(roll), response, a_dt);
-        }
-        else
-            cameraBank = cameraBankRate = 0.f;
+        follow_roll(g, a_horizontal, a_dt);
         view.orient(0, 0, cameraBank * k_rad, g.fov);
         follow_player(g, a_dt, a_horizontal, a_vertical);
 
@@ -372,16 +389,21 @@ struct Flight
         const float center = std::lerp(k_cruiseY - rise + orbit, edgeY, limit_weight(frameY));
         // 機体が先行する分は実距離で残し、下降中は腹側への回り込みを優先する
         const float bob = heave * (heave > 0 ? 1.25f : .65f - 1.15f * heave * heave) * (1.f - y * y);
-        const float side = span * k_aspect * lateral + lag;
+        const float offsetX = span * k_aspect * lateral + lag;
         const float baseHeight = span * (center - lift - margin - .5f) - bob;
         // 右下へ傾く翼端が弾数欄に近づくときだけ補う。下降時に確保した余白は重ねない
-        const float right = std::clamp(.5f + 6.f * side / (span * k_aspect), 0.f, 1.f);
+        const float right = std::clamp(.5f + 6.f * offsetX / (span * k_aspect), 0.f, 1.f);
         const float wing = std::clamp((cameraBank - g.bank) / 32.f, 0.f, 1.f);
         // 視点ロールを切ると翼だけが傾き、水平線を傾ける場合より翼端が下がる
-        const float padding = g.settings.bank ? .027f * wing * wing : .1f * wing;
+        const float padding = g.settings.bank ? .039f * wing * (2.f - wing) : .1f * wing;
         const float available = std::max(0.f, baseHeight / span + (g.settings.bank ? .02f : .125f));
+        const float weight = right * right * (3.f - 2.f * right);
         const float wingMargin = std::min(padding + .035f * downWeight * wing, available);
-        const float height = baseHeight - span * wingMargin * right * right * (3.f - 2.f * right);
+        const float height = baseHeight - span * wingMargin * weight;
+        // 大きな逆バンクでは機体を持ち上げすぎず、横にも翼端の余白を取る
+        const float overlap = g.settings.bank ? std::max(0.f, (wing - .25f) / .75f) : 0.f;
+        const float shift = .026f * overlap * overlap * (3.f - 2.f * overlap);
+        const float side = offsetX - shift * weight * span * k_aspect;
         orient_camera(arm, side, height, g.fov);
         // 操縦による移動を含めた視点までの経路に沿って壁を検査する
         const V player{g.x, g.y, g.s};

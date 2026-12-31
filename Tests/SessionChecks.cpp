@@ -987,7 +987,7 @@ void check_turn_response()
                 for (int i = 0; i < ticks; ++i)
                 {
                     flight.move(g, input, course, dt, dt);
-                    assert(std::abs(g.bank) <= 48 && std::abs(flight.view.roll) <= 22 * av::k_rad);
+                    assert(std::abs(g.bank) <= 48 && std::abs(flight.view.roll) <= 45 * av::k_rad);
                 }
             };
             const auto tail = [&]()
@@ -996,6 +996,15 @@ void check_turn_response()
                 return flight.view.project(av::offset(center, av::Flight::aircraft(g).forward, -6)).x;
             };
             drive(hz * 3 / 10, -sign);
+            // 同じ軌道で機体の姿勢と旋回の履歴だけが違っても、視点ロールは変わらない
+            auto opposite = flight;
+            auto other = g;
+            opposite.turnMomentum = -flight.turnMomentum;
+            other.bank = -g.bank;
+            opposite.follow_roll(other, sign, dt);
+            auto same = flight;
+            same.follow_roll(g, sign, dt);
+            assert(same.cameraBank == opposite.cameraBank && same.cameraBankRate == opposite.cameraBankRate);
             const float beforeAim = g.aimX, beforeTail = tail();
             drive(hz / 5, sign);
             assert((g.aimX - beforeAim) * sign > .07f && (beforeTail - tail()) * sign > .09f);
@@ -1006,7 +1015,9 @@ void check_turn_response()
             assert(g.bank * sign < -20 && flight.cameraBank * sign > 0);
             drive(hz / 5, 0);
             assert(flight.vx * sign > 0 && g.bank * sign < -10);
-            assert(flight.cameraBank * sign < -6);
+            assert(flight.cameraBank * sign > 5);
+            drive(hz * 2 / 5, 0);
+            assert(flight.cameraBank * sign < 0);
             const float held = g.aimX;
             g.settings.bank = false;
             drive(1, 0);
@@ -1040,11 +1051,11 @@ void check_reversal_order()
             assert(g.bank < -30 && flight.cameraBank < -6);
             input.x = -1;
             int slide = 0, bank = 0, horizon = 0;
-            for (int tick = 1; tick <= 4 * hz / 5; ++tick)
+            for (int tick = 1; tick <= hz; ++tick)
             {
                 const float aim = g.aimX;
                 flight.move(g, input, course, dt, dt);
-                assert(g.aimX < aim);
+                assert(tick <= 4 * hz / 5 ? g.aimX < aim : g.aimX <= aim);
                 assert(std::abs(av::Flight::control_axis(g.sight.screen.x, av::Flight::k_rangeX) - g.aimX) < .00001f);
                 if (!slide && flight.vx < 0)
                     slide = tick;
@@ -1055,7 +1066,7 @@ void check_reversal_order()
             }
             assert(slide * dt >= .13f && slide * dt < .3f);
             assert(bank > slide && bank * dt < .55f);
-            assert((horizon - bank) * dt > .05f && horizon * dt < .7f);
+            assert((horizon - bank) * dt > .45f && horizon * dt < 1.f);
         }
 }
 
@@ -1095,7 +1106,7 @@ void check_turn_inertia()
             peak = std::max(peak, std::abs(flight.cameraBank));
         }
         // 端へ押し続ける間は旋回の傾きを残し、解放したときだけ水平へ戻す
-        assert(peak > 20 && peak <= 22 && flight.cameraBank > 5 && flight.cameraBank < 9);
+        assert(peak > 40 && peak <= 45 && flight.cameraBank > 5 && flight.cameraBank < 9);
         Input held{};
         held.x = -1;
         for (int tick = 0; tick < hz / 4; ++tick)
@@ -1156,7 +1167,10 @@ void check_edge_orbit()
                 if (roll)
                     assert(-flight.cameraBank * sign > 5);
                 drive(-sign, hz / 2);
-                assert(g.bank * sign > 30 && (roll ? flight.cameraBank * sign > 5 : flight.cameraBank == 0));
+                assert(g.bank * sign > 30 && (roll ? flight.cameraBank * sign < 0 : flight.cameraBank == 0));
+                assert(std::abs(flight.cameraBank) < 8);
+                drive(-sign, hz * 3 / 4);
+                assert(roll ? flight.cameraBank * sign > 10 : flight.cameraBank == 0);
             }
 }
 
