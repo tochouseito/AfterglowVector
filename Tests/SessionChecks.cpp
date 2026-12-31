@@ -988,19 +988,62 @@ void check_turn_response()
             const float beforeAim = g.aimX, beforeTail = tail();
             drive(hz / 5, sign);
             assert((g.aimX - beforeAim) * sign > .07f && (beforeTail - tail()) * sign > .09f);
-            assert(std::abs(g.bank) < 3 && flight.view.roll * sign > 3 * av::k_rad);
+            // 照準だけが先に反転し、機体と視点はどちらも直前の旋回を保つ
+            assert(g.bank * sign > 30 && flight.cameraBank * sign > 10);
             drive(hz * 3 / 10, sign);
-            assert(g.bank * sign < -40 && flight.view.roll * sign < -6 * av::k_rad);
+            // 機体が反対側に傾いた時点でも、視点はまだ水平を通過していない
+            assert(g.bank * sign < -20 && flight.cameraBank * sign > 0);
             drive(hz / 5, 0);
             assert(flight.vx * sign > 0 && g.bank * sign < -10);
+            assert(flight.cameraBank * sign < -6);
             const float held = g.aimX;
             g.settings.bank = false;
             drive(1, 0);
-            assert(flight.view.roll == 0);
+            assert(flight.view.roll == 0 && flight.cameraBankRate == 0);
             g.settings.bank = true;
             drive(hz * 2, 0);
             assert(g.aimX == held && g.bank == 0 && std::abs(flight.view.roll) < .0001f);
             assert(std::abs(tail() - held) < .001f);
+        }
+}
+
+/// @brief 操縦を反転しても照準、横移動、バンク、水平線の順に切り替わることを検査する
+void check_reversal_order()
+{
+    for (int hz : {30, 60, 120})
+        for (int craft = 0; craft < 3; ++craft)
+        {
+            av::Game g;
+            av::Flight flight;
+            av::Course course;
+            g.stage = 1;
+            g.craft = craft;
+            g.s = 500;
+            g.length = av::k_length[g.stage];
+            g.settings.bank = true;
+            const float dt = 1.f / hz;
+            Input input{};
+            input.x = 1;
+            for (int tick = 0; tick < 2 * hz / 5; ++tick)
+                flight.move(g, input, course, dt, dt);
+            assert(g.bank < -30 && flight.cameraBank < -6);
+            input.x = -1;
+            int slide = 0, bank = 0, horizon = 0;
+            for (int tick = 1; tick <= 4 * hz / 5; ++tick)
+            {
+                const float aim = g.aimX;
+                flight.move(g, input, course, dt, dt);
+                assert(g.aimX < aim && std::abs(g.aimX - g.sight.screen.x) < .00001f);
+                if (!slide && flight.vx < 0)
+                    slide = tick;
+                if (!bank && g.bank > 0)
+                    bank = tick;
+                if (!horizon && flight.cameraBank > 0)
+                    horizon = tick;
+            }
+            assert(slide * dt >= .13f && slide * dt < .3f);
+            assert(bank > slide && bank * dt < .55f);
+            assert((horizon - bank) * dt > .05f && horizon * dt < .7f);
         }
 }
 
@@ -1501,6 +1544,7 @@ int main()
     check_camera_orbit();
     check_chase_distance();
     check_turn_response();
+    check_reversal_order();
     check_turn_inertia();
     check_settling();
     check_flight_effects();

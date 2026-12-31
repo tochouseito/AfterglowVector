@@ -66,6 +66,7 @@ struct Flight
     float thrust{}, thrustRate{}, heave{}, heaveRate{};
     float vx{}, vy{}, cx{}, cy{}, distance{k_cruiseArm}, spin{}, cool{}, recover{};
     float cameraBank{}, lookAhead{};
+    float turnMomentum{}, turnRate{};
     float bankRate{}, cameraBankRate{}, leadRate{}, cxRate{}, cyRate{}, frameRateX{}, frameRateY{};
     float frameX{}, frameY{};
     float orbitX{}, orbitRateX{};
@@ -289,11 +290,14 @@ struct Flight
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
     void camera(Game &g, const Course &a_course, float a_dt, float a_horizontal = 0, float a_vertical = 0)
     {
-        // 回避ロールを視点に伝えず、切り返しでは機体が水平を通過した後も傾きを残す
-        // バンクの端で勾配を緩め、水平線が途中で急に止まるのを防ぐ
+        // 操縦による旋回だけを視点で追う。機体の揺り戻しや回避ロールは水平線に伝えない
         const float bank = g.bank / k_maxBank;
         if (g.settings.bank)
-            spring(cameraBank, cameraBankRate, k_cameraRoll * bank * (1.3f - .3f * bank * bank), 12.f, a_dt);
+        {
+            const float roll = -turnMomentum;
+            const float response = std::lerp(21.f, 7.f, std::min(1.f, std::abs(vx) / 10.f + std::abs(roll)));
+            spring(cameraBank, cameraBankRate, k_cameraRoll * turn_curve(roll), response, a_dt);
+        }
         else
             cameraBank = cameraBankRate = 0.f;
         view.orient(0, 0, cameraBank * k_rad, g.fov);
@@ -349,6 +353,12 @@ struct Flight
 
     static constexpr float k_maxBank = 48.f;
 
+    /// @brief 最大傾斜に近づくほど勾配を緩め、旋回に入るときの小さな傾きを残す
+    static float turn_curve(float a_turn)
+    {
+        return a_turn * (1.45f - .45f * a_turn * a_turn);
+    }
+
     /// @brief 入力は実時間で照準に積算し、機体はゲーム内時間で目標へ追従する
     void move(Game &g, const Input &i, Course &a_course, float dt, float a_real)
     {
@@ -387,11 +397,17 @@ struct Flight
         // ロールによる横ずれは回転中だけ保ち、終了後は保持した照準へ戻す
         const float shift = direction * step * 4 / .6f;
         const float rollOffset = step > 0 ? direction * (.6f - spin - step) * 4 / .6f : 0;
-        const float nextX = track(g.x, vx, targetX + rollOffset, 22.f, sx, 420.f, dt) + shift;
+        // 逆入力時は横滑りを徐々に止め、微調整と回避ロールには通常の加速度を使う
+        const float reverse = std::clamp(-x * vx / sx, 0.f, 1.f);
+        const float accel = step > 0 ? 420.f : 420.f / (1.f + 2.1f * reverse);
+        const float nextX = track(g.x, vx, targetX + rollOffset, 22.f, sx, accel, dt) + shift;
         const float nextY = track(g.y, vy, targetY, 22.f, sy, 300.f, dt);
         // スティックを戻しても横移動中は傾きを残す。翼端判定にも同じ姿勢を使う
         const float turn = x * g.x > 0 ? x * (1.f - limit_weight(g.x / limits.x)) : x;
-        const float targetBank = -k_maxBank * (.72f * turn + .28f * vx / sx);
+        const float effort = .18f * turn + .82f * vx / sx;
+        const float response = std::lerp(24.f, 12.f, std::min(1.f, std::abs(turn) + std::abs(vx) / 8.f));
+        spring(turnMomentum, turnRate, effort, response, dt);
+        const float targetBank = -k_maxBank * turn_curve(turnMomentum);
         // 中立への復帰だけを弱い減衰にし、反転入力の応答と最大傾斜を維持する
         const float damping = std::abs(targetBank) < 2.f ? .62f : 1.f;
         g.bank = track(g.bank, bankRate, targetBank, 18.f, 300.f, 3800.f, dt, damping);
