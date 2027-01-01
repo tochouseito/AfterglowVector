@@ -66,7 +66,8 @@ struct Flight
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_maxBank = 20.f;
     static constexpr float k_maxClimb = 5.f, k_maxDive = 4.f;
-    float spin{}, cool{}, recover{}, motion{}, bankRate{}, pitchRate{};
+    float spin{}, cool{}, recover{}, motion{}, bankRate{};
+    float pitchLead{}, pitchFollow{};
     int direction{};
     View view{};
 
@@ -106,7 +107,7 @@ struct Flight
         return std::clamp(travel * a_scale, -1.f, 1.f);
     }
 
-    /// @brief ピッチとバンクを同じ臨界減衰で追従させ、反転と水平復帰の角速度を連続に保つ
+    /// @brief バンクは従来の臨界減衰で反転と水平復帰の角速度を連続に保つ
     static void tilt(float &a_angle, float &a_rate, float a_target, float a_dt)
     {
         constexpr float k_response = 24.f;
@@ -117,6 +118,22 @@ struct Flight
         a_rate = (a_rate - k_response * step) * decay;
         if (a_target == 0 && std::abs(a_angle) < .01f && std::abs(a_rate) < .2f)
             a_angle = a_rate = 0.f;
+    }
+
+    /// @brief 機首は一次遅れを3段重ね、入力が反転しても角度、角速度、角加速度を滑らかにつなぐ
+    void update_pitch(float &a_pitch, float a_target, float a_dt)
+    {
+        constexpr float k_response = 22.5f;
+        const float t = k_response * a_dt;
+        const float decay = std::exp(-t);
+        // フレーム刻みで応答が変わらないよう、全段を更新前の値から解析解で進める
+        const float lead = pitchLead - a_target;
+        const float follow = pitchFollow - a_target;
+        a_pitch = a_target + (a_pitch - a_target + t * (follow + .5f * t * lead)) * decay;
+        pitchFollow = a_target + (follow + t * lead) * decay;
+        pitchLead = a_target + lead * decay;
+        if (a_target == 0 && std::max({std::abs(a_pitch), std::abs(pitchFollow), std::abs(pitchLead)}) < .005f)
+            a_pitch = pitchFollow = pitchLead = 0.f;
     }
 
     /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
@@ -197,7 +214,7 @@ struct Flight
         const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
         const float vertical = movement_ratio(requestedY, g.y - y, scale / limits.y);
         tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
-        tilt(g.pitch, pitchRate, (vertical > 0 ? k_maxClimb : k_maxDive) * vertical, dt);
+        update_pitch(g.pitch, (vertical > 0 ? k_maxClimb : k_maxDive) * vertical, dt);
         fixed_camera(g);
     }
 };

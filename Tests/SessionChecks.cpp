@@ -854,6 +854,8 @@ void check_aircraft_pitch()
                 g.settings.invert = invert;
                 const float dt = 1.f / hz;
                 const float up = av::Flight::k_maxClimb, down = av::Flight::k_maxDive;
+                const int settle = 13 * hz / 30;
+                float previousRate = 0;
                 const auto step = [&](float x, float y, int ticks)
                 {
                     Input input{};
@@ -866,20 +868,30 @@ void check_aircraft_pitch()
                         session.update(input, dt);
                         check_fixed_camera(session);
                         assert(!g.terrainHit && g.lesson == av::LessonMode::Manual);
-                        assert(std::abs(g.pitch - before) < 85.f * dt);
+                        const float rate = (g.pitch - before) / dt;
+                        assert(std::abs(rate) < 56.f);
+                        assert(std::abs(rate - previousRate) < 1100.f * dt);
+                        previousRate = rate;
                     }
                 };
-                step(0, sign, hz / 3);
+                step(0, sign, hz / 6);
+                // 位置は即応し、機首だけが遅れて目標角へ近づく
+                assert(std::abs(g.y - sign * av::Course::flight_limits(g.stage).y / 3.f) < .001f);
+                const float progress = g.pitch / (sign > 0 ? up : -down);
+                assert(progress > .70f && progress < .75f);
+                step(0, sign, settle - hz / 6);
                 assert(g.bank == 0 && sign * g.y > 0 && sign * av::Flight::aircraft(g).forward.y > 0);
                 assert(std::abs(g.pitch - (sign > 0 ? up : -down)) < .05f);
                 step(0, -sign, 1);
                 assert(sign * g.pitch > 0);
-                step(0, -sign, hz / 3 - 1);
+                step(0, -sign, settle - 1);
                 assert(std::abs(g.pitch - (sign > 0 ? -down : up)) < .05f);
                 const float held = g.y;
-                step(0, 0, hz / 2);
+                step(0, 0, hz / 6);
+                assert(-sign * g.pitch > .9f && -sign * g.pitch < 1.6f);
+                step(0, 0, hz / 3);
                 assert(g.y == held && g.pitch == 0);
-                step(1, sign, hz / 3);
+                step(1, sign, settle);
                 assert(g.bank < -13.f && std::abs(g.pitch - (sign > 0 ? up : -down) / std::sqrt(2.f)) < .05f);
                 step(0, sign, hz);
                 assert(g.y == sign * av::Course::flight_limits(g.stage).y && g.pitch == 0);
