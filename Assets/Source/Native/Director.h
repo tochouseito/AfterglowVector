@@ -50,7 +50,7 @@ class Director : public cue::Behaviour
             s.page(Page::Fly);
             s.g.s = starts[name[1] - '1'];
             s.combat.seek(s.g);
-            s.flight.camera(s.g, s.course, 0);
+            s.flight.fixed_camera(s.g);
             m_joinShot = true;
             return true;
         }
@@ -62,7 +62,7 @@ class Director : public cue::Behaviour
             s.page(Page::Fly);
             s.g.s = s.g.length - 800;
             s.combat.seek(s.g);
-            s.flight.camera(s.g, s.course, 0);
+            s.flight.fixed_camera(s.g);
             m_joinShot = true;
             return true;
         }
@@ -97,7 +97,7 @@ class Director : public cue::Behaviour
             s.g.s = s.g.length * (value % 1000) / 1000.f;
             s.g.world = s.g.s / k_cruise;
             s.course.constrain(s.g, 0);
-            s.flight.camera(s.g, s.course, 0);
+            s.flight.fixed_camera(s.g);
             m_screenShot = true;
             return true;
         }
@@ -118,7 +118,7 @@ class Director : public cue::Behaviour
             s.begin();
             s.g.s = static_cast<float>(distance);
             s.course.constrain(s.g, 0);
-            s.flight.camera(s.g, s.course, 0);
+            s.flight.fixed_camera(s.g);
             m_screenShot = true;
             return true;
         }
@@ -183,10 +183,8 @@ class Director : public cue::Behaviour
         s.page(Page::Fly);
         const float start[] = {0, 500, 3630, 1800, 5100, 5700, 5100, 9650};
         s.g.s = start[stage];
-        if (m_oceanRun)
-            s.g.settings.bank = true;
         s.combat.seek(s.g);
-        s.flight.camera(s.g, s.course, 0);
+        s.flight.fixed_camera(s.g);
         return true;
     }
 
@@ -379,13 +377,13 @@ class Director : public cue::Behaviour
                 s.update({}, 1.f / 60);
             else if (m_oceanRun)
             {
-                // 敵機への照準補正や被弾の差を除き、飛行と描画だけを比較する
+                // 戦闘や被弾の差を除き、飛行と描画だけを比較する
                 constexpr float k_dt = 1.f / 60;
                 g.world += k_dt;
                 g.timer += k_dt;
                 const Input demo = m_verticalRun ? vertical_input(m_frame) : ocean_input(m_frame);
                 ++m_frame;
-                s.flight.move(g, demo, s.course, k_dt, k_dt);
+                s.flight.move(g, demo, s.course, k_dt);
             }
             else if (m_replay && !m_screenShot)
             {
@@ -443,7 +441,7 @@ class Director : public cue::Behaviour
                         for (const auto &e : g.enemies)
                             if (e.kind == Kind::Ace && !e.shielded)
                             {
-                                Flight::aim_at(demo, g, e.screen.x, e.screen.y, 1.f / 60);
+                                Flight::steer(demo, g, e.p, 1.f / 60);
                             }
                 }
                 else

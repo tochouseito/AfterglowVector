@@ -78,7 +78,7 @@ class Combat
         emit_encounters(g, a_dt);
         advance_enemies(g, a_dt);
         int damage = g.terrainDamage;
-        const float evadeAngle = std::abs(g.debugPlay ? a_flight.roll_angle() : g.roll);
+        const float evadeAngle = std::abs(a_flight.roll_angle());
         const bool evade = evadeAngle >= 60.f && evadeAngle < 270.f;
         for (auto &enemy : g.enemies)
         {
@@ -96,9 +96,6 @@ class Combat
             fire_enemy(g, enemy);
         }
 
-        // 単独出撃ではカメラと機首の軸が一致するため視差補正は不要
-        if (!g.debugPlay)
-            refine_sight(g, a_flight);
         acquire(g, a_realDt);
         if (a_input.missile && m_salvo <= k_epsilon)
         {
@@ -931,21 +928,6 @@ class Combat
         }
     }
 
-    /// @brief 照準線が可視の敵を通る場合、機首がすれ違い時に急転しないよう捕捉可能な距離で視差を補正する
-    static void refine_sight(Game &a_game, const Flight &a_flight)
-    {
-        for (const auto &enemy : a_game.enemies)
-        {
-            if (!enemy.visible || enemy.shielded || enemy.escaped || enemy.kind == Kind::Ally ||
-                enemy.p.s - a_game.s < 30.f || enemy.p.s >= a_game.sight.point.s)
-                continue;
-            const Sight candidate = a_flight.sight_at(a_game, enemy.p.s - a_game.s);
-            const float radius = profile(enemy).radius;
-            if (length2(sub(candidate.point, enemy.p)) <= radius * radius)
-                a_game.sight = candidate;
-        }
-    }
-
     /// @brief 機関砲は機首から照準点へ直進させ、発射後に誘導しない
     void fire_gun(Game &g)
     {
@@ -976,7 +958,7 @@ class Combat
         return impact(sub(a_shot.prev, a_enemy.previous), sub(a_shot.p, a_enemy.p), profile(a_enemy).radius);
     }
 
-    /// @brief 敵弾の到達と、ロールによる誘導解除を判定する
+    /// @brief 敵弾の到達と、回避による誘導解除を判定する
     static bool enemy_collision(Game &a_game, const Shot &a_shot, bool a_evade, float a_dt, int &a_damage)
     {
         if (a_shot.target > 0)

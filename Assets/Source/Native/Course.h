@@ -451,7 +451,7 @@ class Course
         return lo * length;
     }
 
-    /// @brief 照準の端に対応する操縦範囲を地形判定と共有する
+    /// @brief 平行移動の上限を地形判定と共有する
     static constexpr V flight_limits(int a_stage)
     {
         return {a_stage == 2   ? 32.f

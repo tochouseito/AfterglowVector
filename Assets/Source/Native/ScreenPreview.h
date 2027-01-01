@@ -57,7 +57,7 @@ inline bool preview_screen(Session &a_session, int a_number, bool a_pad)
             g.kills = 19;
             g.maxCombo = 10;
             g.mission = 2;
-            a_session.flight.camera(g, a_session.course, 0);
+            a_session.flight.fixed_camera(g);
             a_session.page(Page::Result);
         }
         return true;
@@ -143,7 +143,7 @@ inline bool preview_screen(Session &a_session, int a_number, bool a_pad)
             g.guidedCount = 2;
             g.successes = 6;
             g.acesCleared = g.stage == 14;
-            a_session.flight.camera(g, a_session.course, 0);
+            a_session.flight.fixed_camera(g);
         }
         if (a_number == 24)
         {

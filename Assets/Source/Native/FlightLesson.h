@@ -27,14 +27,5 @@ struct FlightLesson
         input.x = stroke(5.76f) - stroke(6.44f) - stroke(7.92f) + stroke(8.58f);
         return input;
     }
-
-    /// @brief 入力分だけ平行移動し、同じ更新内でカメラを自機と同じ高さの真後ろに置く
-    static void move(Game &a_game, Flight &a_flight, const Input &a_input, float a_dt)
-    {
-        Flight::move_parallel(a_game, a_input.x, a_input.y, a_dt);
-        a_game.s += a_game.speed * a_dt;
-        a_game.world += a_dt;
-        a_flight.fixed_camera(a_game);
-    }
 };
 } // namespace av

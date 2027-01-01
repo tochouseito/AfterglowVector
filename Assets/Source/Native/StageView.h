@@ -384,20 +384,17 @@ class StageView
             auto p = absolute(g.stage, {g.x, g.y, g.s});
             const View body = Flight::aircraft(g);
             const V rot{body.pitch / k_rad, -body.yaw / k_rad, body.roll / k_rad};
-            if (s.flight.distance > 5)
+            place(root, craft(g.craft), Tint::White, p, {7.97f, 2.8f, 12}, rot);
+            const auto flame = JetFlame::from(g);
+            const auto mounts = JetMounts::for_craft(g.craft);
+            for (float side : {-1.f, 1.f})
             {
-                place(root, craft(g.craft), Tint::White, p, {7.97f, 2.8f, 12}, rot);
-                const auto flame = JetFlame::from(g);
-                const auto mounts = JetMounts::for_craft(g.craft);
-                for (float side : {-1.f, 1.f})
-                {
-                    const V nozzle = JetMounts::point(p, body, mounts.nozzle, side);
-                    if (g.page == Page::Fly)
-                        draw_exhaust(root, nozzle, body.forward, flame, g);
-                    flame.draw(nozzle, body.forward, rot, g.special ? Tint::Cyan : Tint::Orange,
-                               [&](Shape shape, Tint tint, V pos, V size, V angles)
-                               { place(root, shape, tint, pos, size, angles); });
-                }
+                const V nozzle = JetMounts::point(p, body, mounts.nozzle, side);
+                if (g.page == Page::Fly)
+                    draw_exhaust(root, nozzle, body.forward, flame, g);
+                flame.draw(nozzle, body.forward, rot, g.special ? Tint::Cyan : Tint::Orange,
+                           [&](Shape shape, Tint tint, V pos, V size, V angles)
+                           { place(root, shape, tint, pos, size, angles); });
             }
         }
         for (auto &b : g.shots)

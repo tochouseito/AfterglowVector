@@ -167,7 +167,7 @@ class FlightEffects
     template <class Draw>
     void draw(const Game &a_game, const Flight &a_flight, Draw &&a_draw)
     {
-        if (a_game.page != Page::Fly || a_flight.distance <= 5)
+        if (a_game.page != Page::Fly)
         {
             m_count = 0;
             return;
@@ -175,8 +175,7 @@ class FlightEffects
         const auto mounts = JetMounts::for_craft(a_game.craft);
         const auto body = Flight::aircraft(a_game);
         const auto center = absolute(a_game.stage, {a_game.x, a_game.y, a_game.s});
-        const float load = std::max(std::abs(a_game.bank) / Flight::k_maxBank, std::abs(a_flight.vy) / 23.f);
-        const float strength = std::clamp((load - .14f) / .7f, 0.f, 1.f);
+        const float strength = std::clamp((a_flight.motion - .14f) / .7f, 0.f, 1.f);
         if (m_stage != a_game.stage || a_game.s < m_path[0].distance || a_game.s - m_path[0].distance > 8.f)
             m_count = 0;
         m_stage = a_game.stage;

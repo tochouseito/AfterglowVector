@@ -366,16 +366,16 @@ class Interface final
             }
             const bool notice = game.noticeTime > 0 && !game.notice.empty() && game.previous == Page::MainMenu;
             header("設定   /   OPTIONS", notice ? game.notice : "左右で変更し、「適用」で保存");
-            constexpr const char *k_names[] = {"解像度", "描画品質", "垂直同期", "上下反転", "画面の揺れ", "画面回転"};
+            constexpr const char *k_names[] = {"解像度", "描画品質", "垂直同期", "上下反転", "発艦時の揺れ"};
             constexpr const char *k_resolution[] = {"1920 x 1080", "1280 x 720", "2560 x 1440"};
             constexpr const char *k_quality[] = {"低", "標準", "高"};
             constexpr const char *k_shake[] = {"0%", "50%", "100%"};
             const auto &s = game.settings;
             const char *values[] = {k_resolution[s.resolution], k_quality[s.quality], s.vsync ? "ON" : "OFF",
-                                    s.invert ? "ON" : "OFF",    k_shake[s.shake],     s.bank ? "ON" : "OFF"};
-            for (int i = 0; i < 6; ++i)
+                                    s.invert ? "ON" : "OFF",    k_shake[s.shake]};
+            for (int i = 0; i < 5; ++i)
             {
-                const float y = 94 + i * 46.f;
+                const float y = 94 + i * 54.f;
                 const bool on = game.cursor == i;
                 ui.button(195, y, 555, on);
                 ui.caption(225, y + 2, 215, k_names[i], on ? k_ink : k_white, true);
@@ -384,8 +384,8 @@ class Interface final
                 ui.caption(523, y + 2, 135, values[i], on ? k_white : k_pale);
                 ui.caption(663, y + 2, 26, ">", on ? k_amber : k_pale);
             }
-            option(6, 195, 378, 570, "適用");
-            option(7, 195, 424, 570, "取り消す");
+            option(5, 195, 378, 570, "適用");
+            option(6, 195, 424, 570, "取り消す");
             hint("↑ ↓   選択     /     ← →   変更     /     Enter   決定     /     Esc   取消",
                  "十字キー上下   選択     /     左右   変更     /     A   決定     /     B   取消");
         }
@@ -418,7 +418,7 @@ class Interface final
             ui.plate(467, 108, 410, 275);
             ui.band(467, 108, 395, 39, k_cyan);
             ui.caption(492, 110, 300, "操縦ガイド", k_ink, true);
-            constexpr const char *k_actions[] = {"移動・照準", "機関砲", "ミサイル", "加速・減速", "ロール", "閃航"};
+            constexpr const char *k_actions[] = {"移動・照準", "機関砲", "ミサイル", "加速・減速", "左右回避", "閃航"};
             constexpr const char *k_keys[] = {"W A S D", "J", "K", "Shift   /   Ctrl", "Q   /   E", "Space"};
             constexpr const char *k_pad[] = {"左スティック", "X", "A", "RT   /   LT", "LB   /   RB", "Y"};
             for (int i = 0; i < 6; ++i)

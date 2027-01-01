@@ -92,7 +92,6 @@ struct Session
             g.invincible = g.damageTime = 0;
             g.speed = k_cruise;
             g.fov = 58;
-            g.aimX = g.aimY = .5f;
             flight = {};
         }
         g.hit = g.guided = g.terrainHit = false;
@@ -101,7 +100,7 @@ struct Session
         guidance = {};
         course.reset();
         combat.reset(g);
-        flight.camera(g, course, 0);
+        flight.fixed_camera(g);
         if (a_continuous)
             return;
         page(g.debugPlay ? Page::Fly : (a_number == 1 || g.practice ? Page::Launch : Page::Transit));
@@ -171,7 +170,7 @@ struct Session
         begin();
         g.s = 500.f;
         g.lesson = LessonMode::Demo;
-        FlightLesson::move(g, flight, {}, 0);
+        flight.fixed_camera(g);
     }
 
     /// @brief 実演が終わったら同じ視点のまま操作を渡す。手動でも記録や戦闘は進めない
@@ -190,10 +189,14 @@ struct Session
         if (i.ok || g.elapsed >= FlightLesson::k_end)
             g.lesson = LessonMode::Manual;
         if (g.lesson == LessonMode::Demo)
+        {
             i = FlightLesson::demo(g.elapsed, dt);
-        else if (g.settings.invert)
-            i.y = -i.y;
-        FlightLesson::move(g, flight, i, dt);
+            // 実演は上下反転設定にかかわらず上昇から始める
+            if (g.settings.invert)
+                i.y = -i.y;
+        }
+        g.world += dt;
+        flight.move(g, i, course, dt);
         g.elapsed += dt;
         if (g.s >= g.length)
             stage_select(1);
@@ -243,7 +246,7 @@ struct Session
         g.world += dt;
         g.elapsed += real;
         V before{g.x, g.y, g.s};
-        flight.move(g, i, course, dt, real);
+        flight.move(g, i, course, dt);
         combat.update(g, i, dt, real, flight, [&](V from, V to) { return course.blocked(g.stage, from, to); });
         guidance.update(g, before, dt);
         if (g.special)
@@ -289,14 +292,14 @@ struct Session
             page(g.previous, g.previous == Page::MainMenu ? 2 : 1);
             return;
         }
-        g.cursor = (8 + g.cursor + vertical) % 8;
-        if (i.cancel || (g.cursor == 7 && i.ok))
+        g.cursor = (7 + g.cursor + vertical) % 7;
+        if (i.cancel || (g.cursor == 6 && i.ok))
         {
             g.settings = original;
             page(g.previous, g.previous == Page::MainMenu ? 2 : 1);
             return;
         }
-        if (g.cursor == 6 && i.ok)
+        if (g.cursor == 5 && i.ok)
         {
             if (g.settings.resolution != original.resolution || g.settings.vsync != original.vsync)
             {
@@ -331,9 +334,6 @@ struct Session
             break;
         case 4:
             cycle(s.shake);
-            break;
-        case 5:
-            s.bank = !s.bank;
             break;
         }
     }
@@ -528,11 +528,10 @@ struct Session
                 g.hp = g.armor;
                 g.invincible = 3;
                 course.reset();
-                // 単独出撃では復帰位置が隔壁に重なる場合も、最初の描画前に安全な位置へ戻す
-                if (g.debugPlay)
-                    course.constrain(g, 0.f);
+                // 復帰位置が隔壁に重なる場合も、最初の描画前に安全な位置へ戻す
+                course.constrain(g, 0.f);
                 flight = {};
-                flight.camera(g, course, 0);
+                flight.fixed_camera(g);
                 combat.respawn(g);
                 page(Page::Fly);
             }

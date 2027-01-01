@@ -171,6 +171,7 @@ struct Score
 struct Settings
 {
     int resolution{}, quality{1}, shake{1};
+    // bank は旧設定ファイルの読み書きにだけ残す
     bool vsync{true}, invert{}, bank{true}, rumble{true};
 
     /// @brief 撮影だけは従来の描画周期を使い、通常の垂直同期では固定周期の待機を重ねない
@@ -233,8 +234,7 @@ struct Game
     float s{}, length{12000}, speed{k_cruise}, x{}, y{}, roll{}, bank{}, fov{58}, gauge{}, invincible{}, damageTime{},
         world{}, elapsed{}, timer{};
     Sight sight{};
-    // 入力で保持する座標と投影結果を分け、再投影の丸め誤差を次フレームへ持ち越さない
-    float aimX{0.5f}, aimY{0.5f}, reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
+    float reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};
     bool special{}, practice{}, debugPlay{}, hit{}, terrainHit{}, pad{}, bossKilled{}, lost{}, guided{};
     std::array<int, 3> choices{};

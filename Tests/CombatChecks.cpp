@@ -43,7 +43,7 @@ struct Scenario
         game.elapsed += frame;
         if (useTerrain)
             terrain.constrain(game, dt);
-        flight.camera(game, terrain, dt);
+        flight.fixed_camera(game);
         combat.update(game, input, dt, frame, flight, [this](av::V from, av::V to)
                       { return wall || (useTerrain && terrain.blocked(game.stage, from, to)); });
         assert(game.enemies.size() <= 24 && game.shots.size() <= 96 && game.flashes.size() <= 16);
@@ -95,35 +95,11 @@ void stage_checks(int a_stage, float a_speed)
                 }
             }
         }
-        s.game.roll = s.game.world - lastRoll < 0.60f ? (s.game.world - lastRoll) * 600.0f : 0.0f;
-        {
-            const auto gap = av::Course::bypass(a_stage, s.game.s);
-            s.game.x = av::approach(s.game.x, gap.x, 18 * s.frame);
-            s.game.y = av::approach(s.game.y, gap.y, 14 * s.frame);
-        }
-        if (a_stage == 2 && s.game.s >= 3900 && s.game.s < 5400)
-        {
-            // 開けた直線の3機だけは中央照準のまま殲滅できることを確認する
-            s.game.aimX = s.game.aimY = 0.5f;
-        }
-        else if (a_stage >= 8 || a_stage == 2)
-        {
-            // 障害物を避けながら、通常入力の可動範囲内で未捕捉の敵から照準を合わせる
-            const av::Enemy *target = nullptr;
-            for (const auto &e : s.game.enemies)
-            {
-                if (e.kind == av::Kind::Ally || e.shielded || !e.visible || e.p.s < s.game.s + 30)
-                    continue;
-                if (!target || (target->locked && !e.locked) || (target->locked == e.locked && target->p.s > e.p.s))
-                    target = &e;
-            }
-            const float x = target ? std::clamp(target->screen.x, .32f, .68f) : .5f;
-            const auto bounds = av::Flight::k_vertical;
-            const float y = target ? std::clamp(target->screen.y, bounds.min, bounds.max) : .5f;
-            s.game.aimX = av::approach(s.game.aimX, av::Flight::control_axis(x, av::Flight::k_rangeX), s.frame);
-            const float range = av::Flight::vertical_range(.5f - y);
-            s.game.aimY = av::approach(s.game.aimY, av::Flight::control_axis(y, range), s.frame);
-        }
+        s.flight.direction = 1;
+        s.flight.spin = std::max(0.f, .6f - (s.game.world - lastRoll));
+        const auto gap = av::Course::bypass(a_stage, s.game.s);
+        av::Flight::steer(s.input, s.game, gap, s.frame);
+        av::Flight::move_parallel(s.game, s.input.x, s.input.y, s.frame);
         s.input.missile = (++frameCount % 24) == 0;
         s.step();
         if ((a_stage == 8 || a_stage == 14) && s.game.s >= s.game.length - 1500)
@@ -232,9 +208,7 @@ void check_sight(const Scenario &a_run)
         const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
         const auto screen = camera.project(av::absolute(g.stage, point));
         assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
-        const float x = av::Flight::screen_axis(g.aimX, av::Flight::k_rangeX);
-        const float y = av::Flight::screen_axis(g.aimY, av::Flight::vertical_range(.5f - g.aimY));
-        assert(std::abs(screen.x - x) * 1920 < .01f && std::abs(screen.y - y) * 1080 < .01f);
+        assert(screen.x == .5f && screen.y == .5f);
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };
@@ -244,7 +218,7 @@ void check_sight(const Scenario &a_run)
             verify(shot.prev, shot.velocity);
 }
 
-/// @brief 機体と視点の傾きが異なる切り返し中も、機首と発射直後の弾を照準に合わせる
+/// @brief 左右に切り返しても、機首と発射直後の弾を照準に合わせる
 void turn_sight()
 {
     Scenario run(4);
@@ -252,19 +226,21 @@ void turn_sight()
     g.page = av::Page::Fly;
     g.settings.bank = true;
     run.input.gun = true;
-    bool hasOppositeBank = false;
+    bool movedLeft = false, movedRight = false;
     for (int tick = 0; tick < 90; ++tick)
     {
         run.input.x = tick < 18 ? -1.f : tick < 48 ? 1.f : 0.f;
-        run.flight.move(g, run.input, run.terrain, run.frame, run.frame);
+        run.flight.move(g, run.input, run.terrain, run.frame);
         run.combat.update(g, run.input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
         check_sight(run);
-        hasOppositeBank |= g.bank < 0 && run.flight.view.roll > 0;
+        movedLeft |= g.x < 0;
+        movedRight |= g.x > 0;
+        assert(g.bank == 0 && run.flight.view.roll == 0);
     }
-    assert(hasOppositeBank && !g.shots.empty());
+    assert(movedLeft && movedRight && !g.shots.empty());
 }
 
-/// @brief 上下左右と四隅で押し続けても機首と射線は進行方向に揃い、バンクだけが残ることを検査する
+/// @brief 上下左右と四隅で押し続けても機首と射線は進行方向に揃い、姿勢が水平に保たれることを検査する
 void limit_sight()
 {
     for (int hz : {30, 60, 120})
@@ -285,25 +261,13 @@ void limit_sight()
                     input.throttle = static_cast<float>(craft - 1);
                     const auto move = [&]()
                     {
-                        run.flight.move(g, input, run.terrain, run.frame, run.frame);
+                        run.flight.move(g, input, run.terrain, run.frame);
                     };
                     for (int i = 0; i < hz * 3; ++i)
                         move();
                     const auto body = av::Flight::aircraft(g);
                     assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f);
-                    if (x == 0)
-                        assert(std::abs(g.bank) < .01f);
-                    else if (g.settings.bank)
-                    {
-                        const float expected = y == 0 ? 24.f : 24.f / std::sqrt(2.f);
-                        assert(std::abs(-run.flight.cameraBank * x - expected) < .1f);
-                        const float relative = (run.flight.cameraBank - g.bank) * x;
-                        assert(relative > 4.f && relative < 8.f);
-                    }
-                    else
-                        assert(-g.bank * x >= 10 && -g.bank * x <= 18);
-                    const float aimY = y > 0 ? .16f : (y < 0 ? .72f : .5f);
-                    assert(g.aimX == .5f + x * av::Flight::k_rangeX && g.aimY == aimY);
+                    assert(g.bank == 0 && g.roll == 0 && run.flight.view.roll == 0);
                     const auto limits = av::Course::flight_limits(g.stage);
                     assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - y * limits.y) < .001f);
                     if (x == 0 && craft == 1)
@@ -312,55 +276,48 @@ void limit_sight()
                     run.combat.update(g, input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
                     assert(!g.shots.empty());
                     check_sight(run);
-                    const auto near = run.flight.sight_at(g, 45);
-                    assert(std::abs(near.screen.x - g.sight.screen.x) < .00001f);
-                    assert(std::abs(near.screen.y - g.sight.screen.y) < .00001f);
-                    const float heldX = g.aimX, heldY = g.aimY;
+                    const float heldX = g.x, heldY = g.y;
                     input = {};
                     for (int i = 0; i < hz / 2; ++i)
                         move();
-                    assert(g.aimX == heldX && g.aimY == heldY);
+                    assert(g.x == heldX && g.y == heldY);
                     input.x = -x;
                     input.y = -y;
                     move();
                     const auto reverse = av::Flight::aircraft(g);
-                    assert((x == 0 || reverse.yaw * x < 0) && (y == 0 || reverse.pitch * y < 0));
+                    assert(reverse.yaw == 0 && reverse.pitch == 0);
+                    assert((x == 0 || (g.x - heldX) * x < 0) && (y == 0 || (g.y - heldY) * y < 0));
                 }
 }
 
-/// @brief 画面端、被弾時、バンクとロールの組み合わせでも照準を保持する
+/// @brief 被弾、回避、画角変化があっても照準と射線を固定する
 void shared_sight()
 {
-    for (float x : {.32f, .5f, .68f})
-        for (float y : {.16f, .28f, .5f, .72f})
+    for (float x : {-9.f, 0.f, 9.f})
+        for (float y : {-5.f, 0.f, 5.f})
             for (float fov : {54.f, 58.f, 68.f})
-                for (float bank : {-48.f, 0.f, 48.f})
-                    for (float roll : {0.f, 135.f, 270.f})
-                    {
-                        Scenario run(4);
-                        auto &g = run.game;
-                        g.page = av::Page::Fly;
-                        g.damageTime = .29f;
-                        g.aimX = x;
-                        g.aimY = y;
-                        g.fov = fov;
-                        g.x = 9;
-                        g.y = -5;
-                        g.bank = bank;
-                        g.roll = roll;
-                        run.input.gun = true;
-                        run.step();
-                        assert(g.shots.size() == 1 && !g.shots.front().missile);
-                        assert(g.sight.point.s == g.s + 600);
-                        check_sight(run);
-                    }
+                for (float spin : {0.f, .45f, .15f})
+                {
+                    Scenario run(4);
+                    auto &g = run.game;
+                    g.page = av::Page::Fly;
+                    g.damageTime = .29f;
+                    g.fov = fov;
+                    g.x = x;
+                    g.y = y;
+                    run.flight.spin = spin;
+                    run.flight.direction = 1;
+                    run.input.gun = true;
+                    run.step();
+                    assert(g.shots.size() == 1 && !g.shots.front().missile);
+                    assert(g.sight.point.s == g.s + 600);
+                    check_sight(run);
+                }
 
-    // 複数の標的が重なる場合は画面座標を変えずに奥行きだけを切り替える
+    // 複数の標的が重なる場合は遮蔽やシールドに関係なく同じ射線を保つ
     Scenario run(4, 0);
     auto &g = run.game;
-    g.aimX = .58f;
-    g.aimY = .45f;
-    run.flight.camera(g, run.terrain, 0);
+    run.flight.fixed_camera(g);
     for (float range : {300.f, 90.f})
     {
         av::Enemy e{};
@@ -368,17 +325,17 @@ void shared_sight()
         e.kind = av::Kind::Site;
         e.hp = e.maxHp = 100;
         e.nextAttack = 30;
-        e.p = run.flight.sight_at(g, range).point;
+        e.p = {g.x, g.y, g.s + range};
         e.p.x += 1.f;
         g.enemies.push_back(e);
     }
     run.input.gun = true;
     run.step();
-    assert(g.sight.point.s == 90 && g.shots.size() == 1);
+    assert(g.sight.point.s == 600 && g.shots.size() == 1);
     check_sight(run);
     g.enemies.back().shielded = true;
     run.step();
-    assert(g.sight.point.s == 300);
+    assert(g.sight.point.s == 600);
     run.wall = true;
     run.step();
     assert(g.sight.point.s == 600);
@@ -597,7 +554,7 @@ void damage_and_failure()
     assert(escort.game.mission == 3);
 }
 
-/// @brief 機関砲の連射、斉射なしでの撃破、ロールの弾回避を検査する
+/// @brief 機関砲の連射、斉射なしでの撃破、横移動による弾回避を検査する
 void gun_and_roll()
 {
     Scenario s(1);
@@ -605,14 +562,14 @@ void gun_and_roll()
     s.input.gun = true;
     while (s.distance < 1200 && !s.game.enemies.empty())
     {
-        const auto aim = s.game.enemies.front().screen;
-        s.game.aimX = av::Flight::control_axis(aim.x, av::Flight::k_rangeX);
-        s.game.aimY = av::Flight::control_axis(aim.y, av::Flight::vertical_range(.5f - aim.y));
+        av::Flight::steer(s.input, s.game, s.game.enemies.front().p, s.frame);
+        av::Flight::move_parallel(s.game, s.input.x, s.input.y, s.frame);
         s.step();
     }
     assert(s.game.kills >= 1 && s.game.ammo == 12);
     Scenario roll(2);
-    roll.game.roll = 90;
+    roll.flight.spin = .45f;
+    roll.flight.direction = 1;
     av::Shot missile{};
     missile.hostile = missile.missile = true;
     missile.p.s = 5;
