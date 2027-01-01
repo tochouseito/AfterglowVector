@@ -18,7 +18,7 @@ using av::Input;
 using av::Page;
 
 /// @brief 全モードの飛行中に、地形補正後も後方の高さと距離が一定になることを確かめる
-void check_fixed_camera(const av::Session &a_session)
+void check_fixed_view(const av::Session &a_session, float a_maxClimb)
 {
     const auto &g = a_session.g;
     const auto &view = a_session.flight.view;
@@ -26,7 +26,7 @@ void check_fixed_camera(const av::Session &a_session)
     const auto body = av::Flight::aircraft(g);
     assert(std::abs(g.bank) <= av::Flight::k_maxBank + .001f && g.roll == 0);
     assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
-    assert(g.pitch >= -av::Flight::k_maxDive - .001f && g.pitch <= av::Flight::k_maxClimb + .001f);
+    assert(g.pitch >= -av::Flight::k_maxDive - .001f && g.pitch <= a_maxClimb + .001f);
     assert(body.yaw == 0 && body.pitch == g.pitch * av::k_rad && body.roll == g.bank * av::k_rad);
     assert(view.eye.x == player.x && view.eye.y == player.y + av::Flight::k_cameraHeight);
     assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
@@ -41,10 +41,19 @@ void check_fixed_camera(const av::Session &a_session)
     const auto center = view.project(player);
     assert(center.x == .5f && center.y > .60f && center.y < .68f);
     assert(g.sight.screen.x == center.x && g.sight.screen.y > .5f && g.sight.screen.y < .505f);
+    assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
+}
+
+/// @brief 通常プレイでは表示中のレティクルと自機の余白も確認する
+void check_fixed_camera(const av::Session &a_session)
+{
+    check_fixed_view(a_session, av::Flight::k_maxClimb);
+    const auto &g = a_session.g;
+    const auto &view = a_session.flight.view;
+    const auto player = av::absolute(g.stage, {g.x, g.y, g.s});
     // 水平時の基準位置を確認し、傾いた機体は別途モデルの頂点を投影する
     const auto top = view.project(av::offset(player, {0.f, 1.4f, 6.f}));
     assert((top.y - g.sight.screen.y) * 540.f > 8.f * std::sqrt(3.f) + 1.15f);
-    assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
 }
 
 /// @brief 実際の更新経路を1/60秒刻みで駆動。ゲーム状態への直接代入や保存は行わない
@@ -913,8 +922,9 @@ void check_aircraft_pitch()
 /// @brief 撮影時の機体位置、固定視点と各曲線の代表角を確認する
 void check_pitch_replays()
 {
-    constexpr float k_quarter[] = {2.5f, 2.5f, 3.4375f, 1.5625f};
-    constexpr float k_eighth[] = {.78125f, .517578125f, 1.30859375f, .25390625f};
+    constexpr float k_maxAngle = 45.f;
+    constexpr float k_quarter[] = {.5f, .5f, .6875f, .3125f};
+    constexpr float k_eighth[] = {.15625f, .103515625f, .26171875f, .05078125f};
     for (int curve = 1; curve <= 4; ++curve)
     {
         av::Session session;
@@ -927,7 +937,19 @@ void check_pitch_replays()
         {
             const float previous = g.pitch;
             av::advance_pitch_replay(session, curve, tick);
-            check_fixed_camera(session);
+            check_fixed_view(session, k_maxAngle);
+            assert(g.fov == 76.f);
+            // 撮影中は機体の外接箱が画面からはみ出さないことを全姿勢で確認する
+            const auto body = av::Flight::aircraft(g);
+            const auto center = av::absolute(g.stage, {g.x, g.y, g.s});
+            for (float y : {-1.4f, 1.4f})
+                for (float z : {-6.f, 6.f})
+                    for (float side : {-1.f, 1.f})
+                    {
+                        const auto corner = av::JetMounts::point(center, body, {3.985f, y, z}, side);
+                        const auto p = session.flight.view.project(corner);
+                        assert(p.depth > 0 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1);
+                    }
             const int step = std::clamp(tick + 1 - 180, 0, 120);
             assert(!g.terrainHit && g.bank == 0 && g.x == 0);
             assert(std::abs(g.y - step / 12.f) < .0001f);
@@ -935,11 +957,11 @@ void check_pitch_replays()
             if (step == 0 || step == 120)
                 assert(std::abs(g.pitch) < .0001f);
             if (step == 60)
-                assert(std::abs(g.pitch - 5.f) < .0001f);
+                assert(std::abs(g.pitch - k_maxAngle) < .0001f);
             if (step == 15 || step == 105)
-                assert(std::abs(g.pitch - k_eighth[curve - 1]) < .0001f);
+                assert(std::abs(g.pitch / k_maxAngle - k_eighth[curve - 1]) < .0001f);
             if (step == 30 || step == 90)
-                assert(std::abs(g.pitch - k_quarter[curve - 1]) < .0001f);
+                assert(std::abs(g.pitch / k_maxAngle - k_quarter[curve - 1]) < .0001f);
         }
     }
 }

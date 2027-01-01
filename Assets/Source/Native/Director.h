@@ -519,6 +519,12 @@ class Director : public cue::Behaviour
         }
         m_view.draw(game_object(), s);
         m_effects.draw(g, s.flight, [&](const MenuElement &element) { draw_ui(element); });
+        // 比較撮影では尾部と操作ガイドが重なるため、飛行中の HUD を省く
+        if (m_pitchCurve)
+        {
+            m_view.finish(game_object());
+            return;
+        }
         Interface{}.draw(
             g,
             [&](float x, float y, float u, float v, float w, Tint color)

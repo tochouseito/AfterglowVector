@@ -39,6 +39,11 @@ inline void advance_pitch_replay(Session &a_session, int a_curve, int a_tick)
     default:
         return;
     }
-    g.pitch = Flight::k_maxClimb * std::clamp(pitch, 0.f, 1.f);
+    constexpr float k_previewClimb = 45.f;
+    g.pitch = k_previewClimb * std::clamp(pitch, 0.f, 1.f);
+
+    // 最大角で尾部が下がるため、撮影中だけ画角を広げて固定する
+    g.fov = 76.f;
+    a_session.flight.fixed_camera(g);
 }
 } // namespace av
