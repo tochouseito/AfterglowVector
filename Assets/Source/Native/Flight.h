@@ -134,25 +134,51 @@ struct Flight
             a_angle = a_rate = 0.f;
     }
 
+    /// @brief 中央から下限までの 0.5 秒のうち、最後の 1/6 秒で 25 度から保持角まで緩める
+    static float dive_blend(float a_remaining)
+    {
+        // 両端の 12% で加減速し、中央の等速区間も 90 度/秒を超えないようにする
+        constexpr float k_ramp = .12f;
+        const float t = std::clamp(a_remaining * 6.f, 0.f, 1.f);
+        const float edge = std::min(t, 1.f - t);
+        const float area = edge < k_ramp ? edge * edge / (2.f * k_ramp) : edge - .5f * k_ramp;
+        const float weight = area / (1.f - k_ramp);
+        return t < .5f ? weight : 1.f - weight;
+    }
+
     /// @brief 上下の端に向かって目標角を緩め、残り距離が短い再入力でも最大角を強制しない
     float target_pitch(float a_input, float a_height, float a_limit) const
     {
         if (a_input == 0.f)
             return 0.f;
-        const bool isUp = a_input > 0.f;
-        const float distance = isUp ? Course::k_ceiling - a_height : a_height + a_limit;
-        const float remaining = distance * k_parallelTime / a_limit;
+        const float strength = std::min(1.f, 2.f * std::abs(a_input));
+        if (a_input < 0.f)
+        {
+            const float remaining = (a_height + a_limit) * k_parallelTime / a_limit;
+            // 上限からの切り返しでは高度が下がるにつれて俯角を許し、垂直尾翼を画面内に残す
+            const float t = std::clamp((Course::k_ceiling - a_height) / 11.f, 0.f, 1.f);
+            const float entry = t * t * (3.f - 2.f * t);
+            return -strength * entry * std::lerp(k_holdPitch, maxDive, dive_blend(remaining));
+        }
+        const float remaining = (Course::k_ceiling - a_height) * k_parallelTime / a_limit;
         // 下限から引き起こすときは中央までに最大角を許し、尾部を収めるための視点移動を抑える
         // 上限までは全入力で残り 0.28 秒の区間を使い、両端で角速度が 0 になるようにする
         const float climb = std::min(remaining / .28f, 1.f + a_height / a_limit);
-        const float t = std::clamp(isUp ? climb : (remaining - .06f) / .35f, 0.f, 1.f);
-        const float peak = isUp ? k_maxClimb : maxDive;
-        const float angle = std::lerp(k_holdPitch, peak, t * t * (3.f - 2.f * t));
-        // アナログの小さな入力で急に最大角を要求しない
-        return std::copysign(angle * std::min(1.f, 2.f * std::abs(a_input)), a_input);
+        const float t = std::clamp(climb, 0.f, 1.f);
+        return strength * std::lerp(k_holdPitch, k_maxClimb, t * t * (3.f - 2.f * t));
     }
 
-    /// @brief 臨界減衰で操縦に追従し、切り返しにも直前の角速度を引き継ぐ
+    /// @brief 下降開始時の角加速度と残り角度から、停止できる範囲の角速度を求める
+    float dive_rate(float a_error, float a_dt) const
+    {
+        constexpr float k_accel = k_pitchRateLimit / .04f;
+        const float step = k_accel * a_dt;
+        const float braking = std::sqrt(2.f * k_accel * std::abs(a_error) + .25f * step * step) - .5f * step;
+        const float rate = std::copysign(std::min(braking, k_pitchRateLimit), a_error);
+        return approach(pitchRate, rate, step);
+    }
+
+    /// @brief 上昇・下降・水平復帰の間で角速度を引き継ぎ、移動端で保持角に収束させる
     void update_pitch(float &a_pitch, float a_input, float a_start, float a_end, float a_limit, float a_dt)
     {
         if (a_dt <= 0.f)
@@ -168,24 +194,38 @@ struct Flight
         {
             const float height = std::lerp(a_start, a_end, (i + .5f) / steps);
             const float target = target_pitch(a_input, height, a_limit);
-            const float error = std::clamp(a_pitch - target, -errorLimit, errorLimit);
-            const float step = (pitchRate + response * error) * dt;
-            float change = (error + step) * decay - error;
-            pitchRate = std::clamp((pitchRate - response * step) * decay, -k_pitchRateLimit, k_pitchRateLimit);
-            if (a_input > 0.f && height > 0.f)
+            float change{};
+            if (a_input < 0.f)
             {
-                // ばねが上限角に追いついた後は、高度に沿って緩めながら実際の角速度を引き継ぐ
+                pitchRate = dive_rate(target - a_pitch, dt);
+                change = pitchRate * dt;
+            }
+            else
+            {
+                const float error = std::clamp(a_pitch - target, -errorLimit, errorLimit);
+                const float step = (pitchRate + response * error) * dt;
+                change = (error + step) * decay - error;
+                pitchRate = std::clamp((pitchRate - response * step) * decay, -k_pitchRateLimit, k_pitchRateLimit);
+            }
+            if (a_input * height > 0.f)
+            {
+                // 端の手前では角度を高度に合わせ、保持中は角速度を残さない
                 const float end = std::lerp(a_start, a_end, (i + 1.f) / steps);
-                const float cap = target_pitch(1.f, end, a_limit);
-                if (a_pitch + change > cap || (a_input >= .5f && a_pitch >= cap - .01f))
+                const float sign = std::copysign(1.f, a_input);
+                const float cap = target_pitch(sign, end, a_limit);
+                if (sign * (a_pitch + change - cap) > 0.f ||
+                    (std::abs(a_input) >= .5f && sign * (a_pitch - cap) >= -.01f))
                 {
                     change = cap - a_pitch;
-                    pitchRate = end == Course::k_ceiling
-                                    ? 0.f
-                                    : std::clamp(change / dt, -k_pitchRateLimit, k_pitchRateLimit);
+                    const bool atLimit = end == (sign > 0.f ? Course::k_ceiling : -a_limit);
+                    pitchRate = atLimit ? 0.f : std::clamp(change / dt, -k_pitchRateLimit, k_pitchRateLimit);
                 }
             }
-            a_pitch += std::clamp(change, -k_pitchRateLimit * dt, k_pitchRateLimit * dt);
+            // 切り返しで残った角速度が機体の可動端を越えないようにする
+            const float next = a_pitch + std::clamp(change, -k_pitchRateLimit * dt, k_pitchRateLimit * dt);
+            a_pitch = std::clamp(next, -maxDive, k_maxClimb);
+            if (a_pitch != next)
+                pitchRate = 0.f;
         }
         if (a_input == 0.f && std::abs(a_pitch) < .04f && std::abs(pitchRate) < .8f)
             a_pitch = pitchRate = 0.f;
@@ -292,19 +332,6 @@ struct Flight
         return std::copysign(limit - remaining * remaining / (4.f * k_blend), a_height);
     }
 
-    /// @brief 上限から下降に切り返すときは、ステージ名と垂直尾翼の間に余白を残す
-    static float frame_dive(const Game &a_game, float a_pitch)
-    {
-        const float eye = k_cameraHeight + k_cameraCeiling;
-        const float elevation = std::atan2(a_game.y - eye, k_cruiseArm) / k_rad;
-        const float limit = std::max(1.f, a_game.fov * .33f - elevation);
-        const float blend = std::min(4.f, limit);
-        const float start = limit - blend;
-        if (std::abs(a_pitch) <= start)
-            return a_pitch;
-        return std::copysign(start + blend * std::tanh((std::abs(a_pitch) - start) / blend), a_pitch);
-    }
-
     /// @brief 機首方向の照準と機体を収めながら、高低差からカメラの上下角を決める
     void chase_camera(Game &a_game, float a_dt)
     {
@@ -317,23 +344,19 @@ struct Flight
         const float extra = std::max(0.f, std::abs(heightLag) - knee);
         const float distance = std::min(std::abs(heightLag), knee) + width * std::tanh(extra / width);
         const float lag = std::copysign(distance, heightLag);
-        const float t = std::min(1.f, std::abs(lag) / 9.f);
-        const float eased = t * t * (3.f - 2.f * t);
-        // 上昇中はカメラの追従遅れが解消されても機首を再び持ち上げない
-        const float target = pitchCommand >= 0.f ? pitchCommand : frame_dive(a_game, pitchCommand * (1.f - .5f * eased));
-        a_game.pitch = approach(a_game.pitch, target, k_pitchRateLimit * a_dt);
 
         // 機体までの仰角変化を一部だけ追い、機体が上下に動く余白を確保する
         // 到達後に視点だけが追いつき、静止した機首が再び上を向いて見えるのを防ぐ
         constexpr float k_ceilingLag = Course::k_ceiling - k_cameraCeiling;
-        const float offsetY = std::min(k_ceilingLag, a_game.y - camera_travel(a_game.stage, a_game.y - lag));
+        const float floorLag = camera_drop(a_game.stage) - Course::flight_limits(a_game.stage).y;
+        const float offsetY = std::clamp(a_game.y - camera_travel(a_game.stage, a_game.y - lag), floorLag, k_ceilingLag);
         // 最速の通常上昇（28 m/s）を超える地形補正では、高低差を段階的に戻す
         constexpr float k_recoveryRate = 32.f;
         if (a_dt > 0.f)
             cameraLag = approach(cameraLag, offsetY, k_recoveryRate * a_dt);
         cameraLag = std::max(cameraLag, a_game.y - k_cameraCeiling);
-        // 上昇後は実際の高低差だけを使い、停止後も視線が再び上を向かないようにする
-        const float lookLag = lag > 0.f ? cameraLag : std::lerp(cameraLag, lag, eased);
+        // 実際の高低差だけを使い、上下端で停止後に視線が折り返さないようにする
+        const float lookLag = cameraLag;
         const float elevation =
             std::atan2(lookLag - k_cameraHeight, k_cruiseArm) + std::atan2(k_cameraHeight, k_cruiseArm);
         // 高度差がゼロを通る切り返しでも、上向きと下向きの追従率を連続させる
@@ -415,6 +438,7 @@ struct Flight
         const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
         tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
         update_pitch(pitchCommand, verticalInput, y, g.y, limits.y, dt);
+        g.pitch = pitchCommand;
         // 地形による押し戻しを操縦による移動として蓄積しない
         const float travel = std::clamp(g.y - y, std::min(0.f, requestedY), std::max(0.f, requestedY));
         follow_height(travel, dt);

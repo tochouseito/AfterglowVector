@@ -862,7 +862,7 @@ void check_aircraft_bank()
         }
 }
 
-/// @brief 撮影用の下降角と表示姿勢を分けて検証し、水平線が噴射口より先に折り返すことを確認する
+/// @brief 下降角ごとに姿勢を検証し、水平線が噴射口より先に折り返すことを確認する
 void check_aircraft_pitch()
 {
     for (int hz : {30, 60, 120})
@@ -926,34 +926,41 @@ void check_aircraft_pitch()
                     assert(g.pitch == 0 && flight.pitchRate == 0);
                 if (time == 42 * hz)
                     assert(std::abs(g.y - 2.f) < .001f && std::abs(command + cap) < .001f);
-                if (time == 48 * hz)
-                    assert(side > 0.f && g.pitch < 0.f && screenY > .78f && view.eye.y > pos.y);
-                if (time == 55 * hz)
-                    assert(g.y == -10.f && std::abs(command + 12.f) < .001f);
+                if (time >= 48 * hz && time <= 55 * hz)
+                {
+                    // 下降角を変えても、下限到達から解除までは機体と視点の相対姿勢を保つ
+                    assert(g.y == -10.f && g.pitch == -12.f && flight.pitchRate == 0.f);
+                    assert(side > 0.f && screenY > .74f && screenY < .78f);
+                    assert(std::abs(view.eye.y - pos.y - 7.7f) < .001f);
+                }
                 if (time == 72 * hz)
                     assert(g.pitch > 0.f && command > 15.f && flight.pitchRate < 0.f);
                 if (time == 79 * hz)
                     assert(g.pitch < 0.f && command < -14.f);
             }
             const auto a = angles.begin(), h = heights.begin();
-            // 上限で姿勢を保持するため、上昇中の噴射口の移動と到達後の微小な視線の収束を分ける
-            const int climbEnd = 2 * hz, diveStart = 33 * hz / 10, diveEnd = 55 * hz / 10;
+            // 移動中の噴射口の移動と、上下端での視線の収束を分ける
+            const int climbEnd = 2 * hz, diveStart = 33 * hz / 10, diveEnd = 48 * hz / 10;
             const auto up = std::max_element(a, a + climbEnd);
             const auto down = std::min_element(a + diveStart, a + diveEnd);
             const auto top = std::min_element(h, h + climbEnd);
-            const auto bottom = std::max_element(h + diveStart, h + diveEnd);
+            // 浅い下降では上限からの切り返しにも極値があるため、最大角に達した後の噴射口を追う
+            const auto bottom = std::max_element(h + 42 * hz / 10, h + diveEnd);
             const auto riseDelay = (top - h) - (up - a);
             const auto fallDelay = (bottom - h) - (down - a);
-            assert(*up > 14.f * av::k_rad && *down < -14.f * av::k_rad);
+            assert(*up > 14.f * av::k_rad && *down < -.7f * cap * av::k_rad);
             assert(riseDelay > .2f * hz && riseDelay < .4f * hz);
             for (int tick = climbEnd; tick < 27 * hz / 10; ++tick)
                 assert(std::abs(heights[tick] - *top) < .012f);
-            assert(fallDelay > .25f * hz && fallDelay < .6f * hz);
+            assert(bottom == h + diveEnd - 1);
+            assert(fallDelay > .15f * hz && fallDelay < .2f * hz);
+            for (int tick = diveEnd; tick < 55 * hz / 10; ++tick)
+                assert(std::abs(heights[tick] - heights[diveEnd - 1]) < .022f);
         }
 }
 
-/// @brief 機首が一度だけ最大角を通り、上限での保持中に機体も視点も向き直らないことを確認する
-void check_climb_hold()
+/// @brief 機首が一度だけ最大角を通り、上下端の保持中に機体も視点も向き直らないことを確認する
+void check_vertical_hold(float a_direction)
 {
     for (int stage = 1; stage <= av::k_stageCount; ++stage)
         for (int hz : {30, 60, 120})
@@ -966,40 +973,46 @@ void check_climb_hold()
                     auto &g = session.g;
                     auto &flight = session.flight;
                     g.craft = craft;
+                    // 海上戦線の発艦直後は甲板が下方にあるため、下降は空母を抜けた位置から試す
+                    if (stage == 1 && a_direction < 0.f)
+                        g.s = 500.f;
+                    const float edge = a_direction > 0.f ? av::Course::k_ceiling : -av::Course::flight_limits(stage).y;
+                    const float eyeHeight = a_direction > 0.f ? -6.3f : 2.7f - edge * .5f;
                     Input input{};
                     input.throttle = throttle;
-                    input.y = 1.f;
+                    input.y = a_direction;
                     bool reachedPeak = false;
                     float lastView = 0.f;
                     for (int tick = 0; tick < 2 * hz; ++tick)
                     {
                         const float old = g.pitch;
-                        const bool atTop = g.y == av::Course::k_ceiling;
+                        const bool atEdge = g.y == edge;
                         flight.move(g, input, session.course, 1.f / hz);
+                        const float pitch = g.pitch * a_direction;
                         assert(!g.terrainHit && std::abs(g.pitch - old) * hz <= 90.001f);
-                        assert(g.pitch == flight.pitchCommand && g.pitch <= 25.f);
+                        assert(g.pitch == flight.pitchCommand && pitch <= 25.f);
                         if (reachedPeak)
-                            assert(g.pitch <= old && g.pitch >= 12.f);
+                            assert(pitch <= old * a_direction && pitch >= 12.f);
                         else
-                            assert(g.pitch >= old);
-                        reachedPeak |= g.pitch == 25.f;
-                        if (g.y == av::Course::k_ceiling)
+                            assert(pitch >= old * a_direction);
+                        reachedPeak |= pitch == 25.f;
+                        if (g.y == edge)
                         {
-                            assert(g.pitch == 12.f && flight.pitchRate == 0.f);
+                            assert(pitch == 12.f && flight.pitchRate == 0.f);
                             const auto pos = av::absolute(stage, {g.x, g.y, g.s});
-                            assert(std::abs(flight.view.eye.y - pos.y + 6.3f) < .001f);
-                            if (atTop)
-                                assert(flight.view.pitch <= lastView + .00001f);
+                            assert(std::abs(flight.view.eye.y - pos.y - eyeHeight) < .001f);
+                            if (atEdge)
+                                assert((flight.view.pitch - lastView) * a_direction <= .00001f);
                             lastView = flight.view.pitch;
                         }
                     }
-                    assert(reachedPeak && g.y == av::Course::k_ceiling);
+                    assert(reachedPeak && g.y == edge);
                     input.y = 0.f;
                     for (int tick = 0; tick < hz / 2; ++tick)
                     {
                         const float old = g.pitch;
                         flight.move(g, input, session.course, 1.f / hz);
-                        assert(g.pitch <= old && g.pitch >= 0.f);
+                        assert((g.pitch - old) * a_direction <= 0.f && g.pitch * a_direction >= 0.f);
                     }
                     assert(g.pitch == 0.f);
                 }
@@ -1583,7 +1596,8 @@ int main()
     check_shared_flight();
     check_aircraft_bank();
     check_aircraft_pitch();
-    check_climb_hold();
+    check_vertical_hold(1.f);
+    check_vertical_hold(-1.f);
     check_pitch_limits();
     check_short_pitch();
     check_pitch_replays();
