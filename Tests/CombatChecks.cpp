@@ -317,7 +317,12 @@ void limit_sight()
                     const float height = y > 0 ? av::Course::k_ceiling : y * limits.y;
                     assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - height) < .001f);
                     if (x == 0 && craft == 1)
-                        assert(std::abs(run.flight.view.pitch) < (y > 0 ? 16.f : 11.f) * av::k_rad);
+                    {
+                        const float eye = run.flight.view.eye.y - av::k_railHeight;
+                        const float travel = height * (y > 0 ? .55f : .5f);
+                        assert(std::abs(eye - av::Flight::k_cameraHeight - travel) < .001f);
+                        assert(std::abs(run.flight.view.pitch) < (y > 0 ? 16.f : 12.f) * av::k_rad);
+                    }
                     input.gun = true;
                     run.combat.update(g, input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
                     assert(!g.shots.empty());

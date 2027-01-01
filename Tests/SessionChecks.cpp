@@ -52,7 +52,10 @@ void check_flight_view(const av::Session &a_session)
     assert(g.sight.screen.x == sight.x && g.sight.screen.y == sight.y);
     // 過去の機首角比較用リプレイは画角 76 度の固定視点を使う
     if (g.fov <= 68.f)
+    {
+        assert(view.eye.y <= av::k_railHeight + av::Flight::k_cameraHeight + 11.001f);
         assert(sight.y >= .3499f && sight.y <= .6001f);
+    }
     if (view.pitch == 0.f && lag == 0.f && g.pitch == 0.f)
     {
         // 水平時は以前の構図を保ち、照準と機首の間に余白を残す
@@ -908,6 +911,16 @@ void check_aircraft_pitch()
                     assert(g.sight.screen.y > .55f && g.sight.screen.y > screenY);
                     assert(view.pitch < flight.followPitch);
                 }
+                if (time >= 20 * hz && time <= 33 * hz)
+                {
+                    // 上昇が止まり、入力を離して機首が水平になった後も下面が見える
+                    assert(side < 0.f);
+                    if (time >= 23 * hz)
+                        assert(std::abs(view.eye.y - pos.y + 6.3f) < .001f);
+                    // 上限で水平に戻ったとき、垂直尾翼が上部のステージ名に隠れない余白を確保する
+                    if (time >= 31 * hz)
+                        assert(view.project(pos).y > .31f && screenY > .25f);
+                }
                 if (time == 27 * hz)
                     assert(g.y == 20.f && std::abs(command - 12.f) < .001f);
                 if (time == 31 * hz || time == 59 * hz)
@@ -924,10 +937,12 @@ void check_aircraft_pitch()
                     assert(g.pitch < 0.f && command < -14.f);
             }
             const auto a = angles.begin(), h = heights.begin();
-            const auto up = std::max_element(a, a + 3 * hz);
-            const auto down = std::min_element(a + 3 * hz, a + 6 * hz);
-            const auto top = std::min_element(h, h + 3 * hz);
-            const auto bottom = std::max_element(h + 3 * hz, h + 6 * hz);
+            // 上限で入力を離すと機首が水平に戻り、噴射口がさらに上がるため操作区間を分ける
+            const int climbEnd = 27 * hz / 10, diveStart = 33 * hz / 10, diveEnd = 55 * hz / 10;
+            const auto up = std::max_element(a, a + climbEnd);
+            const auto down = std::min_element(a + diveStart, a + diveEnd);
+            const auto top = std::min_element(h, h + climbEnd);
+            const auto bottom = std::max_element(h + diveStart, h + diveEnd);
             const auto riseDelay = (top - h) - (up - a);
             const auto fallDelay = (bottom - h) - (down - a);
             assert(*up > 14.f * av::k_rad && *down < -14.f * av::k_rad);
@@ -960,6 +975,13 @@ void check_pitch_limits()
                         session.update(input, 1.f / hz);
                         check_flight_view(session);
                         assert(!g.terrainHit && g.lesson == av::LessonMode::Manual);
+                        if (g.y == av::Course::k_ceiling)
+                        {
+                            const auto pos = av::absolute(g.stage, {g.x, g.y, g.s});
+                            const auto eye = session.flight.view.eye;
+                            assert(eye.y <= pos.y - 6.299f);
+                            assert(av::dot(av::offset(eye, pos, -1.f), av::Flight::aircraft(g).up) < 0.f);
+                        }
                         assert(std::abs(g.pitch - old) * hz <= 90.001f);
                     }
                 };
@@ -1408,12 +1430,13 @@ void check_handoff()
     assert(before.heightLag > 0.f && before.followSpeed > 0.f && before.view.pitch > 0.f);
     s.stage(2, true);
     assert(f.heightLag == before.heightLag && f.followSpeed == before.followSpeed);
+    assert(f.cameraLag == before.cameraLag);
     assert(f.followPitch == before.followPitch && f.previousPitchTarget == before.previousPitchTarget);
     assert(std::abs(s.g.sight.screen.y - .5f) > .01f);
     assert(f.view.eye.y == before.view.eye.y && f.view.pitch == before.view.pitch);
     check_flight_view(s);
     s.stage(2);
-    assert(f.heightLag == 0.f && f.followSpeed == 0.f && f.view.pitch == 0.f);
+    assert(f.heightLag == 0.f && f.followSpeed == 0.f && f.cameraLag == 0.f && f.view.pitch == 0.f);
     assert(f.followPitch == 0.f && f.previousPitchTarget == 0.f);
 }
 
