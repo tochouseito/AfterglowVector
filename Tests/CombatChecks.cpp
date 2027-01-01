@@ -43,7 +43,8 @@ struct Scenario
         game.elapsed += frame;
         if (useTerrain)
             terrain.constrain(game, dt);
-        flight.fixed_camera(game);
+        // 姿勢を直接与えるシナリオでも、操縦時間を進めずに構図と照準を更新する
+        flight.chase_camera(game, 0.f);
         combat.update(game, input, dt, frame, flight, [this](av::V from, av::V to)
                       { return wall || (useTerrain && terrain.blocked(game.stage, from, to)); });
         assert(game.enemies.size() <= 24 && game.shots.size() <= 96 && game.flashes.size() <= 16);
@@ -207,17 +208,49 @@ void check_sight(const Scenario &a_run)
         const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
         const auto screen = camera.project(av::absolute(g.stage, point));
         assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
-        assert(screen.x == .5f && screen.y > .13f && screen.y < .87f);
+        assert(screen.x == .5f && screen.y >= .3499f && screen.y <= .6001f);
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };
-    verify({g.x, g.y, g.s}, {0.f, 0.f, 1.f});
+    verify({g.x, g.y, g.s}, av::Flight::aircraft(g).forward);
     for (const auto &shot : g.shots)
         if (!shot.hostile && shot.age <= a_run.frame)
             verify(shot.prev, shot.velocity);
 }
 
-/// @brief 上下左右に切り返しても、機関砲は固定照準の方向に発射する
+/// @brief 機首方向とレール方向に標的を置き、上下どちらでも照準側だけを捕捉する
+void nose_lock()
+{
+    for (float pitch : {-12.f, 12.f})
+    {
+        Scenario run(4, 0.f);
+        run.useTerrain = false;
+        auto &g = run.game;
+        g.page = av::Page::Fly;
+        g.pitch = pitch;
+        const av::V aim = av::offset({}, av::Flight::aircraft(g).forward, 600.f);
+        for (const av::V point : {aim, av::V{0.f, 0.f, 600.f}})
+        {
+            av::Enemy target{};
+            target.kind = av::Kind::Site;
+            target.p = target.formation = point;
+            target.id = ++g.spawned;
+            target.hp = target.maxHp = 100;
+            target.nextAttack = 30.f;
+            g.enemies.push_back(target);
+        }
+        for (int i = 0; i < 20; ++i)
+            run.step();
+        assert(g.enemies.size() == 2 && g.enemies.front().locked && !g.enemies.back().locked);
+        assert(g.enemies.back().visible && g.enemies.front().screen.y == g.sight.screen.y);
+        run.input.missile = run.input.gun = true;
+        run.step();
+        assert(g.shots.size() == 2 && run.count(true) == 1);
+        check_sight(run);
+    }
+}
+
+/// @brief 上下左右に切り返しても機関砲は機首方向の照準点に向かう
 void turn_sight()
 {
     Scenario run(4);
@@ -241,7 +274,7 @@ void turn_sight()
         if (tick == 47)
             assert(g.bank < -18.f);
         if (tick == 77)
-            assert(g.pitch > 0 && g.pitch < 10.f && run.flight.view.pitch > 10.f * av::k_rad);
+            assert(g.pitch > 12.f && g.pitch < 15.f && run.flight.view.pitch > 10.f * av::k_rad);
         // 上昇後半は緩めた機首よりも上を向く視点から、同じ射線を投影する
         if (tick == 89)
             assert(std::abs(run.flight.pitchCommand - 24.316f) < .01f && run.flight.view.pitch > g.pitch * av::k_rad);
@@ -251,7 +284,7 @@ void turn_sight()
     assert(movedLeft && movedRight && !g.shots.empty());
 }
 
-/// @brief 上下端と四隅では機首だけを傾け、どの端でも固定照準と射線が一致することを確認する
+/// @brief 上下端と四隅で入力を保持しても機首と照準と射線が一致することを確認する
 void limit_sight()
 {
     for (int hz : {30, 60, 120})
@@ -620,6 +653,7 @@ int main()
     visibility_and_clocks();
     damage_and_failure();
     shared_sight();
+    nose_lock();
     turn_sight();
     limit_sight();
     gun_and_roll();

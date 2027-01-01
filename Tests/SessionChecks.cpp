@@ -45,11 +45,15 @@ void check_flight_view(const av::Session &a_session)
     if (clear >= av::Flight::k_cruiseArm - .01f)
         assert(nearPlane == .08f);
     assert(center.x == .5f && center.y > .2f && center.y < .82f);
-    assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s == g.s + 600.f);
+    const auto expected = av::offset({g.x, g.y, g.s}, body.forward, 600.f);
+    assert(g.sight.point.x == expected.x && g.sight.point.y == expected.y && g.sight.point.s == expected.s);
     const auto sight = view.project(av::absolute(g.stage, g.sight.point));
     assert(sight.x == .5f && sight.y > .13f && sight.y < .87f);
     assert(g.sight.screen.x == sight.x && g.sight.screen.y == sight.y);
-    if (view.pitch == 0.f && lag == 0.f)
+    // 過去の機首角比較用リプレイは画角 76 度の固定視点を使う
+    if (g.fov <= 68.f)
+        assert(sight.y >= .3499f && sight.y <= .6001f);
+    if (view.pitch == 0.f && lag == 0.f && g.pitch == 0.f)
     {
         // 水平時は以前の構図を保ち、照準と機首の間に余白を残す
         assert(center.y > .58f && center.y < .64f && sight.y > .5f && sight.y < .505f);
@@ -368,7 +372,7 @@ void game_over()
     p.await_page(Page::Fly, 123);
 }
 
-/// @brief 実演と手動のどちらでも機体とカメラが水平のまま同じフレームで移動することを確かめる
+/// @brief 実演と手動のどちらでも同じ操縦・照準・追従の規則を使う
 void check_flight_lesson()
 {
     for (int hz : {30, 60, 120})
@@ -890,11 +894,20 @@ void check_aircraft_pitch()
                 const float command = flight.pitchCommand;
                 const int time = (tick + 1) * 10;
                 if (time == 12 * hz)
+                {
                     assert(side > 0.f && g.pitch > 0.f);
+                    // 派手な水平線の移動に照準を引きずらず、上昇の出だしで先に上を向く
+                    assert(g.sight.screen.y < .45f && view.pitch > 0 && view.pitch < body.pitch);
+                    assert(flight.followPitch < flight.previousPitchTarget);
+                }
                 if (time == 15 * hz)
                     assert(std::abs(g.y - 10.f) < .001f && std::abs(command - 24.94f) < .01f);
                 if (time == 20 * hz)
+                {
                     assert(side < 0.f && g.pitch > 0.f && screenY < .4f && view.eye.y < pos.y);
+                    assert(g.sight.screen.y > .55f && g.sight.screen.y > screenY);
+                    assert(view.pitch < flight.followPitch);
+                }
                 if (time == 27 * hz)
                     assert(g.y == 20.f && std::abs(command - 12.f) < .001f);
                 if (time == 31 * hz || time == 59 * hz)
@@ -1180,6 +1193,36 @@ void check_camera_framing()
             }
 }
 
+/// @brief 狭い画角で斜めに切り返し、上昇中の尾部と下降中の照準の両方に余白が残るか検査する
+void check_reversal_framing()
+{
+    for (int stage : {2, 4, 6})
+        for (int hz : {30, 60, 120})
+            for (int craft = 0; craft < 3; ++craft)
+            {
+                av::Session s;
+                s.stage(stage);
+                s.page(Page::Fly);
+                s.g.craft = craft;
+                Input in{};
+                in.throttle = -1.f;
+                for (const auto axis : {av::V{0, 1, 0}, av::V{0, -1, 0}, av::V{1, 1, 0}, av::V{0, -.5f, 0},
+                                        av::V{0, .5f, 0}, av::V{-1, -1, 0}})
+                {
+                    in.x = axis.x;
+                    in.y = axis.y;
+                    for (int tick = 0; tick < hz; ++tick)
+                    {
+                        const float old = s.flight.view.pitch;
+                        s.flight.move(s.g, in, s.course, 1.f / hz);
+                        check_flight_view(s);
+                        projected_span(s.g, s.flight.view);
+                        assert(std::abs(s.flight.view.pitch - old) * hz < 120.f * av::k_rad);
+                    }
+                }
+            }
+}
+
 /// @brief 直進中は地形の曲がりだけで機体が傾かないことと、無操作では障害物に当たることを検査
 void check_manual_flight()
 {
@@ -1365,10 +1408,13 @@ void check_handoff()
     assert(before.heightLag > 0.f && before.followSpeed > 0.f && before.view.pitch > 0.f);
     s.stage(2, true);
     assert(f.heightLag == before.heightLag && f.followSpeed == before.followSpeed);
+    assert(f.followPitch == before.followPitch && f.previousPitchTarget == before.previousPitchTarget);
+    assert(std::abs(s.g.sight.screen.y - .5f) > .01f);
     assert(f.view.eye.y == before.view.eye.y && f.view.pitch == before.view.pitch);
     check_flight_view(s);
     s.stage(2);
     assert(f.heightLag == 0.f && f.followSpeed == 0.f && f.view.pitch == 0.f);
+    assert(f.followPitch == 0.f && f.previousPitchTarget == 0.f);
 }
 
 /// @brief 先読みと必須シーンを区別し、分岐確定まで両方の候補を保持する
@@ -1465,6 +1511,7 @@ int main()
     check_pitch_replays();
     check_flight_effects();
     check_camera_framing();
+    check_reversal_framing();
     check_manual_flight();
     check_canyon_flight();
     check_base_flight();

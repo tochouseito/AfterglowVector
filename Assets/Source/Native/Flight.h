@@ -1,4 +1,7 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
+
 #include "Course.h"
 
 namespace av
@@ -71,6 +74,7 @@ struct Flight
     float spin{}, cool{}, recover{}, motion{}, bankRate{};
     float pitchCommand{}, pitchRate{}, maxDive{k_maxDive};
     float heightLag{}, followSpeed{};
+    float followPitch{}, previousPitchTarget{};
     int direction{};
     View view{};
 
@@ -85,7 +89,7 @@ struct Flight
             a_input.y = -a_input.y;
     }
 
-    /// @brief カメラと照準から独立して機体、翼端、噴射口、ミサイル発射位置を傾ける
+    /// @brief 描画、照準、翼端や武装の取付位置で同じ機体姿勢を使う
     static View aircraft(const Game &a_game)
     {
         View body;
@@ -168,21 +172,58 @@ struct Flight
             a_pitch = pitchRate = 0.f;
     }
 
-    /// @brief レール上の射線を保ち、機関砲とロック判定が参照する照準を現在の視点に投影する
-    void place_camera(Game &a_game, float a_lag, float a_pitch)
+    /// @brief 上下角の差を画面上の距離に換算し、余白を使い切る手前で追従を強める
+    static float frame_pitch(float a_pitch, float a_angle, float a_span, float a_start)
     {
-        view.orient(0.f, a_pitch, 0.f, a_game.fov);
+        constexpr float k_margin = .05f;
+        const float distance = std::tan(a_pitch - a_angle) / a_span;
+        if (a_start < 0.f ? distance >= a_start : distance <= a_start)
+            return a_pitch;
+        const float framed = a_start + k_margin * std::tanh((distance - a_start) / k_margin);
+        return a_angle + std::atan(a_span * framed);
+    }
+
+    /// @brief 見下ろしたまま上昇に切り返すときは、機首と尾部を同時に見渡せる高さまで視点を下げる
+    float frame_aircraft(const View &a_body, V a_player, V a_target, float a_fov, float a_pitch)
+    {
+        const float span = 2.f * std::tan(.5f * a_fov * k_rad);
+        const V tail = offset(offset(a_player, a_body.forward, -6.f), a_body.up, -1.4f);
+        // 機首方向を上端から 40%、尾部を 94% に置ける角度から、視点の高さの上限を逆算する
+        const float available = std::atan(.10f * span) + std::atan(.44f * span);
+        const float maxEye = tail.y - (tail.s - view.eye.s) * std::tan(a_body.pitch - available);
+        constexpr float k_blend = 1.5f;
+        const float start = maxEye - k_blend;
+        if (view.eye.y > start)
+            view.eye.y = start + k_blend * std::tanh((view.eye.y - start) / k_blend);
+
+        // 減速中の急降下でも尾部が画面下端に届く前に視線を下げる
+        const float tailAngle = std::atan2(tail.y - view.eye.y, tail.s - view.eye.s);
+        a_pitch = frame_pitch(a_pitch, tailAngle, span, .41f);
+        // 上端から 40～55% は自由に動かし、外側では 35～60% に収まるよう上下角だけを補正する
+        const float aim = std::atan2(a_target.y - view.eye.y, a_target.s - view.eye.s);
+        return frame_pitch(a_pitch, aim, span, a_pitch < aim ? -.10f : .05f);
+    }
+
+    /// @brief 機首の先に機関砲と捕捉判定の共通目標を置き、最終的な視点から投影する
+    void place_camera(Game &a_game, float a_lag, float a_pitch, bool a_frameSight)
+    {
         const V player{a_game.x, a_game.y, a_game.s};
-        view.eye = offset(absolute(a_game.stage, player), {0.f, k_cameraHeight - a_lag, -k_cruiseArm});
-        const V target = offset(player, {0.f, 0.f, k_sightRange});
-        a_game.sight = {target, view.project(absolute(a_game.stage, target))};
+        const V center = absolute(a_game.stage, player);
+        view.eye = offset(center, {0.f, k_cameraHeight - a_lag, -k_cruiseArm});
+        const View body = aircraft(a_game);
+        const V target = offset(player, body.forward, k_sightRange);
+        const V world = absolute(a_game.stage, target);
+        if (a_frameSight)
+            a_pitch = frame_aircraft(body, center, world, a_game.fov, a_pitch);
+        view.orient(0.f, a_pitch, 0.f, a_game.fov);
+        a_game.sight = {target, view.project(world)};
     }
 
     /// @brief 初期配置や姿勢比較専用の撮影を水平な視点から始める
     void fixed_camera(Game &a_game)
     {
-        heightLag = followSpeed = 0.f;
-        place_camera(a_game, 0.f, 0.f);
+        heightLag = followSpeed = followPitch = previousPitchTarget = 0.f;
+        place_camera(a_game, 0.f, 0.f, false);
     }
 
     /// @brief 等速移動する高さへの臨界減衰を積分し、移動を止めた後も滑らかに高度差を解消する
@@ -200,11 +241,26 @@ struct Flight
         followSpeed = speed - (speed - followSpeed - k_response * step) * decay;
     }
 
+    /// @brief 高さとは別の時定数で上下角を追い、フレーム中の目標角の変化を線形として積分する
+    void follow_rotation(float a_target, float a_dt)
+    {
+        if (a_dt <= 0.f)
+            return;
+        constexpr float k_response = 14.f;
+        const float step = k_response * a_dt;
+        const float weight = -std::expm1(-step);
+        followPitch += weight * (previousPitchTarget - followPitch) +
+                       (1.f - weight / step) * (a_target - previousPitchTarget);
+        previousPitchTarget = a_target;
+    }
+
     /// @brief 高度差が大きいほど機首を緩め、上昇後半は下から、下降後半は上から機体を見る
     void chase_camera(Game &a_game, float a_dt)
     {
         // 視点が元々機体より上にある分、下降側は早めに追いつかせて尾部を画面内に残す
-        const float limit = heightLag > 0.f ? k_climbLag : k_diveLag;
+        // 減速で画角が狭まるときは、照準と尾部の両方が入るよう下降時の高度差を縮める
+        const float framing = std::min(1.f, std::tan(.5f * a_game.fov * k_rad) / std::tan(29.f * k_rad));
+        const float limit = heightLag > 0.f ? k_climbLag : k_diveLag * framing;
         const float knee = .65f * limit;
         const float width = limit - knee;
         const float extra = std::max(0.f, std::abs(heightLag) - knee);
@@ -212,7 +268,8 @@ struct Flight
         const float lag = std::copysign(distance, heightLag);
         const float t = std::min(1.f, std::abs(lag) / 9.f);
         const float eased = t * t * (3.f - 2.f * t);
-        a_game.pitch = approach(a_game.pitch, pitchCommand * (1.f - .8f * eased), k_pitchRateLimit * a_dt);
+        // 高度差が最大でも操縦角の半分を残し、照準が早い段階で下へ折り返すのを防ぐ
+        a_game.pitch = approach(a_game.pitch, pitchCommand * (1.f - .5f * eased), k_pitchRateLimit * a_dt);
 
         // 機体までの仰角変化を一部だけ追い、機体が上下に動く余白を確保する
         const float elevation =
@@ -220,8 +277,9 @@ struct Flight
         // 高度差がゼロを通る切り返しでも、上向きと下向きの追従率を連続させる
         const float blend = std::clamp(.5f + lag * .25f, 0.f, 1.f);
         const float tracking = std::lerp(.62f, .405f, blend * blend * (3.f - 2.f * blend));
-        const float pitch = elevation * tracking + pitchCommand * .23f * k_rad;
-        place_camera(a_game, lag, pitch);
+        follow_rotation(elevation * tracking + pitchCommand * .23f * k_rad, a_dt);
+        // 補正後の角度は次フレームの追従に戻さず、切り返し時に補正が蓄積するのを防ぐ
+        place_camera(a_game, lag, followPitch, true);
     }
 
     /// @brief 通路を抜ける瞬間は視点を動かさず、カメラと尾部の間に残った壁を描画範囲から外す
