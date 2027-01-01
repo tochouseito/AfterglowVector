@@ -16,10 +16,12 @@ inline void advance_pitch_replay(Session &a_session, int a_curve, int a_tick)
     Input input{};
     if (a_tick >= 180)
         input.y = 1.f;
-    a_session.flight.move(g, input, a_session.course, k_dt);
+    constexpr float k_climbScale = 2.f;
+    a_session.flight.move(g, input, a_session.course, k_dt, k_climbScale);
 
     // 中央から上限までの移動量を中点で折り返し、機体の表示角だけを差し替える
-    const float height = std::clamp(g.y / Course::flight_limits(g.stage).y, 0.f, 1.f);
+    const float ceiling = Course::flight_limits(g.stage).y * k_climbScale;
+    const float height = std::clamp(g.y / ceiling, 0.f, 1.f);
     const float t = 2.f * std::min(height, 1.f - height);
     float pitch{};
     switch (a_curve)
@@ -39,7 +41,7 @@ inline void advance_pitch_replay(Session &a_session, int a_curve, int a_tick)
     default:
         return;
     }
-    constexpr float k_previewClimb = 45.f;
+    constexpr float k_previewClimb = 25.f;
     g.pitch = k_previewClimb * std::clamp(pitch, 0.f, 1.f);
 
     // 最大角で尾部が下がるため、撮影中だけ画角を広げて固定する

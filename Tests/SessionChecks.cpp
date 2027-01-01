@@ -922,7 +922,7 @@ void check_aircraft_pitch()
 /// @brief 撮影時の機体位置、固定視点と各曲線の代表角を確認する
 void check_pitch_replays()
 {
-    constexpr float k_maxAngle = 45.f;
+    constexpr float k_maxAngle = 25.f;
     constexpr float k_quarter[] = {.5f, .5f, .6875f, .3125f};
     constexpr float k_eighth[] = {.15625f, .103515625f, .26171875f, .05078125f};
     for (int curve = 1; curve <= 4; ++curve)
@@ -933,7 +933,7 @@ void check_pitch_replays()
         auto &g = session.g;
         g.s = 500;
         session.combat.seek(g);
-        for (int tick = 0; tick < 480; ++tick)
+        for (int tick = 0; tick < 600; ++tick)
         {
             const float previous = g.pitch;
             av::advance_pitch_replay(session, curve, tick);
@@ -950,17 +950,18 @@ void check_pitch_replays()
                         const auto p = session.flight.view.project(corner);
                         assert(p.depth > 0 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1);
                     }
-            const int step = std::clamp(tick + 1 - 180, 0, 120);
+            // 20 m/s を維持し、1 秒で通常の海上の上限の 2 倍に到達する
+            const int step = std::clamp(tick + 1 - 180, 0, 240);
             assert(!g.terrainHit && g.bank == 0 && g.x == 0);
             assert(std::abs(g.y - step / 12.f) < .0001f);
-            assert(step <= 60 ? g.pitch >= previous : g.pitch <= previous);
-            if (step == 0 || step == 120)
+            assert(step <= 120 ? g.pitch >= previous : g.pitch <= previous);
+            if (step == 0 || step == 240)
                 assert(std::abs(g.pitch) < .0001f);
-            if (step == 60)
+            if (step == 120)
                 assert(std::abs(g.pitch - k_maxAngle) < .0001f);
-            if (step == 15 || step == 105)
+            if (step == 30 || step == 210)
                 assert(std::abs(g.pitch / k_maxAngle - k_eighth[curve - 1]) < .0001f);
-            if (step == 30 || step == 90)
+            if (step == 60 || step == 180)
                 assert(std::abs(g.pitch / k_maxAngle - k_quarter[curve - 1]) < .0001f);
         }
     }

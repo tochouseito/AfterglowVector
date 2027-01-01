@@ -91,12 +91,13 @@ struct Flight
     }
 
     /// @brief 全空域共通の平行移動。地形に押し戻されたときも補正後の位置から動かす
-    static void move_parallel(Game &a_game, float a_x, float a_y, float a_dt)
+    static void move_parallel(Game &a_game, float a_x, float a_y, float a_dt, float a_climbScale = 1.f)
     {
         const V limits = Course::flight_limits(a_game.stage);
         const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
         a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
-        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, limits.y);
+        // 撮影時に上限を広げても、1 秒あたりの上昇量は通常の空域に合わせる
+        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, limits.y * a_climbScale);
         a_game.roll = 0.f;
     }
 
@@ -178,9 +179,9 @@ struct Flight
     }
 
     /// @brief 地形との接触による減速と復帰時間を設定する
-    void constrain(Game &a_game, Course &a_course, float a_dt)
+    void constrain(Game &a_game, Course &a_course, float a_dt, float a_climbScale = 1.f)
     {
-        a_course.constrain(a_game, a_dt);
+        a_course.constrain(a_game, a_dt, a_climbScale);
         if (a_game.terrainHit)
         {
             a_game.speed = 65;
@@ -189,7 +190,7 @@ struct Flight
     }
 
     /// @brief 全モードでゲーム内時間を使い、移動、地形補正、固定追従の順で更新する
-    void move(Game &g, const Input &i, Course &a_course, float dt)
+    void move(Game &g, const Input &i, Course &a_course, float dt, float a_climbScale = 1.f)
     {
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
         float rate =
@@ -215,10 +216,10 @@ struct Flight
         spin -= step;
         const float shift = direction * step * 4.f / .6f;
         const float x = g.x, y = g.y;
-        move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt);
+        move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt, a_climbScale);
         g.x += shift;
         const float requestedX = g.x - x, requestedY = g.y - y;
-        constrain(g, a_course, dt);
+        constrain(g, a_course, dt, a_climbScale);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
         const float scale = dt > 0 ? k_parallelTime / dt : 0.f;

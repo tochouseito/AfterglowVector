@@ -465,7 +465,7 @@ class Course
     }
 
     /// @brief 移動後に1回呼び、進行を止めずに安全な断面内へ復帰させる
-    void constrain(Game &a_g, float a_dt)
+    void constrain(Game &a_g, float a_dt, float a_climbScale = 1.f)
     {
         a_g.terrainDamage = 0;
         a_g.terrainWarning = 0;
@@ -490,7 +490,7 @@ class Course
 
         const V limits = flight_limits(a_g.stage);
         a_g.x = std::clamp(a_g.x, -limits.x, limits.x);
-        a_g.y = std::clamp(a_g.y, -limits.y, limits.y);
+        a_g.y = std::clamp(a_g.y, -limits.y, limits.y * a_climbScale);
         // 操縦時のバンクは表示用。狭い通路の通過判定を水平飛行時と同じに保つ
         const float radians = a_g.roll * .01745329252f;
         const V wings{3.985f * std::abs(std::cos(radians)) + .13f * std::abs(std::sin(radians)),
