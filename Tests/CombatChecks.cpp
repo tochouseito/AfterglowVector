@@ -274,10 +274,10 @@ void turn_sight()
         if (tick == 47)
             assert(g.bank < -18.f);
         if (tick == 77)
-            assert(g.pitch > 12.f && g.pitch < 15.f && run.flight.view.pitch > 10.f * av::k_rad);
-        // 上昇後半は緩めた機首よりも上を向く視点から、同じ射線を投影する
+            assert(g.pitch == 25.f && run.flight.view.pitch > 10.f * av::k_rad);
+        // 最高角でも照準と弾道は機首に従い、カメラが機首と同じだけ傾く必要はない
         if (tick == 89)
-            assert(std::abs(run.flight.pitchCommand - 24.316f) < .01f && run.flight.view.pitch > g.pitch * av::k_rad);
+            assert(g.pitch == 25.f && run.flight.view.pitch < g.pitch * av::k_rad && g.sight.screen.y < .4f);
         if (tick == 111)
             assert(g.pitch < -3.f && run.flight.view.pitch < 0);
     }
