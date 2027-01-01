@@ -305,8 +305,12 @@ class Interface final
             ui.band(448, 398, 464, 2, k_cyan);
             ui.caption(471, 406, 97, "目標", k_amber, true);
             ui.caption(573, 406, 332, k_objectives[selected], k_white);
-            hint("↑ ↓   ステージ      ← →   機体      Enter   出撃      Esc   戻る",
-                 "十字キー上下   ステージ      左右   機体      A   出撃      B   戻る");
+            if (selected == 1)
+                hint("↑↓ ステージ   ←→ 機体   Space 基本操縦   Enter 出撃   Esc 戻る",
+                     "十字キー上下 ステージ   左右 機体   Y 基本操縦   A 出撃   B 戻る");
+            else
+                hint("↑ ↓   ステージ      ← →   機体      Enter   出撃      Esc   戻る",
+                     "十字キー上下   ステージ      左右   機体      A   出撃      B   戻る");
         }
 
         /// @brief 機体選択と発艦前の最終確認は同じ能力表を共有する
@@ -732,9 +736,38 @@ class Interface final
             panel.meter(x + 10, 314, 242, 4, result.remaining / k_interimDuration, accent);
         }
 
+        /// @brief 旋回中の水平線と下降時の尾部を隠さずに実演と操作方法を示す
+        void lesson() const
+        {
+            const bool demo = game.lesson == LessonMode::Demo;
+            const float t = game.elapsed;
+            const char *action = !demo     ? "手動操作"
+                                 : t < 2.3f ? "水平飛行"
+                                 : t < 3.9f ? "上昇"
+                                 : t < 5.7f ? "下降"
+                                 : t < 7.9f ? "右旋回"
+                                 : t < 9.7f ? "左旋回"
+                                            : "水平飛行";
+            ui.plate(25, 20, 328, 41);
+            ui.band(25, 20, 178, 41, k_cyan);
+            ui.caption(42, 23, 150, demo ? "基本操縦   DEMO" : "基本操縦", k_ink, true, 28);
+            ui.caption(222, 23, 127, action, k_white, true);
+            const char *keys = demo ? "Enter   操縦する" : "WASD   移動";
+            const char *pad = demo ? "A   操縦する" : "左スティック   移動";
+            ui.plate(662, 20, 272, 70);
+            ui.caption(680, 22, 247, game.pad ? pad : keys, k_white, true, 29);
+            ui.caption(680, 54, 247, game.pad ? "Y  再生    B  戻る" : "Space  再生    Esc  戻る", k_pale, false, 24);
+            sight();
+        }
+
         /// @brief 警告を画面上端に優先し、進路と照準の周辺を空ける
         void flight() const
         {
+            if (game.lesson != LessonMode::Off)
+            {
+                lesson();
+                return;
+            }
             const int locks = targets();
             sight();
             const bool warning = game.terrainWarning > 0 || game.warning > 0;

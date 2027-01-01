@@ -340,6 +340,66 @@ void game_over()
     p.await_page(Page::Fly, 123);
 }
 
+/// @brief 海上の基本操縦で、照準と機体がすれ違う時刻、左右旋回、手動への移行を検査する
+void check_flight_lesson()
+{
+    for (int hz : {30, 60, 120})
+    {
+        av::Session session;
+        auto &g = session.g;
+        const float dt = 1.f / hz;
+        session.stage_select(1);
+        Input play{};
+        play.special = true;
+        session.update(play, dt);
+        assert(g.lesson == av::LessonMode::Demo && g.page == Page::Fly && g.stage == 1);
+        const auto &view = session.flight.view;
+        for (int tick = 1; tick <= 11 * hz; ++tick)
+        {
+            session.update({}, dt);
+            const auto center = av::absolute(1, {g.x, g.y, g.s});
+            const auto body = av::Flight::aircraft(g);
+            const auto tail = view.project(av::offset(center, body.forward, -5.54f));
+            const auto aim = view.project(av::offset(center, body.forward, 600.f / body.forward.s));
+            assert(std::abs(aim.x - g.sight.screen.x) < .0001f && std::abs(aim.y - g.sight.screen.y) < .0001f);
+            assert(g.enemies.empty() && g.shots.empty() && !session.insert && !session.save);
+            if (tick == 24 * hz / 10)
+                assert(g.sight.screen.y < .43f && tail.y > .55f);
+            if (tick == 32 * hz / 10)
+                assert(tail.y < .41f && g.sight.screen.y > .49f && view.pitch > .18f);
+            if (tick == 5 * hz)
+                assert(tail.y > .75f && g.sight.screen.y < .4f && view.pitch < -.16f);
+            if (tick == 66 * hz / 10)
+                assert(tail.x > .61f && view.roll < -.8f);
+            if (tick == 87 * hz / 10)
+                assert(tail.x < .39f && view.roll > .8f);
+        }
+        assert(g.lesson == av::LessonMode::Manual && std::abs(g.x) < .05f && std::abs(g.y) < .05f);
+        Input input{};
+        input.x = 1;
+        input.y = 1;
+        g.settings.invert = true;
+        g.settings.bank = false;
+        for (int i = 0; i < hz; ++i)
+            session.update(input, dt);
+        assert(g.x > 15 && g.y < -6 && view.roll == 0);
+        session.update(play, dt);
+        assert(g.lesson == av::LessonMode::Demo && g.elapsed == 0 && g.x == 0 && g.y == 0);
+        input = {};
+        input.ok = true;
+        session.update(input, dt);
+        assert(g.lesson == av::LessonMode::Manual);
+        input = {};
+        input.cancel = input.pause = true;
+        session.update(input, dt);
+        assert(g.page == Page::StageSelect && g.lesson == av::LessonMode::Off);
+        input = {};
+        input.ok = true;
+        session.update(input, dt);
+        assert(g.page == Page::Fly && g.lesson == av::LessonMode::Off && g.s == 0);
+    }
+}
+
 /// @brief メニューから全空域へ直接入り、結果・中断・失敗から同じ機体で戻れることを確かめる
 void debug_stages()
 {
@@ -1712,6 +1772,7 @@ int main()
     practice_retry();
     game_over();
     menu_navigation();
+    check_flight_lesson();
     debug_stages();
     frame_limits();
     display_options();

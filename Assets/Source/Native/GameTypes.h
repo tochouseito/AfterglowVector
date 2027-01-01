@@ -206,8 +206,16 @@ struct InterimResult
     float remaining{};
 };
 
+enum class LessonMode
+{
+    Off,
+    Demo,
+    Manual
+};
+
 struct Game
 {
+    LessonMode lesson{LessonMode::Off};
     InterimResult interim{};
     int pursuit{}; // 0 未発令、1 追撃中、2 撃破、3 逃走
     float pursuitTime{};

@@ -152,6 +152,11 @@ class Director : public cue::Behaviour
         }
         if (count != 2)
             return false;
+        if (name[0] == 'U')
+        {
+            m_session.start_lesson();
+            return true;
+        }
         m_reticleRun = name[0] == 'A';
         m_limitRun = name[0] == 'E';
         m_cameraRun = name[0] == 'F';
@@ -358,6 +363,8 @@ class Director : public cue::Behaviour
                     g.timer = std::max(0.f, seconds - k_introDuration);
                 }
             }
+            else if (m_replay && g.lesson != LessonMode::Off)
+                s.update({}, 1.f / 60);
             else if (m_oceanRun)
             {
                 // 敵機への照準補正や被弾の差を除き、飛行と描画だけを比較する

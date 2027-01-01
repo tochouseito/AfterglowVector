@@ -1,5 +1,6 @@
 #pragma once
 #include "Combat.h"
+#include "FlightLesson.h"
 #include "Guidance.h"
 
 namespace av
@@ -11,6 +12,7 @@ struct Session
     Course course;
     Combat combat;
     Flight flight;
+    FlightLesson lesson;
     Guidance guidance;
     Settings original;
     bool save{}, insert{}, display{}, holdFire{}, skipReady{}, restart{};
@@ -36,6 +38,7 @@ struct Session
         {
             restart = false;
             g.debugPlay = false;
+            g.lesson = LessonMode::Off;
         }
         if (a_page == Page::Fly)
             holdFire = true;
@@ -55,6 +58,7 @@ struct Session
     /// @brief 再選択時は直前の空域と機体にカーソルを合わせる
     void stage_select(int a_stage)
     {
+        g.lesson = LessonMode::Off;
         const float idle = g.page == Page::MainMenu ? g.timer : 0;
         g.debugPlay = true;
         g.practice = false;
@@ -159,6 +163,44 @@ struct Session
         else
             page(Page::Clear);
     }
+    /// @brief 戦闘と記録を止めた海上で、選択中の機体を使って実演を始める
+    void start_lesson()
+    {
+        g.debugPlay = true;
+        g.practice = false;
+        g.stage = 1;
+        begin();
+        g.s = 500.f;
+        g.lesson = LessonMode::Demo;
+        lesson = {};
+        lesson.move(g, flight, {}, 0);
+    }
+
+    /// @brief 実演が終わったら同じ視点のまま操作を渡す。手動でも記録や戦闘は進めない
+    void lesson_step(Input i, float dt)
+    {
+        if (i.cancel)
+        {
+            stage_select(1);
+            return;
+        }
+        if (i.special)
+        {
+            start_lesson();
+            return;
+        }
+        if (i.ok || g.elapsed >= FlightLesson::k_end)
+            g.lesson = LessonMode::Manual;
+        if (g.lesson == LessonMode::Demo)
+            i = FlightLesson::demo(g.elapsed, dt);
+        else if (g.settings.invert)
+            i.y = -i.y;
+        lesson.move(g, flight, i, dt);
+        g.elapsed += dt;
+        if (g.s >= g.length)
+            stage_select(1);
+    }
+
     void fly(Input i, float real)
     {
         if (i.pause)
@@ -386,6 +428,8 @@ struct Session
                 page(Page::MainMenu, k_debugMenu);
                 g.timer = idle;
             }
+            else if (i.special && k_order[g.cursor] == 1)
+                start_lesson();
             else if (i.ok)
             {
                 g.stage = k_order[g.cursor];
@@ -427,7 +471,10 @@ struct Session
             break;
         case Page::Fly:
             g.hudReveal = std::max(0.f, g.hudReveal - dt);
-            fly(i, dt);
+            if (g.lesson != LessonMode::Off && (!i.pause || i.cancel))
+                lesson_step(i, dt);
+            else
+                fly(i, dt);
             break;
         case Page::Pause:
             if (g.resume > 0)
@@ -464,7 +511,9 @@ struct Session
                 page(Page::Pause);
             else if (i.ok)
             {
-                if (g.page == Page::Retry)
+                if (g.page == Page::Retry && g.lesson != LessonMode::Off)
+                    start_lesson();
+                else if (g.page == Page::Retry)
                     begin(true);
                 else if (g.debugPlay)
                     stage_select(g.stage);

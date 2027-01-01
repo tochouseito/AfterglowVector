@@ -192,16 +192,22 @@ struct Flight
         drive_to(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, reticle_y(a_target.y / limits.y), a_real);
     }
 
-    /// @brief 画面上の入力位置を通る視線と、指定した進行距離にある平面の交点を求める
-    Sight sight_at(const Game &a_game, float a_ahead) const
+    /// @brief 画面上の指定位置を通る視線と進行距離の平面の交点を求める
+    Sight project_sight(const Game &a_game, float a_ahead, float a_x, float a_y) const
     {
         // 端では視線と飛行軸が異なるため、経路距離の平面まで視線を延ばす
         const float s = a_game.s + a_ahead;
-        const V ray = view.ray(screen_axis(a_game.aimX, k_rangeX),
-                               screen_axis(a_game.aimY, vertical_range(.5f - a_game.aimY)));
+        const V ray = view.ray(a_x, a_y);
         const V world = offset(view.eye, ray, (s - view.eye.s) / ray.s);
         const V center = Course::center(a_game.stage, s);
         return {{world.x - center.x, world.y - center.y, s}, view.project(world)};
+    }
+
+    /// @brief 通常操縦の照準を外周で緩めてから投影する
+    Sight sight_at(const Game &a_game, float a_ahead) const
+    {
+        return project_sight(a_game, a_ahead, screen_axis(a_game.aimX, k_rangeX),
+                             screen_axis(a_game.aimY, vertical_range(.5f - a_game.aimY)));
     }
 
     /// @brief 照準点を向く機首軸の周りでバンクとロールを適用する
