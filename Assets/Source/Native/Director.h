@@ -3,6 +3,7 @@
 #include "Controls.h"
 #include "FlightEffects.h"
 #include "Interface.h"
+#include "PitchReplay.h"
 #include "Records.h"
 #include "ScreenPreview.h"
 #include "Session.h"
@@ -27,6 +28,7 @@ class Director : public cue::Behaviour
     int m_frame{};
     bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
     bool m_oceanRun{}, m_verticalRun{};
+    int m_pitchCurve{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -165,7 +167,9 @@ class Director : public cue::Behaviour
             m_menuCursor = count == 7 ? name[5] - '0' : 0;
             return true;
         }
-        if (count != 2)
+        if (count == 3 && name[0] == 'Y' && name[1] >= '1' && name[1] <= '4')
+            m_pitchCurve = name[1] - '0';
+        else if (count != 2)
             return false;
         if (name[0] == 'U')
         {
@@ -378,6 +382,8 @@ class Director : public cue::Behaviour
             }
             else if (m_replay && g.lesson != LessonMode::Off)
                 s.update({}, 1.f / 60);
+            else if (m_pitchCurve)
+                advance_pitch_replay(s, m_pitchCurve, m_frame++);
             else if (m_oceanRun)
             {
                 // 戦闘や被弾の差を除き、飛行と描画だけを比較する

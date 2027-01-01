@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "../Assets/Source/Native/FlightEffects.h"
+#include "../Assets/Source/Native/PitchReplay.h"
 #include "../Assets/Source/Native/ScenePlan.h"
 #include "../Assets/Source/Native/Session.h"
 
@@ -909,6 +910,40 @@ void check_aircraft_pitch()
             }
 }
 
+/// @brief 撮影時の機体位置、固定視点と各曲線の代表角を確認する
+void check_pitch_replays()
+{
+    constexpr float k_quarter[] = {2.5f, 2.5f, 3.4375f, 1.5625f};
+    constexpr float k_eighth[] = {.78125f, .517578125f, 1.30859375f, .25390625f};
+    for (int curve = 1; curve <= 4; ++curve)
+    {
+        av::Session session;
+        session.stage(1);
+        session.page(Page::Fly);
+        auto &g = session.g;
+        g.s = 500;
+        session.combat.seek(g);
+        for (int tick = 0; tick < 480; ++tick)
+        {
+            const float previous = g.pitch;
+            av::advance_pitch_replay(session, curve, tick);
+            check_fixed_camera(session);
+            const int step = std::clamp(tick + 1 - 180, 0, 120);
+            assert(!g.terrainHit && g.bank == 0 && g.x == 0);
+            assert(std::abs(g.y - step / 12.f) < .0001f);
+            assert(step <= 60 ? g.pitch >= previous : g.pitch <= previous);
+            if (step == 0 || step == 120)
+                assert(std::abs(g.pitch) < .0001f);
+            if (step == 60)
+                assert(std::abs(g.pitch - 5.f) < .0001f);
+            if (step == 15 || step == 105)
+                assert(std::abs(g.pitch - k_eighth[curve - 1]) < .0001f);
+            if (step == 30 || step == 90)
+                assert(std::abs(g.pitch - k_quarter[curve - 1]) < .0001f);
+        }
+    }
+}
+
 /// @brief 加速に伴う噴射と平行移動で生まれる左右の航跡を検査し、空域間に筋が残らないことを確認する
 void check_flight_effects()
 {
@@ -1281,6 +1316,7 @@ int main()
     check_shared_flight();
     check_aircraft_bank();
     check_aircraft_pitch();
+    check_pitch_replays();
     check_flight_effects();
     check_camera_framing();
     check_manual_flight();
