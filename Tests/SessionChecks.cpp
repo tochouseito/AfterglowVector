@@ -374,6 +374,21 @@ void check_flight_lesson()
             if (tick == 87 * hz / 10)
                 assert(tail.x < .39f && view.roll > .8f);
 
+            // 左右の初動で照準が先に出て、切り返した後は中央を少しだけ通り過ぎる
+            assert(std::abs(aim.x - .5f) <= .1341f && aim.y > .15f && aim.y < .75f);
+            if (tick == 6 * hz)
+                assert(aim.x > .59f && aim.x < .61f);
+            if (tick == 82 * hz / 10)
+                assert(aim.x > .38f && aim.x < .4f);
+            if (tick == 72 * hz / 10)
+                assert(aim.x > .485f && aim.x < .495f);
+            if (tick == 94 * hz / 10)
+                assert(aim.x > .505f && aim.x < .515f);
+            if (tick == 7 * hz || tick == 91 * hz / 10)
+                assert(aim.y > .465f && aim.y < .495f);
+            if (tick == 105 * hz / 10)
+                assert(std::abs(aim.x - .5f) < .001f && std::abs(aim.y - .445f) < .001f);
+
             // 照準が中央付近に戻っても、噴射口の中点は上昇・下降した側に残る
             const auto nozzle = av::JetMounts::for_craft(g.craft).nozzle;
             const auto left = view.project(av::JetMounts::point(center, body, nozzle, -1.f));
@@ -405,10 +420,27 @@ void check_flight_lesson()
         assert(g.x > 15 && g.y < -6 && view.roll == 0);
         session.update(play, dt);
         assert(g.lesson == av::LessonMode::Demo && g.elapsed == 0 && g.x == 0 && g.y == 0);
+        assert(std::abs(g.aimX - .5f) < .0001f && std::abs(g.aimY - .445f) < .0001f);
         input = {};
         input.ok = true;
         session.update(input, dt);
         assert(g.lesson == av::LessonMode::Manual);
+
+        // 手動で途中まで切り返して離す。慣性が消えても移動先を維持する
+        input = {};
+        input.x = 1.f;
+        for (int i = 0; i < 4 * hz / 10; ++i)
+            session.update(input, dt);
+        input.x = -1.f;
+        for (int i = 0; i < 2 * hz / 10; ++i)
+            session.update(input, dt);
+        for (int i = 0; i < 2 * hz; ++i)
+            session.update({}, dt);
+        assert(g.aimX > .57f && g.aimX < .59f && g.x > 0 && view.roll == 0);
+        const float held = g.aimX;
+        for (int i = 0; i < hz; ++i)
+            session.update({}, dt);
+        assert(std::abs(held - g.aimX) < .0005f);
         input = {};
         input.cancel = input.pause = true;
         session.update(input, dt);
