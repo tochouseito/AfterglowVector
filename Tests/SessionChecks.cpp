@@ -25,7 +25,8 @@ void check_fixed_camera(const av::Session &a_session)
     const auto body = av::Flight::aircraft(g);
     assert(std::abs(g.bank) <= av::Flight::k_maxBank + .001f && g.roll == 0);
     assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
-    assert(body.yaw == 0 && body.pitch == 0 && body.roll == g.bank * av::k_rad);
+    assert(g.pitch >= -av::Flight::k_maxDive - .001f && g.pitch <= av::Flight::k_maxClimb + .001f);
+    assert(body.yaw == 0 && body.pitch == g.pitch * av::k_rad && body.roll == g.bank * av::k_rad);
     assert(view.eye.x == player.x && view.eye.y == player.y + av::Flight::k_cameraHeight);
     assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
     // 通路を抜けてから横移動しても、手前の壁を除き、機体の後端は残す
@@ -39,7 +40,7 @@ void check_fixed_camera(const av::Session &a_session)
     const auto center = view.project(player);
     assert(center.x == .5f && center.y > .60f && center.y < .68f);
     assert(g.sight.screen.x == center.x && g.sight.screen.y > .5f && g.sight.screen.y < .505f);
-    // 中央の胴体上端と閃航時の枠の間に余白を残す。傾いた翼端は別途投影する
+    // 水平時の基準位置を確認し、傾いた機体は別途モデルの頂点を投影する
     const auto top = view.project(av::offset(player, {0.f, 1.4f, 6.f}));
     assert((top.y - g.sight.screen.y) * 540.f > 8.f * std::sqrt(3.f) + 1.15f);
     assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
@@ -770,7 +771,7 @@ void check_shared_flight()
                 const auto &g = normal.g;
                 const auto &o = other.g;
                 assert(o.page == Page::Fly && o.stage == g.stage);
-                assert(o.x == g.x && o.y == g.y && o.s == g.s && o.bank == g.bank);
+                assert(o.x == g.x && o.y == g.y && o.s == g.s && o.bank == g.bank && o.pitch == g.pitch);
                 assert(o.speed == g.speed && o.fov == g.fov && o.terrainHit == g.terrainHit);
                 assert(other.flight.roll_angle() == normal.flight.roll_angle());
                 check_fixed_camera(other);
@@ -837,6 +838,55 @@ void check_aircraft_bank()
             step(sign, 0, hz);
             assert(g.x == sign * av::Course::flight_limits(g.stage).x && g.bank == 0);
         }
+}
+
+/// @brief 上下反転、切り返し、停止、移動端と斜め入力で機首と固定視点を検査する
+void check_aircraft_pitch()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+            for (bool invert : {false, true})
+            {
+                av::Session session;
+                auto &g = session.g;
+                // 発艦直後の甲板による下降制限を避けて基本操縦の海上から始める
+                session.start_lesson();
+                g.settings.invert = invert;
+                const float dt = 1.f / hz;
+                const float up = av::Flight::k_maxClimb, down = av::Flight::k_maxDive;
+                const auto step = [&](float x, float y, int ticks)
+                {
+                    Input input{};
+                    input.x = x;
+                    input.ok = true;
+                    input.y = invert ? -y : y;
+                    for (int i = 0; i < ticks; ++i)
+                    {
+                        const float before = g.pitch;
+                        session.update(input, dt);
+                        check_fixed_camera(session);
+                        assert(!g.terrainHit && g.lesson == av::LessonMode::Manual);
+                        assert(std::abs(g.pitch - before) < 85.f * dt);
+                    }
+                };
+                step(0, sign, hz / 3);
+                assert(g.bank == 0 && sign * g.y > 0 && sign * av::Flight::aircraft(g).forward.y > 0);
+                assert(std::abs(g.pitch - (sign > 0 ? up : -down)) < .05f);
+                step(0, -sign, 1);
+                assert(sign * g.pitch > 0);
+                step(0, -sign, hz / 3 - 1);
+                assert(std::abs(g.pitch - (sign > 0 ? -down : up)) < .05f);
+                const float held = g.y;
+                step(0, 0, hz / 2);
+                assert(g.y == held && g.pitch == 0);
+                step(1, sign, hz / 3);
+                assert(g.bank < -13.f && std::abs(g.pitch - (sign > 0 ? up : -down) / std::sqrt(2.f)) < .05f);
+                step(0, sign, hz);
+                assert(g.y == sign * av::Course::flight_limits(g.stage).y && g.pitch == 0);
+                step(-1, sign, hz / 3);
+                // 斜め入力は移動端でも正規化され、横速度は最大の 1/√2 になる
+                assert(std::abs(g.bank - av::Flight::k_maxBank / std::sqrt(2.f)) < .1f && g.pitch == 0);
+            }
 }
 
 /// @brief 加速に伴う噴射と平行移動で生まれる左右の航跡を検査し、空域間に筋が残らないことを確認する
@@ -1210,6 +1260,7 @@ int main()
     mixed_routes();
     check_shared_flight();
     check_aircraft_bank();
+    check_aircraft_pitch();
     check_flight_effects();
     check_camera_framing();
     check_manual_flight();

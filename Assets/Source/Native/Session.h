@@ -88,7 +88,7 @@ struct Session
         g.ammo = 12;
         if (!a_continuous)
         {
-            g.x = g.y = g.roll = g.bank = g.world = 0;
+            g.x = g.y = g.roll = g.bank = g.pitch = g.world = 0;
             g.invincible = g.damageTime = 0;
             g.speed = k_cruise;
             g.fov = 58;
@@ -522,7 +522,7 @@ struct Session
         case Page::Respawn:
             if (g.timer >= 1.5f)
             {
-                g.x = g.y = g.bank = g.roll = 0;
+                g.x = g.y = g.bank = g.roll = g.pitch = 0;
                 g.speed = k_cruise;
                 g.fov = 58;
                 g.hp = g.armor;

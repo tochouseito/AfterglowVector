@@ -196,12 +196,11 @@ void special_support()
     assert(tower.game.warning > 0);
 }
 
-/// @brief 機首軸と発射直後の弾道を目標面まで延ばし、同じ画素を指すことを検査する
+/// @brief 照準軸と発射直後の弾道を目標面まで延ばし、同じ画素を指すことを検査する
 void check_sight(const Scenario &a_run)
 {
     const auto &g = a_run.game;
     const auto &camera = a_run.flight.view;
-    const auto body = av::Flight::aircraft(g);
     const auto verify = [&](av::V origin, av::V axis)
     {
         assert(axis.s > 0 && origin.s < g.sight.point.s);
@@ -212,13 +211,13 @@ void check_sight(const Scenario &a_run)
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };
-    verify({g.x, g.y, g.s}, body.forward);
+    verify({g.x, g.y, g.s}, camera.forward);
     for (const auto &shot : g.shots)
         if (!shot.hostile && shot.age <= a_run.frame)
             verify(shot.prev, shot.velocity);
 }
 
-/// @brief 左右に切り返しても、機首と発射直後の弾を照準に合わせる
+/// @brief 上下左右に切り返しても、機関砲は固定照準の方向に発射する
 void turn_sight()
 {
     Scenario run(4);
@@ -230,6 +229,7 @@ void turn_sight()
     for (int tick = 0; tick < 90; ++tick)
     {
         run.input.x = tick < 18 ? -1.f : tick < 48 ? 1.f : 0.f;
+        run.input.y = tick >= 48 ? (tick < 68 ? 1.f : -1.f) : 0.f;
         run.flight.move(g, run.input, run.terrain, run.frame);
         run.combat.update(g, run.input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
         check_sight(run);
@@ -240,6 +240,10 @@ void turn_sight()
             assert(g.bank > 18.f);
         if (tick == 47)
             assert(g.bank < -18.f);
+        if (tick == 67)
+            assert(g.pitch > 4.f && run.flight.view.pitch == 0);
+        if (tick == 89)
+            assert(g.pitch < -3.f && run.flight.view.pitch == 0);
     }
     assert(movedLeft && movedRight && !g.shots.empty());
 }
@@ -289,7 +293,7 @@ void limit_sight()
                     input.y = -y;
                     move();
                     const auto reverse = av::Flight::aircraft(g);
-                    assert(reverse.yaw == 0 && reverse.pitch == 0);
+                    assert(reverse.yaw == 0 && (y == 0 ? reverse.pitch == 0 : reverse.pitch * y < 0));
                     assert((x == 0 || (g.x - heldX) * x < 0) && (y == 0 || (g.y - heldY) * y < 0));
                 }
 }
@@ -363,6 +367,7 @@ void canyon_volley(float a_speed)
     assert(run.count() == 3 && run.count(true) == 0);
     g.ammo = 2;
     g.bank = -av::Flight::k_maxBank;
+    g.pitch = av::Flight::k_maxClimb;
     run.input.missile = true;
     run.step();
     run.input.missile = false;
@@ -373,7 +378,7 @@ void canyon_volley(float a_speed)
     assert(span.y < 0 && std::abs(av::dot(span, av::Flight::aircraft(g).right) - 5.4f) < .001f);
     assert(run.flight.view.roll == 0);
     check_sight(run);
-    g.bank = 0;
+    g.bank = g.pitch = 0;
     for (int i = 0; i < 48; ++i)
         run.step();
     assert(g.ammo == 1 && run.count() == 1 && run.count(true) == 0 && g.progress == 2);

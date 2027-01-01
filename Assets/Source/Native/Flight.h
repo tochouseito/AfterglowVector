@@ -65,7 +65,8 @@ struct Flight
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_maxBank = 20.f;
-    float spin{}, cool{}, recover{}, motion{}, bankRate{};
+    static constexpr float k_maxClimb = 5.f, k_maxDive = 4.f;
+    float spin{}, cool{}, recover{}, motion{}, bankRate{}, pitchRate{};
     int direction{};
     View view{};
 
@@ -80,11 +81,11 @@ struct Flight
             a_input.y = -a_input.y;
     }
 
-    /// @brief 機首方向を変えず、機体と翼端、噴射口、ミサイル発射位置だけを傾ける
+    /// @brief カメラと照準から独立して機体、翼端、噴射口、ミサイル発射位置を傾ける
     static View aircraft(const Game &a_game)
     {
         View body;
-        body.orient(0.f, 0.f, a_game.bank * k_rad, a_game.fov);
+        body.orient(0.f, a_game.pitch * k_rad, a_game.bank * k_rad, a_game.fov);
         return body;
     }
 
@@ -98,18 +99,24 @@ struct Flight
         a_game.roll = 0.f;
     }
 
-    /// @brief 移動側の翼を下げる。臨界減衰で切り返しと水平復帰の角速度を連続に保つ
-    void update_bank(Game &a_game, float a_lateral, float a_dt)
+    /// @brief 地形による押し戻しを除き、実際に操縦で移動できた分を各軸の速度比に直す
+    static float movement_ratio(float a_request, float a_actual, float a_scale)
+    {
+        const float travel = std::clamp(a_actual, std::min(0.f, a_request), std::max(0.f, a_request));
+        return std::clamp(travel * a_scale, -1.f, 1.f);
+    }
+
+    /// @brief ピッチとバンクを同じ臨界減衰で追従させ、反転と水平復帰の角速度を連続に保つ
+    static void tilt(float &a_angle, float &a_rate, float a_target, float a_dt)
     {
         constexpr float k_response = 24.f;
-        const float target = -k_maxBank * std::clamp(a_lateral, -1.f, 1.f);
-        const float error = a_game.bank - target;
-        const float step = (bankRate + k_response * error) * a_dt;
+        const float error = a_angle - a_target;
+        const float step = (a_rate + k_response * error) * a_dt;
         const float decay = std::exp(-k_response * a_dt);
-        a_game.bank = target + (error + step) * decay;
-        bankRate = (bankRate - k_response * step) * decay;
-        if (target == 0 && std::abs(a_game.bank) < .01f && std::abs(bankRate) < .2f)
-            a_game.bank = bankRate = 0.f;
+        a_angle = a_target + (error + step) * decay;
+        a_rate = (a_rate - k_response * step) * decay;
+        if (a_target == 0 && std::abs(a_angle) < .01f && std::abs(a_rate) < .2f)
+            a_angle = a_rate = 0.f;
     }
 
     /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
@@ -180,15 +187,17 @@ struct Flight
         const float x = g.x, y = g.y;
         move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt);
         g.x += shift;
-        const float requested = g.x - x;
+        const float requestedX = g.x - x, requestedY = g.y - y;
         constrain(g, a_course, dt);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
         const float scale = dt > 0 ? k_parallelTime / dt : 0.f;
         motion = std::hypot((g.x - x) / limits.x, (g.y - y) / limits.y) * scale;
-        // 移動端では水平へ戻し、壁に押し戻された分で逆向きに傾けない
-        const float travel = std::clamp(g.x - x, std::min(0.f, requested), std::max(0.f, requested));
-        update_bank(g, travel * scale / limits.x, dt);
+        // 移動端では押し続けていても、止まった軸だけを水平に戻す
+        const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
+        const float vertical = movement_ratio(requestedY, g.y - y, scale / limits.y);
+        tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
+        tilt(g.pitch, pitchRate, (vertical > 0 ? k_maxClimb : k_maxDive) * vertical, dt);
         fixed_camera(g);
     }
 };

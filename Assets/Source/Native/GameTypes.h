@@ -231,8 +231,8 @@ struct Game
     int combo{}, maxCombo{}, kills{}, spawned{}, mission{}, progress{}, goal{}, successes{}, rings{}, rank{}, grade{},
         totalGrade{};
     // mission は 0 未発令、1 進行中、2 成功、3 失敗。rank は S=0..D=4
-    float s{}, length{12000}, speed{k_cruise}, x{}, y{}, roll{}, bank{}, fov{58}, gauge{}, invincible{}, damageTime{},
-        world{}, elapsed{}, timer{};
+    float s{}, length{12000}, speed{k_cruise}, x{}, y{}, roll{}, bank{}, pitch{}, fov{58}, gauge{}, invincible{},
+        damageTime{}, world{}, elapsed{}, timer{};
     Sight sight{};
     float reload{}, comboTime{}, deadline{}, missionTime{}, terrainWarning{}, warning{},
         noticeTime{};

@@ -24,7 +24,7 @@ struct JetMounts
 #endif
     }
 
-    /// @brief 射線に向いた機体の姿勢に合わせて取付位置をワールド座標へ移す
+    /// @brief 機体のピッチとバンクに合わせて取付位置をワールド座標へ移す
     static V point(V a_origin, const View &a_body, V a_local, float a_side)
     {
         return offset(offset(offset(a_origin, a_body.right, a_local.x * a_side), a_body.up, a_local.y),
