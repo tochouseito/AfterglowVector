@@ -106,7 +106,8 @@ int main()
     tap(B::L1);
     assert(s.g.x < 0 && s.g.y > 0 && s.flight.roll_angle() > 0);
     assert(s.g.roll == 0 && s.g.bank == 0 && s.flight.view.roll == 0);
-    assert(s.flight.view.eye.x == s.g.x && s.flight.view.eye.y == s.g.y + av::k_railHeight);
+    assert(s.flight.view.eye.x == s.g.x);
+    assert(s.flight.view.eye.y == s.g.y + av::k_railHeight + av::Flight::k_cameraHeight);
     pad.axes = {};
     tap(B::Start);
     assert(s.g.page == av::Page::Pause);

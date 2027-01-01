@@ -521,12 +521,12 @@ class Interface final
             return locks;
         }
 
-        /// @brief 通常時は照準中心を小さく示し、閃航中は拡大した捕捉範囲の四隅を示す
+        /// @brief 閃航中も尾翼の上に収まるよう、通常時の照準を捕捉範囲と同じ倍率で広げる
         void sight() const
         {
             const float x = game.sight.screen.x * 960, y = game.sight.screen.y * 540;
             // 960×540 基準。通常時の捕捉判定は機体を追いやすい広さに保つ
-            const float half = game.special ? 540 * 0.08f * std::sqrt(3.0f) : 8.f;
+            const float half = game.special ? 8.f * std::sqrt(3.f) : 8.f;
             const float inner = game.special ? half * 0.67f : 4.f;
             const float width = game.special ? 2.3f : 1.2f;
             for (const float dx : {-1.0f, 1.0f})

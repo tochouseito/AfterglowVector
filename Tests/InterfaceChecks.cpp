@@ -284,7 +284,7 @@ void reticle_size()
     for (bool special : {false, true})
     {
         game.special = special;
-        const float half = special ? 43.2f * std::sqrt(3.f) : 8.f;
+        const float half = special ? 8.f * std::sqrt(3.f) : 8.f;
         std::array<int, 4> corners{};
         const auto line = [&](float x, float y, float u, float v, float width, av::Tint tint)
         {

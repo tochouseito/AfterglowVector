@@ -16,7 +16,7 @@ namespace
 using av::Input;
 using av::Page;
 
-/// @brief 全モードの飛行中に、地形補正後も真後ろからずれないことを確かめる
+/// @brief 全モードの飛行中に、地形補正後も後方の高さと距離が一定になることを確かめる
 void check_fixed_camera(const av::Session &a_session)
 {
     const auto &g = a_session.g;
@@ -26,18 +26,22 @@ void check_fixed_camera(const av::Session &a_session)
     assert(g.bank == 0 && g.roll == 0);
     assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
     assert(body.yaw == 0 && body.pitch == 0 && body.roll == 0);
-    assert(view.eye.x == player.x && view.eye.y == player.y);
+    assert(view.eye.x == player.x && view.eye.y == player.y + av::Flight::k_cameraHeight);
     assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
     // 通路を抜けてから横移動しても、手前の壁を除き、機体の後端は残す
     const float nearPlane = a_session.flight.near_plane(g, a_session.course);
-    const float clear = a_session.course.camera_distance(g.stage, {g.x, g.y, g.s}, {g.x, g.y, view.eye.s});
+    const av::V eye{g.x, g.y + av::Flight::k_cameraHeight, view.eye.s};
+    const float clear = a_session.course.camera_distance(g.stage, {g.x, g.y, g.s}, eye);
     assert(nearPlane >= .08f && nearPlane < av::Flight::k_cruiseArm - 6.f);
     assert(nearPlane + clear >= av::Flight::k_cruiseArm - .001f);
     if (clear >= av::Flight::k_cruiseArm - .01f)
         assert(nearPlane == .08f);
     const auto center = view.project(player);
-    assert(center.x == .5f && center.y == .5f);
-    assert(g.sight.screen.x == center.x && g.sight.screen.y == center.y);
+    assert(center.x == .5f && center.y > .60f && center.y < .68f);
+    assert(g.sight.screen.x == center.x && g.sight.screen.y > .5f && g.sight.screen.y < .505f);
+    // 全長 12 m、全高 2.8 m の外接箱で照準に最も近い上端と、閃航時の枠にも余白を残す
+    const auto top = view.project(av::offset(player, {0.f, 1.4f, 6.f}));
+    assert((top.y - g.sight.screen.y) * 540.f > 8.f * std::sqrt(3.f) + 1.15f);
     assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
 }
 

@@ -208,7 +208,7 @@ void check_sight(const Scenario &a_run)
         const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
         const auto screen = camera.project(av::absolute(g.stage, point));
         assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
-        assert(screen.x == .5f && screen.y == .5f);
+        assert(screen.x == .5f && screen.y > .5f && screen.y < .505f);
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };

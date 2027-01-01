@@ -60,6 +60,8 @@ struct View
 struct Flight
 {
     static constexpr float k_cruiseArm = 14.2f;
+    static constexpr float k_cameraHeight = 2.25f;
+    static constexpr V k_cameraOffset{0.f, k_cameraHeight, -k_cruiseArm};
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_sightRange = 600.f;
     float spin{}, cool{}, recover{}, motion{};
@@ -95,12 +97,12 @@ struct Flight
         a_game.bank = a_game.roll = 0.f;
     }
 
-    /// @brief 移動と地形補正を終えた機体の真後ろに追従し、照準を進行軸の延長上に置く
+    /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
     void fixed_camera(Game &a_game)
     {
         view = aircraft(a_game);
         const V player{a_game.x, a_game.y, a_game.s};
-        view.eye = offset(absolute(a_game.stage, player), view.forward, -k_cruiseArm);
+        view.eye = offset(absolute(a_game.stage, player), k_cameraOffset);
         const V target = offset(player, view.forward, k_sightRange);
         a_game.sight = {target, view.project(absolute(a_game.stage, target))};
     }
@@ -112,7 +114,7 @@ struct Flight
         if (a_game.page != Page::Fly && a_game.page != Page::Pause)
             return k_near;
         const V player{a_game.x, a_game.y, a_game.s};
-        const float clear = a_course.camera_distance(a_game.stage, player, offset(player, view.forward, -k_cruiseArm));
+        const float clear = a_course.camera_distance(a_game.stage, player, offset(player, k_cameraOffset));
         // 全長12 mの機体の後ろに余白を残す
         return std::clamp(k_cruiseArm - clear, k_near, k_cruiseArm - 6.5f);
     }

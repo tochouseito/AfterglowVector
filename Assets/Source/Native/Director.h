@@ -66,13 +66,16 @@ class Director : public cue::Behaviour
             m_joinShot = true;
             return true;
         }
-        if (count == 4 && name[0] == 'D' && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' && name[2] <= '9')
+        if ((count == 4 || count == 5) && name[0] == 'D' && name[1] >= '0' && name[1] <= '9' &&
+            name[2] >= '0' && name[2] <= '9')
         {
             const int id = (name[1] - '0') * 10 + (name[2] - '0');
-            if (id < 1 || id > k_stageCount)
+            if (id < 1 || id > k_stageCount || (count == 5 && (name[3] < '0' || name[3] > '2')))
                 return false;
             // 実演の専用入口を通さず、ステージ選択の決定操作から戦闘に入る
             m_session.stage_select(id);
+            if (count == 5)
+                m_session.g.craft = name[3] - '0';
             Input start{};
             start.ok = true;
             m_session.update(start, 1.f / 60);

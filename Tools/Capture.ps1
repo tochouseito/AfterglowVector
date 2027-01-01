@@ -24,7 +24,8 @@ param(
     [Parameter(ParameterSetName='Selection',Mandatory)][ValidateRange(0,9999)][int]$SelectionTick,
     [Parameter(ParameterSetName='Launch',Mandatory)][ValidateRange(0,1499)][int]$LaunchTick,
     [Parameter(ParameterSetName='Launch')][switch]$Practice,
-    [Parameter(ParameterSetName='Launch')][Parameter(ParameterSetName='Selection')][ValidateRange(0,2)][int]$Craft = 0,
+    [Parameter(ParameterSetName='Launch')][Parameter(ParameterSetName='Selection')]
+    [Parameter(ParameterSetName='StageRun')][ValidateRange(0,2)][int]$Craft = 0,
     [Parameter(ParameterSetName='Selection')][switch]$ReturnToMenu,
     [Parameter(ParameterSetName='Screen',Mandatory)][ValidateRange(0,61)][int]$Screen,
     [Parameter(ParameterSetName='Screen')][switch]$ScreenPad
@@ -47,6 +48,10 @@ elseif($PSCmdlet.ParameterSetName -eq 'Ocean'){
 elseif($PSCmdlet.ParameterSetName -eq 'StageRun'){
     $mode='D{0:D2}' -f $StageRun
     $base=Join-Path $source "Intermediate/StageRun-$StageRun-$Frames"
+    if ($PSBoundParameters.ContainsKey('Craft')) {
+        $mode+="$Craft"
+        $base+="-Craft$Craft"
+    }
 }
 elseif($PSCmdlet.ParameterSetName -eq 'Lesson'){
     $mode='U'
