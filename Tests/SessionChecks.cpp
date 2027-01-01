@@ -394,7 +394,7 @@ void check_flight_lesson()
             session.update({}, dt);
             checkPose();
             if (tick == 34 * hz / 10)
-                assert(std::abs(g.y - 20.f) < .01f && std::abs(g.pitch) < .001f && g.x == 0);
+                assert(std::abs(g.y - 20.f) < .01f && g.pitch > 0.f && g.pitch < 12.f && g.x == 0);
             if (tick == 55 * hz / 10)
                 assert(std::abs(g.y + limits.y) < .01f && g.x == 0);
             if (tick == 73 * hz / 10)
@@ -900,7 +900,7 @@ void check_aircraft_pitch()
         }
 }
 
-/// @brief 保持区間を一度の更新で通過しても最大角を表示し、次の上限到達時には水平を保つ
+/// @brief 保持区間を一度の更新で通過しても最大角を表示し、上限到達後は保持角に落ち着く
 void check_skipped_peak()
 {
     for (float start : {0.f, 19.f})
@@ -918,11 +918,11 @@ void check_skipped_peak()
         assert(session.g.pitch == 25.f && session.g.y < 20.f);
         for (int tick = 0; tick < 6; ++tick)
             session.update(input, .1f);
-        assert(session.g.y == 20.f && session.g.pitch == 0.f);
+        assert(session.g.y == 20.f && session.g.pitch == 12.f);
     }
 }
 
-/// @brief 上限到達前に機首が戻り、到達したフレームから上入力を続けても水平を保つ
+/// @brief 上限での保持、解除、再入力と下降への切り返しでもカメラは水平に保つ
 void check_ceiling_pitch()
 {
     for (int hz : {30, 60, 120})
@@ -952,15 +952,39 @@ void check_ceiling_pitch()
                     if (tick * 4 == arrival)
                         assert(std::abs(g.pitch - 14.57476f) < .001f);
                     if (tick * 4 == 3 * arrival)
-                        assert(std::abs(g.pitch - 15.08282f) < .001f);
+                        assert(std::abs(g.pitch - 19.84307f) < .001f);
                     if (tick > 3 * arrival / 4 && tick < arrival)
-                        assert(g.pitch > 0 && g.pitch < previous && g.y < ceiling);
+                        assert(g.pitch >= 12.f && g.pitch <= previous && g.y < ceiling);
                     if (tick >= arrival)
-                        assert(g.y == ceiling && g.pitch == 0 && av::Flight::aircraft(g).forward.y == 0);
+                        assert(g.y == ceiling && g.pitch == 12.f && av::Flight::aircraft(g).forward.y > 0);
                 }
+                const float up = input.y;
+                for (float y : {0.f, up})
+                {
+                    input.y = y;
+                    input.x = y == 0.f ? 0.f : 1.f;
+                    const int duration = 3 * hz / 10;
+                    for (int tick = 1; tick <= duration; ++tick)
+                    {
+                        const float previous = g.pitch;
+                        session.update(input, 1.f / hz);
+                        check_fixed_camera(session);
+                        assert(g.y == ceiling);
+                        assert(y == 0.f ? g.pitch < previous : g.pitch > previous);
+                        if (tick * 2 == duration)
+                            assert(std::abs(g.pitch - 6.f) < .001f);
+                    }
+                    assert(g.pitch == (y == 0.f ? 0.f : 12.f));
+                }
+                assert(g.bank < -10.f);
+                input.x = 0.f;
                 input.y = -input.y;
                 session.update(input, 1.f / hz);
-                assert(g.y < ceiling && g.pitch < 0);
+                assert(g.y < ceiling && g.pitch > 0 && g.pitch < 12.f);
+                for (int tick = 1; tick < hz / 3; ++tick)
+                    session.update(input, 1.f / hz);
+                assert(g.pitch < 0);
+                check_fixed_camera(session);
             }
 }
 

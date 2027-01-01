@@ -27,7 +27,7 @@ class Director : public cue::Behaviour
     bool m_replay{};
     int m_frame{};
     bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
-    bool m_oceanRun{}, m_verticalRun{};
+    bool m_oceanRun{}, m_verticalRun{}, m_ceilingRun{};
     int m_pitchCurve{};
     int m_titleTick{-1};
     bool m_menuShot{};
@@ -167,7 +167,9 @@ class Director : public cue::Behaviour
             m_menuCursor = count == 7 ? name[5] - '0' : 0;
             return true;
         }
-        if (count == 3 && name[0] == 'Y' && name[1] >= '1' && name[1] <= '4')
+        if (count == 3 && name[0] == 'Y' && name[1] == 'H')
+            m_ceilingRun = true;
+        else if (count == 3 && name[0] == 'Y' && name[1] >= '1' && name[1] <= '4')
             m_pitchCurve = name[1] - '0';
         else if (count != 2)
             return false;
@@ -390,7 +392,8 @@ class Director : public cue::Behaviour
                 constexpr float k_dt = 1.f / 60;
                 g.world += k_dt;
                 g.timer += k_dt;
-                const Input demo = m_verticalRun ? vertical_input(m_frame) : ocean_input(m_frame);
+                const Input demo = m_ceilingRun ? ceiling_input(m_frame)
+                                               : (m_verticalRun ? vertical_input(m_frame) : ocean_input(m_frame));
                 ++m_frame;
                 s.flight.move(g, demo, s.course, k_dt);
             }

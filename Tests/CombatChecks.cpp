@@ -244,14 +244,14 @@ void turn_sight()
             assert(g.pitch == 25.f && run.flight.view.pitch == 0);
         // 上昇を続けながら機首を戻している間も、視点と射線は水平を保つ
         if (tick == 89)
-            assert(std::abs(g.pitch - 19.7531f) < .001f && run.flight.view.pitch == 0);
+            assert(std::abs(g.pitch - 22.2716f) < .001f && run.flight.view.pitch == 0);
         if (tick == 111)
             assert(g.pitch < -3.f && run.flight.view.pitch == 0);
     }
     assert(movedLeft && movedRight && !g.shots.empty());
 }
 
-/// @brief 上下左右と四隅で押し続けても機首と射線は進行方向に揃い、姿勢が水平に保たれることを検査する
+/// @brief 上端と上側の隅では機首だけを上げ、どの端でも固定照準と射線が一致することを確認する
 void limit_sight()
 {
     for (int hz : {30, 60, 120})
@@ -277,7 +277,8 @@ void limit_sight()
                     for (int i = 0; i < hz * 3; ++i)
                         move();
                     const auto body = av::Flight::aircraft(g);
-                    assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f);
+                    const float expected = y > 0 ? 12.f * av::k_rad : 0.f;
+                    assert(std::abs(body.yaw) < .001f && std::abs(body.pitch - expected) < .001f);
                     assert(g.bank == 0 && g.roll == 0 && run.flight.view.roll == 0);
                     const auto limits = av::Course::flight_limits(g.stage);
                     const float height = y > 0 ? av::Course::k_ceiling : y * limits.y;
@@ -292,7 +293,7 @@ void limit_sight()
                     input = {};
                     for (int i = 0; i < hz / 2; ++i)
                         move();
-                    assert(g.x == heldX && g.y == heldY);
+                    assert(g.x == heldX && g.y == heldY && g.pitch == 0.f);
                     input.x = -x;
                     input.y = -y;
                     move();

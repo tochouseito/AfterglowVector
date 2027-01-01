@@ -6,6 +6,17 @@
 
 namespace av
 {
+/// @brief 上限での保持、解除、再入力、下降への切り返しを 60 Hz で再現する
+inline Input ceiling_input(int a_tick)
+{
+    Input input{};
+    if ((a_tick >= 60 && a_tick < 168) || (a_tick >= 216 && a_tick < 270))
+        input.y = 1.f;
+    else if (a_tick >= 270 && a_tick < 306)
+        input.y = -1.f;
+    return input;
+}
+
 /// @brief 海上の比較撮影専用。等速と 1/4 倍速を同じフレーム列から切り出す
 inline void advance_pitch_replay(Session &a_session, int a_curve, int a_tick)
 {
