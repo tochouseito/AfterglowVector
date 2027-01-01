@@ -373,6 +373,26 @@ void check_flight_lesson()
                 assert(tail.x > .61f && view.roll < -.8f);
             if (tick == 87 * hz / 10)
                 assert(tail.x < .39f && view.roll > .8f);
+
+            // 照準が中央付近に戻っても、噴射口の中点は上昇・下降した側に残る
+            const auto nozzle = av::JetMounts::for_craft(g.craft).nozzle;
+            const auto left = view.project(av::JetMounts::point(center, body, nozzle, -1.f));
+            const auto right = view.project(av::JetMounts::point(center, body, nozzle, 1.f));
+            const float exhaustY = (left.y + right.y) * .5f;
+            if (tick == 38 * hz / 10)
+                assert(exhaustY < .52f && std::abs(aim.y - .445f) < .03f);
+            if (tick == 54 * hz / 10)
+                assert(exhaustY > .82f && exhaustY < .91f && std::abs(aim.y - .445f) < .04f);
+            if (tick == 67 * hz / 10 || tick == 89 * hz / 10)
+                assert(exhaustY > .45f && exhaustY < (tick < 8 * hz ? .59f : .54f));
+            if (tick == 7 * hz || tick == 91 * hz / 10)
+            {
+                // 水平線に旋回が残り、機体はそれより小さな角度で切り返す
+                const float direction = tick == 7 * hz ? -1.f : 1.f;
+                const float bank = std::atan2(right.y - left.y, (right.x - left.x) * av::k_aspect);
+                assert(view.roll * direction > 25.f * av::k_rad && view.roll * direction < 37.f * av::k_rad);
+                assert(bank * direction > 11.f * av::k_rad && bank * direction < 19.f * av::k_rad);
+            }
         }
         assert(g.lesson == av::LessonMode::Manual && std::abs(g.x) < .05f && std::abs(g.y) < .05f);
         Input input{};
