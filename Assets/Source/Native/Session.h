@@ -100,9 +100,12 @@ struct Session
         guidance = {};
         course.reset();
         combat.reset(g);
-        flight.fixed_camera(g);
         if (a_continuous)
+        {
+            flight.chase_camera(g, 0.f);
             return;
+        }
+        flight.fixed_camera(g);
         page(g.debugPlay ? Page::Fly : (a_number == 1 || g.practice ? Page::Launch : Page::Transit));
     }
     void begin(bool a_retry = false)

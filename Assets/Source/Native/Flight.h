@@ -59,21 +59,22 @@ struct View
 
 struct Flight
 {
-    // 25 度の上昇でも尾部と照準を収め、姿勢に応じて視点を動かさない
+    // 左右と前後の追従距離は固定し、高度だけを機体に遅れて追従させる
     static constexpr float k_cruiseArm = 19.5f;
     static constexpr float k_cameraHeight = 2.7f;
-    static constexpr V k_cameraOffset{0.f, k_cameraHeight, -k_cruiseArm};
+    static constexpr float k_climbLag = 12.f, k_diveLag = 7.3f;
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_maxBank = 20.f;
     static constexpr float k_maxClimb = 25.f, k_maxDive = 25.f;
     static constexpr float k_holdPitch = 12.f, k_pitchRateLimit = 90.f;
     float spin{}, cool{}, recover{}, motion{}, bankRate{};
-    float pitchRate{}, maxDive{k_maxDive};
+    float pitchCommand{}, pitchRate{}, maxDive{k_maxDive};
+    float heightLag{}, followSpeed{};
     int direction{};
     View view{};
 
-    /// @brief 固定照準なので、再生時も機体から通過点までの残距離を軸入力に変換する
+    /// @brief 再生時も機体から通過点までの残距離を軸入力に変換する
     static void steer(Input &a_input, const Game &a_game, V a_target, float a_dt)
     {
         const V limits = Course::flight_limits(a_game.stage);
@@ -167,14 +168,60 @@ struct Flight
             a_pitch = pitchRate = 0.f;
     }
 
-    /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
+    /// @brief レール上の射線を保ち、機関砲とロック判定が参照する照準を現在の視点に投影する
+    void place_camera(Game &a_game, float a_lag, float a_pitch)
+    {
+        view.orient(0.f, a_pitch, 0.f, a_game.fov);
+        const V player{a_game.x, a_game.y, a_game.s};
+        view.eye = offset(absolute(a_game.stage, player), {0.f, k_cameraHeight - a_lag, -k_cruiseArm});
+        const V target = offset(player, {0.f, 0.f, k_sightRange});
+        a_game.sight = {target, view.project(absolute(a_game.stage, target))};
+    }
+
+    /// @brief 初期配置や姿勢比較専用の撮影を水平な視点から始める
     void fixed_camera(Game &a_game)
     {
-        view.orient(0.f, 0.f, 0.f, a_game.fov);
-        const V player{a_game.x, a_game.y, a_game.s};
-        view.eye = offset(absolute(a_game.stage, player), k_cameraOffset);
-        const V target = offset(player, view.forward, k_sightRange);
-        a_game.sight = {target, view.project(absolute(a_game.stage, target))};
+        heightLag = followSpeed = 0.f;
+        place_camera(a_game, 0.f, 0.f);
+    }
+
+    /// @brief 等速移動する高さへの臨界減衰を積分し、移動を止めた後も滑らかに高度差を解消する
+    void follow_height(float a_travel, float a_dt)
+    {
+        if (a_dt <= 0.f)
+            return;
+        constexpr float k_response = 3.6f;
+        const float speed = a_travel / a_dt;
+        const float steady = 2.f * speed / k_response;
+        const float error = heightLag - steady;
+        const float step = (speed - followSpeed + k_response * error) * a_dt;
+        const float decay = std::exp(-k_response * a_dt);
+        heightLag = steady + (error + step) * decay;
+        followSpeed = speed - (speed - followSpeed - k_response * step) * decay;
+    }
+
+    /// @brief 高度差が大きいほど機首を緩め、上昇後半は下から、下降後半は上から機体を見る
+    void chase_camera(Game &a_game, float a_dt)
+    {
+        // 視点が元々機体より上にある分、下降側は早めに追いつかせて尾部を画面内に残す
+        const float limit = heightLag > 0.f ? k_climbLag : k_diveLag;
+        const float knee = .65f * limit;
+        const float width = limit - knee;
+        const float extra = std::max(0.f, std::abs(heightLag) - knee);
+        const float distance = std::min(std::abs(heightLag), knee) + width * std::tanh(extra / width);
+        const float lag = std::copysign(distance, heightLag);
+        const float t = std::min(1.f, std::abs(lag) / 9.f);
+        const float eased = t * t * (3.f - 2.f * t);
+        a_game.pitch = approach(a_game.pitch, pitchCommand * (1.f - .8f * eased), k_pitchRateLimit * a_dt);
+
+        // 機体までの仰角変化を一部だけ追い、機体が上下に動く余白を確保する
+        const float elevation =
+            std::atan2(lag - k_cameraHeight, k_cruiseArm) + std::atan2(k_cameraHeight, k_cruiseArm);
+        // 高度差がゼロを通る切り返しでも、上向きと下向きの追従率を連続させる
+        const float blend = std::clamp(.5f + lag * .25f, 0.f, 1.f);
+        const float tracking = std::lerp(.62f, .405f, blend * blend * (3.f - 2.f * blend));
+        const float pitch = elevation * tracking + pitchCommand * .23f * k_rad;
+        place_camera(a_game, lag, pitch);
     }
 
     /// @brief 通路を抜ける瞬間は視点を動かさず、カメラと尾部の間に残った壁を描画範囲から外す
@@ -184,9 +231,11 @@ struct Flight
         if (a_game.page != Page::Fly && a_game.page != Page::Pause)
             return k_near;
         const V player{a_game.x, a_game.y, a_game.s};
-        const float clear = a_course.camera_distance(a_game.stage, player, offset(player, k_cameraOffset));
-        // 全長12 mの機体の後ろに余白を残す
-        return std::clamp(k_cruiseArm - clear, k_near, k_cruiseArm - 6.5f);
+        const V eye = offset(view.eye, Course::center(a_game.stage, 0.f), -1.f);
+        const float clear = a_course.camera_distance(a_game.stage, player, eye);
+        // 遮蔽判定はレール方向の距離を返すため、傾いた視点の奥行きに換算して尾部の手前で止める
+        const float depth = dot(view.forward, offset(player, eye, -1.f));
+        return std::clamp(depth * (1.f - clear / k_cruiseArm), k_near, depth - 6.5f);
     }
 
     /// @brief 回避の有効時間を従来の回転角で判定し、描画姿勢には反映しない
@@ -206,7 +255,7 @@ struct Flight
         }
     }
 
-    /// @brief 全モードでゲーム内時間を使い、移動、地形補正、固定追従の順で更新する
+    /// @brief 全モードでゲーム内時間を使い、移動、地形補正、上下追従の順で更新する
     void move(Game &g, const Input &i, Course &a_course, float dt)
     {
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
@@ -236,7 +285,7 @@ struct Flight
         const float verticalInput = g.settings.invert ? -i.y : i.y;
         move_parallel(g, i.x, verticalInput, dt);
         g.x += shift;
-        const float requestedX = g.x - x;
+        const float requestedX = g.x - x, requestedY = g.y - y;
         constrain(g, a_course, dt);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
@@ -245,8 +294,11 @@ struct Flight
         // バンクは実移動量を使い、上下の端では入力を続けている間だけ機首の傾きを残す
         const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
         tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
-        update_pitch(g.pitch, verticalInput, y, g.y, limits.y, dt);
-        fixed_camera(g);
+        update_pitch(pitchCommand, verticalInput, y, g.y, limits.y, dt);
+        // 地形による押し戻しを操縦による移動として蓄積しない
+        const float travel = std::clamp(g.y - y, std::min(0.f, requestedY), std::max(0.f, requestedY));
+        follow_height(travel, dt);
+        chase_camera(g, dt);
     }
 };
 } // namespace av

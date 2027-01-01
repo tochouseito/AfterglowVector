@@ -207,11 +207,11 @@ void check_sight(const Scenario &a_run)
         const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
         const auto screen = camera.project(av::absolute(g.stage, point));
         assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
-        assert(screen.x == .5f && screen.y > .5f && screen.y < .505f);
+        assert(screen.x == .5f && screen.y > .13f && screen.y < .87f);
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };
-    verify({g.x, g.y, g.s}, camera.forward);
+    verify({g.x, g.y, g.s}, {0.f, 0.f, 1.f});
     for (const auto &shot : g.shots)
         if (!shot.hostile && shot.age <= a_run.frame)
             verify(shot.prev, shot.velocity);
@@ -241,12 +241,12 @@ void turn_sight()
         if (tick == 47)
             assert(g.bank < -18.f);
         if (tick == 77)
-            assert(g.pitch > 24.9f && g.pitch <= 25.f && run.flight.view.pitch == 0);
-        // 上昇を続けながら機首を戻している間も、視点と射線は水平を保つ
+            assert(g.pitch > 0 && g.pitch < 10.f && run.flight.view.pitch > 10.f * av::k_rad);
+        // 上昇後半は緩めた機首よりも上を向く視点から、同じ射線を投影する
         if (tick == 89)
-            assert(std::abs(g.pitch - 24.316f) < .01f && run.flight.view.pitch == 0);
+            assert(std::abs(run.flight.pitchCommand - 24.316f) < .01f && run.flight.view.pitch > g.pitch * av::k_rad);
         if (tick == 111)
-            assert(g.pitch < -3.f && run.flight.view.pitch == 0);
+            assert(g.pitch < -3.f && run.flight.view.pitch < 0);
     }
     assert(movedLeft && movedRight && !g.shots.empty());
 }
