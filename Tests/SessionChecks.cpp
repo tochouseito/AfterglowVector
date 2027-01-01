@@ -877,15 +877,23 @@ void check_aircraft_pitch()
                 step(0, sign, hz / 6);
                 // 位置は即応し、機首だけが遅れて目標角へ近づく
                 assert(std::abs(g.y - sign * av::Course::flight_limits(g.stage).y / 3.f) < .001f);
-                const float progress = g.pitch / (sign > 0 ? up : -down);
-                assert(progress > .70f && progress < .75f);
-                step(0, sign, settle - hz / 6);
+                const float limit = sign > 0 ? up : -down;
+                assert(g.pitch / limit > .65f && g.pitch / limit < .70f);
+                // 最大角の手前で毎フレーム減速し、開始から 0.3 秒で約 9 割まで傾く
+                for (int tick = hz / 6; tick < settle; ++tick)
+                {
+                    const float speed = sign * previousRate;
+                    step(0, sign, 1);
+                    assert(sign * previousRate > 0.f && sign * previousRate < speed);
+                    if (tick + 1 == 3 * hz / 10)
+                        assert(g.pitch / limit > .89f && g.pitch / limit < .93f);
+                }
                 assert(g.bank == 0 && sign * g.y > 0 && sign * av::Flight::aircraft(g).forward.y > 0);
-                assert(std::abs(g.pitch - (sign > 0 ? up : -down)) < .05f);
+                assert(g.pitch / limit > .96f && g.pitch / limit < .99f);
                 step(0, -sign, 1);
                 assert(sign * g.pitch > 0);
                 step(0, -sign, settle - 1);
-                assert(std::abs(g.pitch - (sign > 0 ? -down : up)) < .05f);
+                assert(g.pitch / (sign > 0 ? -down : up) > .95f);
                 const float held = g.y;
                 step(0, 0, hz / 6);
                 assert(-sign * g.pitch > .9f && -sign * g.pitch < 1.6f);

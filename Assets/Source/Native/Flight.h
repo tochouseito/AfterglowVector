@@ -124,14 +124,27 @@ struct Flight
     void update_pitch(float &a_pitch, float a_target, float a_dt)
     {
         constexpr float k_response = 22.5f;
-        const float t = k_response * a_dt;
+        // 先行角に応じて追従量が変わるため、低い更新頻度でも同じ刻みで減速を評価する
+        const int steps = std::max(1, static_cast<int>(std::ceil(a_dt * 120.f)));
+        const float t = k_response * a_dt / steps;
         const float decay = std::exp(-t);
-        // フレーム刻みで応答が変わらないよう、全段を更新前の値から解析解で進める
-        const float lead = pitchLead - a_target;
-        const float follow = pitchFollow - a_target;
-        a_pitch = a_target + (a_pitch - a_target + t * (follow + .5f * t * lead)) * decay;
-        pitchFollow = a_target + (follow + t * lead) * decay;
-        pitchLead = a_target + lead * decay;
+        for (int i = 0; i < steps; ++i)
+        {
+            float target = a_target;
+            // 最大角へ傾けるときだけ先行角の後半を緩め、切り返しと水平復帰には遅れを足さない
+            if ((a_target - pitchLead) * pitchLead > 0.f)
+            {
+                const float limit = pitchLead > 0.f ? k_maxClimb : k_maxDive;
+                const float x = std::clamp((std::abs(pitchLead) / limit - .4f) / .6f, 0.f, 1.f);
+                const float ease = x * x * (3.f - 2.f * x);
+                target += (pitchLead - a_target) * (.65f * ease);
+            }
+            const float lead = pitchLead - target;
+            const float follow = pitchFollow - target;
+            a_pitch = target + (a_pitch - target + t * (follow + .5f * t * lead)) * decay;
+            pitchFollow = target + (follow + t * lead) * decay;
+            pitchLead = target + lead * decay;
+        }
         if (a_target == 0 && std::max({std::abs(a_pitch), std::abs(pitchFollow), std::abs(pitchLead)}) < .005f)
             a_pitch = pitchFollow = pitchLead = 0.f;
     }
