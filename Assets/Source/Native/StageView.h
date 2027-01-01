@@ -332,7 +332,7 @@ class StageView
             deck.camera(m_view, m_fov, pose, s.flight.view, g.fov);
         auto camera = cue::script::require(root.find_by_name("Camera"));
         cue::script::require(camera.set_transform(transform({}, {1, 1, 1}, angles())));
-        cue::script::require(camera.set_camera({m_fov * k_rad, .08f, 3500}));
+        cue::script::require(camera.set_camera({m_fov * k_rad, s.flight.near_plane(g, s.course), 3500}));
         cue::script::require(camera.set_main_camera());
         if (hangar || launch)
         {

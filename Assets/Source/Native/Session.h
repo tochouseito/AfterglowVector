@@ -528,6 +528,9 @@ struct Session
                 g.hp = g.armor;
                 g.invincible = 3;
                 course.reset();
+                // 単独出撃では復帰位置が隔壁に重なる場合も、最初の描画前に安全な位置へ戻す
+                if (g.debugPlay)
+                    course.constrain(g, 0.f);
                 flight = {};
                 flight.camera(g, course, 0);
                 combat.respawn(g);

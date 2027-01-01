@@ -14,6 +14,7 @@ param(
     [Parameter(ParameterSetName='Ocean',Mandatory)][switch]$OceanRun,
     [Parameter(ParameterSetName='Vertical',Mandatory)][switch]$VerticalRun,
     [Parameter(ParameterSetName='Lesson',Mandatory)][switch]$LessonRun,
+    [Parameter(ParameterSetName='StageRun',Mandatory)][ValidateRange(1,21)][int]$StageRun,
     [Parameter(ParameterSetName='Join',Mandatory)][ValidateSet(4,6)][int]$JoinFrom,
     [Parameter(ParameterSetName='Base',Mandatory)][ValidateRange(0,13500)][int]$BaseDistance,
     [Parameter(ParameterSetName='Title')][ValidateRange(-1,9999)][int]$TitleTick = -1,
@@ -42,6 +43,10 @@ if($PSCmdlet.ParameterSetName -eq 'Stage' -and ($Stage -gt 7 -or $PSBoundParamet
 elseif($PSCmdlet.ParameterSetName -eq 'Ocean'){
     $mode='O'
     $base=Join-Path $source "Intermediate/Ocean-$Frames"
+}
+elseif($PSCmdlet.ParameterSetName -eq 'StageRun'){
+    $mode='D{0:D2}' -f $StageRun
+    $base=Join-Path $source "Intermediate/StageRun-$StageRun-$Frames"
 }
 elseif($PSCmdlet.ParameterSetName -eq 'Lesson'){
     $mode='U'

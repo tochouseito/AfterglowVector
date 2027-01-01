@@ -16,6 +16,30 @@ namespace
 using av::Input;
 using av::Page;
 
+/// @brief 基本操縦と全空域の単独出撃で、地形補正後も真後ろからずれないことを確かめる
+void check_fixed_camera(const av::Session &a_session)
+{
+    const auto &g = a_session.g;
+    const auto &view = a_session.flight.view;
+    const auto player = av::absolute(g.stage, {g.x, g.y, g.s});
+    const auto body = av::Flight::aircraft(g);
+    assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
+    assert(body.yaw == 0 && body.pitch == 0 && body.roll == 0);
+    assert(view.eye.x == player.x && view.eye.y == player.y);
+    assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
+    // 通路を抜けてから横移動しても、手前の壁を除き、機体の後端は残す
+    const float nearPlane = a_session.flight.near_plane(g, a_session.course);
+    const float clear = a_session.course.camera_distance(g.stage, {g.x, g.y, g.s}, {g.x, g.y, view.eye.s});
+    assert(nearPlane >= .08f && nearPlane < av::Flight::k_cruiseArm - 6.f);
+    assert(nearPlane + clear >= av::Flight::k_cruiseArm - .001f);
+    if (clear >= av::Flight::k_cruiseArm - .01f)
+        assert(nearPlane == .08f);
+    const auto center = view.project(player);
+    assert(center.x == .5f && center.y == .5f);
+    assert(g.sight.screen.x == center.x && g.sight.screen.y == center.y);
+    assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
+}
+
 /// @brief 実際の更新経路を1/60秒刻みで駆動。ゲーム状態への直接代入や保存は行わない
 struct Pilot
 {
@@ -32,6 +56,8 @@ struct Pilot
     {
         ++frames;
         session.update(a_input, k_frame);
+        if (g.debugPlay && g.page == Page::Fly)
+            check_fixed_camera(session);
         registration |= session.insert;
         assert(g.hp >= 0 && g.hp <= g.armor && g.lives >= 0 && g.lives <= 3);
         assert(g.ammo >= 0 && g.ammo <= 12 && g.gauge >= 0 && g.gauge <= 100);
@@ -355,20 +381,10 @@ void check_flight_lesson()
         play.special = true;
         session.update(play, dt);
         assert(g.lesson == av::LessonMode::Demo && g.page == Page::Fly && g.stage == 1);
-        const auto &view = session.flight.view;
         const auto limits = av::Course::flight_limits(g.stage);
         const auto checkPose = [&]()
         {
-            const auto player = av::absolute(g.stage, {g.x, g.y, g.s});
-            const auto body = av::Flight::aircraft(g);
-            assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
-            assert(body.yaw == 0 && body.pitch == 0 && body.roll == 0);
-            assert(view.eye.x == player.x && view.eye.y == player.y);
-            assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
-            const auto center = view.project(player);
-            assert(center.x == .5f && center.y == .5f);
-            assert(g.sight.screen.x == center.x && g.sight.screen.y == center.y);
-            assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
+            check_fixed_camera(session);
             assert(g.enemies.empty() && g.shots.empty() && !session.insert && !session.save);
         };
         checkPose();
@@ -453,6 +469,7 @@ void debug_stages()
         assert(selection.current == av::ScenePlan::k_carrier && selection.wanted[av::ScenePlan::area(stage)]);
         p.press(&Input::ok);
         assert(g.page == Page::Fly && g.s < 2 && g.timer < .02f);
+        assert(g.lesson == av::LessonMode::Off && g.debugPlay);
         p.fresh(craft, false, stage);
         assert(av::ScenePlan(g).current == av::ScenePlan::area(stage));
         p.clear(false, false);
@@ -466,6 +483,19 @@ void debug_stages()
         }
         p.press(&Input::ok);
         p.fresh(craft, false, stage);
+        // 再出撃時も入力初回から斜めに移動でき、離したフレームで止まる
+        Input move{};
+        move.x = move.y = move.throttle = 1.f;
+        move.gun = true;
+        p.step(move);
+        assert(g.x > 0 && g.y > 0 && g.speed > av::k_cruise && !g.shots.empty());
+        const float x = g.x, y = g.y;
+        p.step();
+        assert(g.x == x && g.y == y);
+        move = {};
+        move.x = move.y = -1.f;
+        p.step(move);
+        assert(std::abs(g.x) < .001f && std::abs(g.y) < .001f);
         if (stage == 7)
         {
             p.clear(false, true);

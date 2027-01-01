@@ -78,7 +78,8 @@ class Combat
         emit_encounters(g, a_dt);
         advance_enemies(g, a_dt);
         int damage = g.terrainDamage;
-        const bool evade = std::abs(g.roll) >= 60.0f && std::abs(g.roll) < 270.0f;
+        const float evadeAngle = std::abs(g.debugPlay ? a_flight.roll_angle() : g.roll);
+        const bool evade = evadeAngle >= 60.f && evadeAngle < 270.f;
         for (auto &enemy : g.enemies)
         {
             enemy.screen = a_flight.view.project(absolute(g.stage, enemy.p));
@@ -95,7 +96,9 @@ class Combat
             fire_enemy(g, enemy);
         }
 
-        refine_sight(g, a_flight);
+        // 単独出撃ではカメラと機首の軸が一致するため視差補正は不要
+        if (!g.debugPlay)
+            refine_sight(g, a_flight);
         acquire(g, a_realDt);
         if (a_input.missile && m_salvo <= k_epsilon)
         {

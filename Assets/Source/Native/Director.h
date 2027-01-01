@@ -66,6 +66,18 @@ class Director : public cue::Behaviour
             m_joinShot = true;
             return true;
         }
+        if (count == 4 && name[0] == 'D' && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' && name[2] <= '9')
+        {
+            const int id = (name[1] - '0') * 10 + (name[2] - '0');
+            if (id < 1 || id > k_stageCount)
+                return false;
+            // 実演の専用入口を通さず、ステージ選択の決定操作から戦闘に入る
+            m_session.stage_select(id);
+            Input start{};
+            start.ok = true;
+            m_session.update(start, 1.f / 60);
+            return true;
+        }
         if (count == 7 && name[0] == 'Z')
         {
             int value = 0;
@@ -378,7 +390,13 @@ class Director : public cue::Behaviour
             else if (m_replay && !m_screenShot)
             {
                 Input demo{};
-                if (m_cameraRun)
+                if (g.debugPlay)
+                {
+                    demo = FlightLesson::demo(g.elapsed, 1.f / 60);
+                    demo.gun = m_frame >= 90;
+                    demo.missile = m_frame % 24 == 0;
+                }
+                else if (m_cameraRun)
                 {
                     // 中央巡航、右端での加速、減速、反対入力での切り返しを再生する
                     demo.x = m_frame < 60 ? 0.f : m_frame < 300 ? 1.f : -1.f;

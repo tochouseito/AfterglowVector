@@ -60,6 +60,7 @@ struct View
 struct Flight
 {
     static constexpr float k_cruiseArm = 14.2f;
+    static constexpr float k_parallelTime = .5f;
     static constexpr float k_cruiseY = .56f;
     static constexpr float k_cameraRoll = 45.f;
     static constexpr float k_lowerScale = .94f, k_sideScale = .984f;
@@ -189,6 +190,16 @@ struct Flight
     static void steer(Input &a_input, const Game &a_game, V a_target, float a_real)
     {
         const V limits = Course::flight_limits(a_game.stage);
+        if (a_game.debugPlay)
+        {
+            // 固定照準では画面中央からの差ではなく、通過点までの残距離で入力を決める
+            const float scale = a_real > 0 ? k_parallelTime / a_real : 0.f;
+            a_input.x = std::clamp((a_target.x - a_game.x) * scale / limits.x, -1.f, 1.f);
+            a_input.y = std::clamp((a_target.y - a_game.y) * scale / limits.y, -1.f, 1.f);
+            if (a_game.settings.invert)
+                a_input.y = -a_input.y;
+            return;
+        }
         drive_to(a_input, a_game, .5f + k_rangeX * a_target.x / limits.x, reticle_y(a_target.y / limits.y), a_real);
     }
 
@@ -216,7 +227,7 @@ struct Flight
         const V delta = offset(a_game.sight.point, {a_game.x, a_game.y, a_game.s}, -1);
         View body;
         // 微振動は機首軸回りの表示姿勢だけに足し、操作、照準と当たり判定を維持する
-        const float tremor = a_game.page == Page::Fly && a_game.lesson == LessonMode::Off
+        const float tremor = a_game.page == Page::Fly && !a_game.debugPlay
                                  ? .5f * a_game.settings.shake * (.28f * std::sin(3.7f * a_game.world) +
                                                                   .13f * std::sin(6.1f * a_game.world))
                                  : 0.f;
@@ -369,9 +380,50 @@ struct Flight
         spring(cameraBank, cameraBankRate, target, response, a_dt);
     }
 
+    /// @brief 基本操縦と単独出撃の平行移動。地形に押し戻されたときも補正後の位置から動かす
+    static void move_parallel(Game &a_game, float a_x, float a_y, float a_dt)
+    {
+        const V limits = Course::flight_limits(a_game.stage);
+        const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
+        a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
+        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, limits.y);
+        a_game.bank = a_game.roll = 0.f;
+    }
+
+    /// @brief 移動と地形補正を終えた機体の真後ろに追従し、照準を進行軸の延長上に置く
+    void fixed_camera(Game &a_game)
+    {
+        cameraBank = 0.f;
+        view.orient(0.f, 0.f, 0.f, a_game.fov);
+        distance = k_cruiseArm;
+        const V player{a_game.x, a_game.y, a_game.s};
+        view.eye = offset(absolute(a_game.stage, player), view.forward, -distance);
+        const V target = offset(player, view.forward, k_sightRange);
+        a_game.sight = {target, view.project(absolute(a_game.stage, target))};
+        a_game.aimX = a_game.sight.screen.x;
+        a_game.aimY = a_game.sight.screen.y;
+    }
+
+    /// @brief 通路を抜ける瞬間は視点を動かさず、カメラと尾部の間に残った壁を描画範囲から外す
+    float near_plane(const Game &a_game, const Course &a_course) const
+    {
+        constexpr float k_near = .08f;
+        if (!a_game.debugPlay || (a_game.page != Page::Fly && a_game.page != Page::Pause))
+            return k_near;
+        const V player{a_game.x, a_game.y, a_game.s};
+        const float clear = a_course.camera_distance(a_game.stage, player, offset(player, view.forward, -distance));
+        // 全長12 mの機体の後ろに余白を残す
+        return std::clamp(distance - clear, k_near, k_cruiseArm - 6.5f);
+    }
+
     /// @brief 機体の移動を画面に残しつつ、壁に遮られる手前までカメラを引く
     void camera(Game &g, const Course &a_course, float a_dt, float a_horizontal = 0, float a_vertical = 0)
     {
+        if (g.debugPlay)
+        {
+            fixed_camera(g);
+            return;
+        }
         // 操縦による旋回だけを視点で追う。機体の揺り戻しや回避ロールは水平線に伝えない
         const float bank = g.bank / k_maxBank;
         follow_roll(g, a_horizontal, a_dt);
@@ -455,23 +507,26 @@ struct Flight
         return a_turn * (1.45f - .45f * a_turn * a_turn);
     }
 
+    /// @brief 単独出撃では機体を回さずに回避判定の時間だけを通常作戦と共有する
+    float roll_angle() const
+    {
+        return spin > 0 ? -direction * (.6f - spin) * 600 : 0.f;
+    }
+
+    /// @brief 操縦方式にかかわらず接触後の位置を確定してからカメラを更新する
+    void constrain(Game &a_game, Course &a_course, float a_dt)
+    {
+        a_course.constrain(a_game, a_dt);
+        if (a_game.terrainHit)
+        {
+            a_game.speed = 65;
+            recover = .4f;
+        }
+    }
+
     /// @brief 入力は実時間で照準に積算し、機体はゲーム内時間で目標へ追従する
     void move(Game &g, const Input &i, Course &a_course, float dt, float a_real)
     {
-        const float mag = std::max(1.f, std::hypot(i.x, i.y));
-        const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
-        g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_horizontal, a_real);
-        const float previousY = g.aimY;
-        g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_vertical, a_real);
-        // 短い昇降にも反応し、照準が端に止まった後は押し続けても視点を戻す
-        const float pitch = a_real > 0 ? (previousY - g.aimY) / (k_rateY * a_real) : 0.f;
-        const float orbit = (pitch < 0 ? .225f : .055f) * std::tanh(4.f * pitch);
-        spring(orbitY, orbitRateY, orbit, 11.f, dt);
-        const V limits = Course::flight_limits(g.stage);
-        const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
-        const float height = .5f - g.aimY;
-        const float targetY = height * limits.y / vertical_range(height);
-        const float sx = 31.f - g.craft * 3, sy = 21.f - g.craft * 2;
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
         float rate =
             i.throttle == 0 ? (g.speed > 100 ? top : 35) / .8f : (i.throttle > 0 ? top / (1 + .3f * g.craft) : 50);
@@ -492,11 +547,33 @@ struct Flight
             spin = .6f;
             cool = 1.4f;
         }
-        float step = std::min(spin, dt);
+        const float step = std::min(spin, dt);
         spin -= step;
-        g.roll = spin > 0 ? -direction * (.6f - spin) * 600 : 0;
+        const float shift = direction * step * 4.f / .6f;
+        if (g.debugPlay)
+        {
+            move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt);
+            g.x += shift;
+            constrain(g, a_course, dt);
+            fixed_camera(g);
+            return;
+        }
+        g.roll = roll_angle();
+        const float mag = std::max(1.f, std::hypot(i.x, i.y));
+        const float x = i.x / mag, y = i.y / mag * (g.settings.invert ? -1 : 1);
+        g.aimX = aimHorizontal.advance(g.aimX, x * k_rateX, k_horizontal, a_real);
+        const float previousY = g.aimY;
+        g.aimY = aimVertical.advance(g.aimY, -y * k_rateY, k_vertical, a_real);
+        // 短い昇降にも反応し、照準が端に止まった後は押し続けても視点を戻す
+        const float pitch = a_real > 0 ? (previousY - g.aimY) / (k_rateY * a_real) : 0.f;
+        const float orbit = (pitch < 0 ? .225f : .055f) * std::tanh(4.f * pitch);
+        spring(orbitY, orbitRateY, orbit, 11.f, dt);
+        const V limits = Course::flight_limits(g.stage);
+        const float targetX = (g.aimX - .5f) * limits.x / k_rangeX;
+        const float height = .5f - g.aimY;
+        const float targetY = height * limits.y / vertical_range(height);
+        const float sx = 31.f - g.craft * 3, sy = 21.f - g.craft * 2;
         // ロールによる横ずれは回転中だけ保ち、終了後は保持した照準へ戻す
-        const float shift = direction * step * 4 / .6f;
         const float rollOffset = step > 0 ? direction * (.6f - spin - step) * 4 / .6f : 0;
         // 逆入力時は横滑りを徐々に止め、微調整と回避ロールには通常の加速度を使う
         const float reverse = std::clamp(-x * vx / sx, 0.f, 1.f);
@@ -527,12 +604,7 @@ struct Flight
             g.bank = bankRate = 0;
         g.x = nextX;
         g.y = nextY;
-        a_course.constrain(g, dt);
-        if (g.terrainHit)
-        {
-            g.speed = 65;
-            recover = .4f;
-        }
+        constrain(g, a_course, dt);
         if (g.x != nextX)
             vx = 0;
         if (g.y != nextY)
