@@ -77,6 +77,7 @@ struct Flight
     float spin{}, cool{}, recover{}, motion{}, bankRate{};
     float pitchCommand{}, pitchRate{}, maxDive{k_maxDive};
     float heightLag{}, followSpeed{}, cameraLag{};
+    float edgeOffset{}, edgeSpeed{};
     float followPitch{}, previousPitchTarget{};
     int direction{};
     View view{};
@@ -297,6 +298,7 @@ struct Flight
     void fixed_camera(Game &a_game)
     {
         heightLag = followSpeed = cameraLag = followPitch = previousPitchTarget = 0.f;
+        edgeOffset = edgeSpeed = 0.f;
         place_camera(a_game, 0.f, 0.f, false);
     }
 
@@ -354,6 +356,29 @@ struct Flight
         return t * t * (3.f - 2.f * t);
     }
 
+    /// @brief 実高度の最後の 2% で構図を変え始め、到達後も上下の移動感が残るようにする
+    float edge_framing(float a_height, float a_extent, float a_dt)
+    {
+        if (a_dt > 0.f)
+        {
+            // 下側は尾翼と画面下端の余白を確保し、深い空域でも追従距離の上限を越えないようにする
+            const float distance = a_height > 0.f ? 1.f : std::clamp(k_diveLag - .5f * a_extent, 0.f, .7f);
+            // 視線の回転とは独立して視点をずらす。停止後に跳ね返らないよう臨界減衰を使う
+            constexpr float k_response = 12.f;
+            const float t = 1.f - (a_extent - std::abs(a_height)) / (.02f * a_extent);
+            const float target = std::copysign(distance * camera_blend(t), a_height);
+            const float error = edgeOffset - target;
+            const float step = (edgeSpeed + k_response * error) * a_dt;
+            const float decay = std::exp(-k_response * a_dt);
+            edgeOffset = target + (error + step) * decay;
+            edgeSpeed = (edgeSpeed - k_response * step) * decay;
+        }
+        // 上限で入力を離した瞬間は視線がまだ上を向いているため、機首が戻り始めてから視点を戻す
+        const float weight = edgeOffset > 0.f ? camera_blend(pitchCommand / 8.f)
+                                              : std::clamp(-pitchCommand / k_holdPitch, 0.f, 1.f);
+        return edgeOffset * weight;
+    }
+
     /// @brief 機首方向の照準と機体を収めながら、高低差からカメラの上下角を決める
     void chase_camera(Game &a_game, float a_dt, float a_travel = 0.f)
     {
@@ -384,7 +409,6 @@ struct Flight
             std::atan2(lookLag - k_cameraHeight, k_cruiseArm) + std::atan2(k_cameraHeight, k_cruiseArm);
         // 高度差がゼロを通る切り返しでも、上向きと下向きの追従率を連続させる
         const float tracking = std::lerp(.62f, .405f, camera_blend(.5f + lookLag * .25f));
-        // 高低差を戻すと機首が傾き直して見えるため、端での追従は視線だけに残す
         const float extent = a_game.y > 0.f ? Course::k_ceiling : depth;
         const float remaining = (1.f - std::abs(a_game.y) / extent) / k_brakeFraction;
         // 減速開始前に先読みを立ち上げ、減速中は速度とともに弱めて視線の二度目の折り返しを防ぐ
@@ -392,8 +416,10 @@ struct Flight
         const float lead = camera_blend(2.f - remaining) * speed * 3.f;
         const float target = elevation * tracking + (pitchCommand * .23f + lead) * k_rad;
         follow_rotation(target, a_dt, camera_blend(1.f - remaining));
-        // 補正後の角度は次フレームの追従に戻さず、切り返し時に補正が蓄積するのを防ぐ
-        place_camera(a_game, cameraLag, followPitch, true);
+        // 視点の補正は操縦や次フレームの追従に戻さず、照準と機体を同じ視点から投影する
+        const float extraLag = edge_framing(a_game.y - .5f * a_travel, extent, a_dt);
+        const float viewLag = std::clamp(cameraLag + extraLag, -k_diveLag, k_climbLag);
+        place_camera(a_game, viewLag, followPitch, true);
     }
 
     /// @brief 通路を抜ける瞬間は視点を動かさず、カメラと尾部の間に残った壁を描画範囲から外す

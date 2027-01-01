@@ -921,7 +921,10 @@ void check_aircraft_pitch()
                 {
                     // 上昇が止まり、入力を離して機首が水平になった後も下面が見える
                     assert(side < 0.f);
-                    assert(std::abs(view.eye.y - pos.y + 6.3f) < .001f);
+                    const float under = pos.y - view.eye.y;
+                    assert(under >= 6.299f && under <= 7.301f);
+                    if (g.pitch == 0.f)
+                        assert(std::abs(under - 6.3f) < .001f);
                     // 上限で水平に戻ったとき、垂直尾翼が上部のステージ名に隠れない余白を確保する
                     if (time >= 31 * hz)
                         assert(view.project(pos).y > .31f && screenY > .25f);
@@ -936,10 +939,10 @@ void check_aircraft_pitch()
                     assert(std::abs(g.y + 9.375f) < .001f && g.pitch < -12.f);
                 if (tick + 1 >= diveEnd && time <= 55 * hz)
                 {
-                    // 下降角を変えても、下限到達から解除までは機体と視点の相対姿勢を保つ
+                    // 下降角を変えても、下限では機首を止めたまま視点だけを上げる
                     assert(g.y == -10.f && g.pitch == -12.f && flight.pitchRate == 0.f);
-                    assert(side > 0.f && screenY > .73f && screenY < .78f);
-                    assert(std::abs(view.eye.y - pos.y - 7.7f) < .001f);
+                    assert(side > 0.f && screenY > .73f && screenY < .81f);
+                    assert(view.eye.y - pos.y > 7.7f && view.eye.y - pos.y < 8.401f);
                 }
                 if (time == 72 * hz)
                     assert(g.pitch > 0.f && command > 15.f && flight.pitchRate < 0.f);
@@ -958,11 +961,15 @@ void check_aircraft_pitch()
             assert(*up > 14.f * av::k_rad && *down < -.7f * cap * av::k_rad);
             assert(top == h + climbEnd - 1 && riseDelay > .4f * hz && riseDelay < .5f * hz);
             for (int tick = climbEnd; tick < 27 * hz / 10; ++tick)
-                assert(heights[tick] <= heights[tick - 1] + .00001f && *top - heights[tick] < .016f);
+                assert(heights[tick] <= heights[tick - 1] + .00001f);
+            const float rise = *top - heights[27 * hz / 10 - 1];
+            assert(rise > .04f && rise < .06f);
             assert(bottom == h + diveEnd - 1);
             assert(fallDelay > .18f * hz && fallDelay < .33f * hz);
             for (int tick = diveEnd; tick < 55 * hz / 10; ++tick)
-                assert(heights[tick] >= heights[tick - 1] - .00001f && heights[tick] - *bottom < .032f);
+                assert(heights[tick] >= heights[tick - 1] - .00001f);
+            const float fall = heights[55 * hz / 10 - 1] - *bottom;
+            assert(fall > .05f && fall < .07f);
         }
 }
 
@@ -1014,6 +1021,7 @@ void check_vertical_hold(float a_direction)
                     const float speed = av::Course::flight_limits(stage).y / av::Flight::k_parallelTime;
                     const float duration = 1.25f * std::abs(edge) / speed;
                     float lastView = 0.f, lastSpeed = speed, arrivalView = 0.f, settledView = 0.f;
+                    float arrivalY = 0.f, lastOffset = 0.f;
                     int arrival = -1;
                     for (int tick = 0; tick < 2 * hz; ++tick)
                     {
@@ -1041,19 +1049,29 @@ void check_vertical_hold(float a_direction)
                         {
                             assert(pitch == 12.f && flight.pitchRate == 0.f);
                             const auto pos = av::absolute(stage, {g.x, g.y, g.s});
-                            assert(std::abs(flight.view.eye.y - pos.y - eyeHeight) < .001f);
+                            const float extra = (eyeHeight - (flight.view.eye.y - pos.y)) * a_direction;
+                            assert(extra >= lastOffset - .001f && extra <= 1.001f);
+                            lastOffset = extra;
                             if (arrival < 0)
                             {
                                 assert(std::abs((tick + 1.f) / hz - duration) < 1.f / hz + .0001f);
                                 assert(travelSpeed < .1f * speed);
                                 arrival = tick;
                                 arrivalView = view;
+                                arrivalY = flight.view.project(pos).y;
                             }
                             if (tick == arrival + std::lround(.35f * hz))
+                            {
                                 settledView = view;
+                                // 当たり判定が停止した後も機体中心が入力方向に移動し、照準が機首上に残る
+                                const float shift = (arrivalY - flight.view.project(pos).y) * a_direction;
+                                assert(shift > .015f && shift < .065f);
+                                check_flight_view(session);
+                            }
                         }
                     }
                     assert(reachedPeak && g.y == edge);
+                    assert(lastOffset > .28f);
                     // 端で機首は固定したまま、視線だけが 0.35 秒で約 95% 追いつく
                     const float drift = arrivalView - lastView;
                     assert(drift > .5f * av::k_rad && drift < 2.f * av::k_rad);
@@ -1067,6 +1085,8 @@ void check_vertical_hold(float a_direction)
                         assert((g.pitch - old) * a_direction <= 0.f && g.pitch * a_direction >= 0.f);
                     }
                     assert(g.pitch == 0.f);
+                    flight.fixed_camera(g);
+                    assert(flight.edgeOffset == 0.f && flight.edgeSpeed == 0.f);
                 }
 }
 

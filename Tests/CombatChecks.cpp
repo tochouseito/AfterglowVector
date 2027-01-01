@@ -319,7 +319,8 @@ void limit_sight()
                     if (x == 0 && craft == 1)
                     {
                         const float eye = run.flight.view.eye.y - av::k_railHeight;
-                        const float travel = height * (y > 0 ? .55f : .5f);
+                        // ステージ 4 では構図用の視点移動が上端で 1 m、下端で 0.7 m 加わる
+                        const float travel = height * (y > 0 ? .55f : .5f) - (y > 0 ? 1.f : -.7f);
                         assert(std::abs(eye - av::Flight::k_cameraHeight - travel) < .001f);
                         assert(std::abs(run.flight.view.pitch) < (y > 0 ? 16.f : 12.f) * av::k_rad);
                     }
@@ -339,6 +340,33 @@ void limit_sight()
                     assert(reverse.yaw == 0 && (y == 0 ? reverse.pitch == 0 : reverse.pitch * y < 0));
                     assert((x == 0 || (g.x - heldX) * x < 0) && (y == 0 || (g.y - heldY) * y < 0));
                 }
+}
+
+/// @brief 上下端で機体の投影位置が変化している最中も機首と実際の機関砲の弾道が照準で重なることを確認する
+void edge_sight()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+        {
+            Scenario run(4);
+            auto &g = run.game;
+            g.page = av::Page::Fly;
+            run.frame = 1.f / hz;
+            run.input.y = sign;
+            const float edge = sign > 0.f ? 20.f : -10.f;
+            for (int tick = 0; tick < 2 * hz && g.y != edge; ++tick)
+                run.flight.move(g, run.input, run.terrain, run.frame);
+            assert(g.y == edge && g.pitch == 12.f * sign);
+            const float eye = run.flight.view.eye.y;
+            for (int tick = 0; tick < hz / 10; ++tick)
+                run.flight.move(g, run.input, run.terrain, run.frame);
+            assert(g.y == edge && g.pitch == 12.f * sign);
+            assert((eye - run.flight.view.eye.y) * sign > .1f);
+            run.input.gun = true;
+            run.combat.update(g, run.input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
+            assert(g.shots.size() == 1 && !g.shots.front().missile);
+            check_sight(run);
+        }
 }
 
 /// @brief 被弾、回避、画角変化があっても照準と射線を固定する
@@ -661,6 +689,7 @@ int main()
     nose_lock();
     turn_sight();
     limit_sight();
+    edge_sight();
     gun_and_roll();
     missed_objectives();
     special_support();
