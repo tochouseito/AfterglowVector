@@ -66,13 +66,10 @@ struct Flight
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_maxBank = 20.f;
-    static constexpr float k_maxClimb = 25.f, k_maxDive = 4.f;
-    static constexpr float k_holdPitch = 12.f, k_pitchBlendTime = .3f;
-    static constexpr float k_peakStart = .45f, k_peakEnd = .55f;
+    static constexpr float k_maxClimb = 25.f, k_maxDive = 25.f;
+    static constexpr float k_holdPitch = 12.f, k_pitchRateLimit = 90.f;
     float spin{}, cool{}, recover{}, motion{}, bankRate{};
-    float pitchLead{}, pitchFollow{}, climbOrigin{}, climbPitch{};
-    float blendStart{}, blendTarget{}, blendTime{};
-    bool isClimbing{};
+    float pitchRate{}, maxDive{k_maxDive};
     int direction{};
     View view{};
 
@@ -102,9 +99,11 @@ struct Flight
         const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
         a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
         a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, Course::k_ceiling);
-        // 積算誤差で最後の 1 フレームだけ微小な上昇が残るのを防ぐ
+        // 積算誤差で最後の 1 フレームだけ微小な移動が残るのを防ぐ
         if (a_y > 0.f && Course::k_ceiling - a_game.y < .0001f)
             a_game.y = Course::k_ceiling;
+        if (a_y < 0.f && a_game.y + limits.y < .0001f)
+            a_game.y = -limits.y;
         a_game.roll = 0.f;
     }
 
@@ -128,102 +127,44 @@ struct Flight
             a_angle = a_rate = 0.f;
     }
 
-    /// @brief 機首は一次遅れを3段重ね、入力が反転しても角度、角速度、角加速度を滑らかにつなぐ
-    void update_pitch(float &a_pitch, float a_target, float a_dt)
+    /// @brief 上下の端に向かって目標角を緩め、残り距離が短い再入力でも最大角を強制しない
+    float target_pitch(float a_input, float a_height, float a_limit) const
     {
-        constexpr float k_response = 22.5f;
-        // 先行角に応じて追従量が変わるため、低い更新頻度でも同じ刻みで減速を評価する
-        const int steps = std::max(1, static_cast<int>(std::ceil(a_dt * 120.f)));
-        const float t = k_response * a_dt / steps;
-        const float decay = std::exp(-t);
-        for (int i = 0; i < steps; ++i)
-        {
-            float target = a_target;
-            // 最大角へ傾けるときだけ先行角の後半を緩め、切り返しと水平復帰には遅れを足さない
-            if ((a_target - pitchLead) * pitchLead > 0.f)
-            {
-                const float limit = pitchLead > 0.f ? k_maxClimb : k_maxDive;
-                const float x = std::clamp((std::abs(pitchLead) / limit - .4f) / .6f, 0.f, 1.f);
-                const float ease = x * x * (3.f - 2.f * x);
-                target += (pitchLead - a_target) * (.65f * ease);
-            }
-            const float lead = pitchLead - target;
-            const float follow = pitchFollow - target;
-            a_pitch = target + (a_pitch - target + t * (follow + .5f * t * lead)) * decay;
-            pitchFollow = target + (follow + t * lead) * decay;
-            pitchLead = target + lead * decay;
-        }
-        if (a_target == 0 && std::max({std::abs(a_pitch), std::abs(pitchFollow), std::abs(pitchLead)}) < .005f)
-            a_pitch = pitchFollow = pitchLead = 0.f;
+        if (a_input == 0.f)
+            return 0.f;
+        const bool isUp = a_input > 0.f;
+        const float distance = isUp ? Course::k_ceiling - a_height : a_height + a_limit;
+        const float remaining = distance * k_parallelTime / a_limit;
+        const float t = std::clamp((remaining - .06f) / .35f, 0.f, 1.f);
+        const float peak = isUp ? k_maxClimb : maxDive;
+        const float angle = std::lerp(k_holdPitch, peak, t * t * (3.f - 2.f * t));
+        // アナログの小さな入力で急に最大角を要求しない
+        return std::copysign(angle * std::min(1.f, 2.f * std::abs(a_input)), a_input);
     }
 
-    /// @brief 上限で移動量がゼロでも、上入力の解除と再入力をその時点の姿勢から補間する
-    void blend_pitch(float &a_pitch, float a_target, float a_dt)
-    {
-        if (blendTime == 0.f || blendTarget != a_target)
-        {
-            blendStart = a_pitch;
-            blendTarget = a_target;
-            blendTime = 0.f;
-        }
-        blendTime = std::min(k_pitchBlendTime, blendTime + a_dt);
-        const float t = k_pitchBlendTime - blendTime < .000001f ? 1.f : blendTime / k_pitchBlendTime;
-        a_pitch = std::lerp(blendStart, blendTarget, t * t * (3.f - 2.f * t));
-        pitchLead = pitchFollow = a_pitch;
-    }
-
-    /// @brief 上昇中は移動距離で機首を制御し、上限では入力に応じて保持角と水平を切り替える
-    void flight_pitch(Game &a_game, float a_vertical, float a_previousY, bool a_isUp, float a_dt)
+    /// @brief 臨界減衰の角速度を切り返しでも引き継ぎ、上下移動や入力解除に同じ応答を使う
+    void update_pitch(float &a_pitch, float a_input, float a_start, float a_end, float a_limit, float a_dt)
     {
         if (a_dt <= 0.f)
             return;
-        if (a_game.y >= Course::k_ceiling)
+        constexpr float k_response = 22.f;
+        // 大きな角度差では、減衰と釣り合う速度が毎秒 90 度になる範囲にばねの変位を抑える
+        constexpr float k_errorLimit = 2.f * k_pitchRateLimit / k_response;
+        const int steps = std::max(1, static_cast<int>(std::ceil(a_dt * 240.f)));
+        const float dt = a_dt / steps;
+        const float decay = std::exp(-k_response * dt);
+        for (int i = 0; i < steps; ++i)
         {
-            isClimbing = false;
-            if (a_isUp && a_previousY < Course::k_ceiling)
-            {
-                a_game.pitch = pitchLead = pitchFollow = k_holdPitch;
-                blendTime = 0.f;
-                return;
-            }
-            blend_pitch(a_game.pitch, a_isUp ? k_holdPitch : 0.f, a_dt);
-            return;
+            const float height = std::lerp(a_start, a_end, (i + .5f) / steps);
+            const float target = target_pitch(a_input, height, a_limit);
+            const float error = std::clamp(a_pitch - target, -k_errorLimit, k_errorLimit);
+            const float step = (pitchRate + k_response * error) * dt;
+            const float delta = (error + step) * decay - error;
+            a_pitch += std::clamp(delta, -k_pitchRateLimit * dt, k_pitchRateLimit * dt);
+            pitchRate = std::clamp((pitchRate - k_response * step) * decay, -k_pitchRateLimit, k_pitchRateLimit);
         }
-        blendTime = 0.f;
-        if (a_vertical <= 0.f)
-        {
-            isClimbing = false;
-            update_pitch(a_game.pitch, k_maxDive * a_vertical, a_dt);
-            return;
-        }
-        if (!isClimbing)
-        {
-            climbOrigin = a_previousY;
-            climbPitch = a_game.pitch;
-            isClimbing = true;
-        }
-        const float range = Course::k_ceiling - climbOrigin;
-        const float progress = (a_game.y - climbOrigin) / range;
-        const float previous = (a_previousY - climbOrigin) / range;
-        if (progress < k_peakStart)
-        {
-            const float t = std::clamp(progress / k_peakStart, 0.f, 1.f);
-            a_game.pitch = std::lerp(climbPitch, k_maxClimb, t * t * (3.f - 2.f * t));
-        }
-        else if (progress <= k_peakEnd || previous < k_peakStart)
-        {
-            // 保持区間を飛び越えた場合も 1 フレームは最大角を描画する
-            a_game.pitch = k_maxClimb;
-        }
-        else
-        {
-            // 残り距離の Smootherstep で上限までに角速度と角加速度をゼロにする
-            const float t = (Course::k_ceiling - a_game.y) / (range * (1.f - k_peakEnd));
-            const float ease = std::clamp(t * t * t * (10.f + t * (6.f * t - 15.f)), 0.f, 1.f);
-            a_game.pitch = std::lerp(k_holdPitch, k_maxClimb, ease);
-        }
-        // 入力を離した場合や下降へ切り返した場合は直前の姿勢から補間する
-        pitchLead = pitchFollow = a_game.pitch;
+        if (a_input == 0.f && std::abs(a_pitch) < .04f && std::abs(pitchRate) < .8f)
+            a_pitch = pitchRate = 0.f;
     }
 
     /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
@@ -294,25 +235,17 @@ struct Flight
         const float x = g.x, y = g.y;
         const float verticalInput = g.settings.invert ? -i.y : i.y;
         move_parallel(g, i.x, verticalInput, dt);
-        // 短い再上昇で保持区間と上限を同時に越える場合は中点で 1 フレームだけ区切る
-        if (g.y >= Course::k_ceiling && y < Course::k_ceiling)
-        {
-            const float origin = isClimbing ? climbOrigin : y;
-            if (y < std::lerp(origin, Course::k_ceiling, k_peakStart))
-                g.y = std::lerp(origin, Course::k_ceiling, .5f);
-        }
         g.x += shift;
-        const float requestedX = g.x - x, requestedY = g.y - y;
+        const float requestedX = g.x - x;
         constrain(g, a_course, dt);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
         const float scale = dt > 0 ? k_parallelTime / dt : 0.f;
         motion = std::hypot((g.x - x) / limits.x, (g.y - y) / limits.y) * scale;
-        // 移動端では押し続けていても、止まった軸だけを水平に戻す
+        // バンクは実移動量を使い、上下の端では入力を続けている間だけ機首の傾きを残す
         const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
-        const float vertical = movement_ratio(requestedY, g.y - y, scale / limits.y);
         tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
-        flight_pitch(g, vertical, y, verticalInput > 0.f, dt);
+        update_pitch(g.pitch, verticalInput, y, g.y, limits.y, dt);
         fixed_camera(g);
     }
 };

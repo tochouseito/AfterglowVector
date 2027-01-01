@@ -6,6 +6,17 @@
 
 namespace av
 {
+/// @brief 同じ位置と速度で、水平からの下降と上昇からの切り返しを 60 Hz で比較する
+inline Input dive_input(int a_tick)
+{
+    Input input{};
+    if ((a_tick >= 60 && a_tick < 162) || (a_tick >= 366 && a_tick < 426))
+        input.y = 1.f;
+    else if ((a_tick >= 198 && a_tick < 330) || (a_tick >= 426 && a_tick < 534))
+        input.y = -1.f;
+    return input;
+}
+
 /// @brief 上限での保持、解除、再入力、下降への切り返しを 60 Hz で再現する
 inline Input ceiling_input(int a_tick)
 {

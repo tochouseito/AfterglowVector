@@ -29,6 +29,7 @@ class Director : public cue::Behaviour
     bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
     bool m_oceanRun{}, m_verticalRun{}, m_ceilingRun{};
     int m_pitchCurve{};
+    int m_diveAngle{};
     int m_titleTick{-1};
     bool m_menuShot{};
     bool m_selectionShot{}, m_returnShot{};
@@ -167,7 +168,13 @@ class Director : public cue::Behaviour
             m_menuCursor = count == 7 ? name[5] - '0' : 0;
             return true;
         }
-        if (count == 3 && name[0] == 'Y' && name[1] == 'H')
+        if (count == 4 && name[0] == 'Y' && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' && name[2] <= '9')
+        {
+            m_diveAngle = (name[1] - '0') * 10 + name[2] - '0';
+            if (m_diveAngle != 15 && m_diveAngle != 20 && m_diveAngle != 25)
+                return false;
+        }
+        else if (count == 3 && name[0] == 'Y' && name[1] == 'H')
             m_ceilingRun = true;
         else if (count == 3 && name[0] == 'Y' && name[1] >= '1' && name[1] <= '4')
             m_pitchCurve = name[1] - '0';
@@ -192,6 +199,8 @@ class Director : public cue::Behaviour
         s.page(Page::Fly);
         const float start[] = {0, 500, 3630, 1800, 5100, 5700, 5100, 9650};
         s.g.s = start[stage];
+        if (m_diveAngle)
+            s.flight.maxDive = static_cast<float>(m_diveAngle);
         s.combat.seek(s.g);
         s.flight.fixed_camera(s.g);
         return true;
@@ -392,8 +401,13 @@ class Director : public cue::Behaviour
                 constexpr float k_dt = 1.f / 60;
                 g.world += k_dt;
                 g.timer += k_dt;
-                const Input demo = m_ceilingRun ? ceiling_input(m_frame)
-                                               : (m_verticalRun ? vertical_input(m_frame) : ocean_input(m_frame));
+                Input demo{};
+                if (m_diveAngle)
+                    demo = dive_input(m_frame);
+                else if (m_ceilingRun)
+                    demo = ceiling_input(m_frame);
+                else
+                    demo = m_verticalRun ? vertical_input(m_frame) : ocean_input(m_frame);
                 ++m_frame;
                 s.flight.move(g, demo, s.course, k_dt);
             }
