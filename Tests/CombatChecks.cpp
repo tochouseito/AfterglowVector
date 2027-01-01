@@ -226,10 +226,10 @@ void turn_sight()
     g.settings.bank = true;
     run.input.gun = true;
     bool movedLeft = false, movedRight = false;
-    for (int tick = 0; tick < 90; ++tick)
+    for (int tick = 0; tick < 112; ++tick)
     {
         run.input.x = tick < 18 ? -1.f : tick < 48 ? 1.f : 0.f;
-        run.input.y = tick >= 48 ? (tick < 68 ? 1.f : -1.f) : 0.f;
+        run.input.y = tick >= 48 ? (tick < 90 ? 1.f : -1.f) : 0.f;
         run.flight.move(g, run.input, run.terrain, run.frame);
         run.combat.update(g, run.input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
         check_sight(run);
@@ -240,12 +240,12 @@ void turn_sight()
             assert(g.bank > 18.f);
         if (tick == 47)
             assert(g.bank < -18.f);
-        if (tick == 62)
-            assert(g.pitch > 4.f && run.flight.view.pitch == 0);
+        if (tick == 77)
+            assert(g.pitch == 25.f && run.flight.view.pitch == 0);
         // 上昇を続けながら機首を戻している間も、視点と射線は水平を保つ
-        if (tick == 67)
-            assert(g.pitch > 3.f && g.pitch < 4.f && run.flight.view.pitch == 0);
         if (tick == 89)
+            assert(std::abs(g.pitch - 19.7531f) < .001f && run.flight.view.pitch == 0);
+        if (tick == 111)
             assert(g.pitch < -3.f && run.flight.view.pitch == 0);
     }
     assert(movedLeft && movedRight && !g.shots.empty());
@@ -280,7 +280,8 @@ void limit_sight()
                     assert(std::abs(body.yaw) < .001f && std::abs(body.pitch) < .001f);
                     assert(g.bank == 0 && g.roll == 0 && run.flight.view.roll == 0);
                     const auto limits = av::Course::flight_limits(g.stage);
-                    assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - y * limits.y) < .001f);
+                    const float height = y > 0 ? av::Course::k_ceiling : y * limits.y;
+                    assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - height) < .001f);
                     if (x == 0 && craft == 1)
                         assert(std::abs(run.flight.view.pitch) < (y > 0 ? 16.f : 11.f) * av::k_rad);
                     input.gun = true;

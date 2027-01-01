@@ -39,7 +39,7 @@ void check_fixed_view(const av::Session &a_session, float a_maxClimb)
     if (clear >= av::Flight::k_cruiseArm - .01f)
         assert(nearPlane == .08f);
     const auto center = view.project(player);
-    assert(center.x == .5f && center.y > .60f && center.y < .68f);
+    assert(center.x == .5f && center.y > .58f && center.y < .64f);
     assert(g.sight.screen.x == center.x && g.sight.screen.y > .5f && g.sight.screen.y < .505f);
     assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
 }
@@ -393,13 +393,13 @@ void check_flight_lesson()
         {
             session.update({}, dt);
             checkPose();
-            if (tick == 29 * hz / 10)
-                assert(std::abs(g.y - limits.y) < .01f && g.x == 0);
-            if (tick == 45 * hz / 10)
+            if (tick == 34 * hz / 10)
+                assert(std::abs(g.y - 20.f) < .01f && std::abs(g.pitch) < .001f && g.x == 0);
+            if (tick == 55 * hz / 10)
                 assert(std::abs(g.y + limits.y) < .01f && g.x == 0);
-            if (tick == 63 * hz / 10)
+            if (tick == 73 * hz / 10)
                 assert(std::abs(g.x - limits.x) < .01f && std::abs(g.y) < .01f);
-            if (tick == 85 * hz / 10)
+            if (tick == 95 * hz / 10)
                 assert(std::abs(g.x + limits.x) < .01f && std::abs(g.y) < .01f);
         }
         assert(g.lesson == av::LessonMode::Manual && std::abs(g.x) < .01f && std::abs(g.y) < .01f);
@@ -850,76 +850,76 @@ void check_aircraft_bank()
         }
 }
 
-/// @brief 上下反転、切り返し、停止、移動端と斜め入力で機首と固定視点を検査する
+/// @brief 途中での入力解除・反転と、下降中の応答、斜め入力のバンクを確認する
 void check_aircraft_pitch()
 {
     for (int hz : {30, 60, 120})
-        for (float sign : {-1.f, 1.f})
-            for (bool invert : {false, true})
+        for (bool invert : {false, true})
+        {
+            av::Session session;
+            session.start_lesson();
+            auto &g = session.g;
+            g.settings.invert = invert;
+            const auto step = [&](float x, float y, int ticks)
             {
-                av::Session session;
-                auto &g = session.g;
-                // 発艦直後の甲板による下降制限を避けて基本操縦の海上から始める
-                session.start_lesson();
-                g.settings.invert = invert;
-                // 上昇の応答と切り返しは、上限手前の水平復帰が始まらない高さで調べる
-                const float startY = sign > 0 ? -.5f * av::Course::flight_limits(g.stage).y : 0.f;
-                g.y = startY;
-                const float dt = 1.f / hz;
-                const float up = av::Flight::k_maxClimb, down = av::Flight::k_maxDive;
-                const int settle = 13 * hz / 30;
-                float previousRate = 0;
-                const auto step = [&](float x, float y, int ticks)
+                Input input{};
+                input.x = x;
+                input.y = invert ? -y : y;
+                input.ok = true;
+                for (int i = 0; i < ticks; ++i)
                 {
-                    Input input{};
-                    input.x = x;
-                    input.ok = true;
-                    input.y = invert ? -y : y;
-                    for (int i = 0; i < ticks; ++i)
-                    {
-                        const float before = g.pitch;
-                        session.update(input, dt);
-                        check_fixed_camera(session);
-                        assert(!g.terrainHit && g.lesson == av::LessonMode::Manual);
-                        const float rate = (g.pitch - before) / dt;
-                        assert(std::abs(rate) < 56.f);
-                        assert(std::abs(rate - previousRate) < 1100.f * dt);
-                        previousRate = rate;
-                    }
-                };
-                step(0, sign, hz / 6);
-                // 位置は即応し、機首だけが遅れて目標角へ近づく
-                assert(std::abs(g.y - startY - sign * av::Course::flight_limits(g.stage).y / 3.f) < .001f);
-                const float limit = sign > 0 ? up : -down;
-                assert(g.pitch / limit > .65f && g.pitch / limit < .70f);
-                // 最大角の手前で毎フレーム減速し、開始から 0.3 秒で約 9 割まで傾く
-                for (int tick = hz / 6; tick < settle; ++tick)
-                {
-                    const float speed = sign * previousRate;
-                    step(0, sign, 1);
-                    assert(sign * previousRate > 0.f && sign * previousRate < speed);
-                    if (tick + 1 == 3 * hz / 10)
-                        assert(g.pitch / limit > .89f && g.pitch / limit < .93f);
+                    session.update(input, 1.f / hz);
+                    check_fixed_camera(session);
+                    assert(!g.terrainHit && g.lesson == av::LessonMode::Manual);
                 }
-                assert(g.bank == 0 && sign * g.y > 0 && sign * av::Flight::aircraft(g).forward.y > 0);
-                assert(g.pitch / limit > .96f && g.pitch / limit < .99f);
-                step(0, -sign, 1);
-                assert(sign * g.pitch > 0);
-                step(0, -sign, settle - 1);
-                assert(g.pitch / (sign > 0 ? -down : up) > .95f);
-                const float held = g.y;
-                step(0, 0, hz / 6);
-                assert(-sign * g.pitch > .9f && -sign * g.pitch < 1.6f);
-                step(0, 0, hz / 3);
-                assert(g.y == held && g.pitch == 0);
-                step(1, sign, settle);
-                assert(g.bank < -13.f && std::abs(g.pitch - (sign > 0 ? up : -down) / std::sqrt(2.f)) < .05f);
-                step(0, sign, hz);
-                assert(g.y == sign * av::Course::flight_limits(g.stage).y && g.pitch == 0);
-                step(-1, sign, hz / 3);
-                // 斜め入力は移動端でも正規化され、横速度は最大の 1/√2 になる
-                assert(std::abs(g.bank - av::Flight::k_maxBank / std::sqrt(2.f)) < .1f && g.pitch == 0);
-            }
+            };
+            step(0, -1, hz / 6);
+            assert(g.pitch < -2.6f && g.pitch > -2.8f);
+            step(0, -1, 8 * hz / 30);
+            assert(g.pitch < -3.84f && g.pitch > -4.f);
+            const float dive = g.pitch;
+            step(0, 1, 1);
+            assert(g.pitch > dive && g.pitch < 0);
+            step(0, 1, hz / 2);
+            const float held = g.y, angle = g.pitch;
+            assert(angle > 15.f && angle < 25.f);
+            step(0, 0, 1);
+            assert(g.y == held && g.pitch < angle && g.pitch > .95f * angle);
+            step(0, 0, hz);
+            assert(g.y == held && g.pitch == 0);
+
+            step(1, 1, hz / 2);
+            assert(g.bank < -13.f && g.pitch > 0 && g.pitch < 25.f);
+            const float banked = g.pitch;
+            step(0, -1, 1);
+            assert(g.pitch > 0 && g.pitch < banked);
+            step(0, -1, hz);
+            assert(g.y == -av::Course::flight_limits(g.stage).y);
+            step(-1, -1, hz);
+            assert(g.pitch == 0 && std::abs(g.bank - av::Flight::k_maxBank / std::sqrt(2.f)) < .1f);
+        }
+}
+
+/// @brief 保持区間を一度の更新で通過しても最大角を表示し、次の上限到達時には水平を保つ
+void check_skipped_peak()
+{
+    for (float start : {0.f, 19.f})
+    {
+        av::Session session;
+        session.start_lesson();
+        session.g.y = start;
+        Input input{};
+        input.ok = true;
+        input.y = 1.f;
+        if (start == 0)
+            for (int tick = 0; tick < 4; ++tick)
+                session.update(input, .1f);
+        session.update(input, start == 0 ? .2f : .1f);
+        assert(session.g.pitch == 25.f && session.g.y < 20.f);
+        for (int tick = 0; tick < 6; ++tick)
+            session.update(input, .1f);
+        assert(session.g.y == 20.f && session.g.pitch == 0.f);
+    }
 }
 
 /// @brief 上限到達前に機首が戻り、到達したフレームから上入力を続けても水平を保つ
@@ -933,8 +933,8 @@ void check_ceiling_pitch()
                 session.start_lesson();
                 auto &g = session.g;
                 g.settings.invert = invert;
-                const float ceiling = av::Course::flight_limits(g.stage).y;
-                const int arrival = strength == 1.f ? hz / 2 : hz;
+                constexpr float ceiling = 20.f;
+                const int arrival = strength == 1.f ? hz : 2 * hz;
                 Input input{};
                 input.ok = true;
                 input.y = invert ? -strength : strength;
@@ -943,8 +943,16 @@ void check_ceiling_pitch()
                     const float previous = g.pitch;
                     session.update(input, 1.f / hz);
                     check_fixed_camera(session);
-                    if (tick == arrival / 2)
-                        assert(g.pitch > 2.f && g.y < ceiling);
+                    const float p = std::min(1.f, static_cast<float>(tick) / arrival);
+                    assert(std::abs(g.y - ceiling * p) < .0001f);
+                    if (p >= .45f && p <= .55f)
+                        assert(std::abs(g.pitch - 25.f) < .0001f);
+                    if (p < .45f)
+                        assert(g.pitch > previous);
+                    if (tick * 4 == arrival)
+                        assert(std::abs(g.pitch - 14.57476f) < .001f);
+                    if (tick * 4 == 3 * arrival)
+                        assert(std::abs(g.pitch - 15.08282f) < .001f);
                     if (tick > 3 * arrival / 4 && tick < arrival)
                         assert(g.pitch > 0 && g.pitch < previous && g.y < ceiling);
                     if (tick >= arrival)
@@ -1094,7 +1102,7 @@ void check_camera_framing()
                 const float dt = 1.f / hz;
                 flight.fixed_camera(g);
                 const float cruise = projected_span(g, flight.view);
-                assert(cruise > 272 && cruise < 275);
+                assert(cruise > 198 && cruise < 201);
                 Input in{};
                 in.x = axis.x;
                 in.y = axis.y;
@@ -1105,7 +1113,7 @@ void check_camera_framing()
                     {
                         flight.move(g, in, course, dt);
                         const float span = projected_span(g, flight.view);
-                        assert(span > 220 && span < 310);
+                        assert(span > 162 && span < 220);
                         assert(flight.view.roll == 0 && flight.view.pitch == 0 && flight.view.yaw == 0);
                     }
                     in.x *= -1;
@@ -1377,6 +1385,7 @@ int main()
     check_aircraft_bank();
     check_aircraft_pitch();
     check_ceiling_pitch();
+    check_skipped_peak();
     check_pitch_replays();
     check_flight_effects();
     check_camera_framing();

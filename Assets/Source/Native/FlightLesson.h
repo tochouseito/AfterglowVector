@@ -17,14 +17,15 @@ struct FlightLesson
         Input input{};
         if (a_dt <= 0)
             return input;
-        const auto stroke = [&](float start)
+        const auto stroke = [&](float start, float duration = Flight::k_parallelTime)
         {
             const float first = std::max(a_time, start);
-            const float last = std::min(a_time + a_dt, start + Flight::k_parallelTime);
+            const float last = std::min(a_time + a_dt, start + duration);
             return std::max(0.f, last - first) / a_dt;
         };
-        input.y = stroke(2.30f) - stroke(2.96f) - stroke(3.92f) + stroke(4.65f);
-        input.x = stroke(5.76f) - stroke(6.44f) - stroke(7.92f) + stroke(8.58f);
+        constexpr float k_climbTime = Flight::k_parallelTime * Course::k_ceiling / Course::flight_limits(1).y;
+        input.y = stroke(2.30f, k_climbTime) - stroke(3.46f, k_climbTime) - stroke(4.92f) + stroke(5.65f);
+        input.x = stroke(6.76f) - stroke(7.44f) - stroke(8.92f) + stroke(9.58f);
         return input;
     }
 };

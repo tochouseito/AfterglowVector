@@ -743,10 +743,10 @@ class Interface final
             const float t = game.elapsed;
             const char *action = !demo     ? "手動操作"
                                  : t < 2.3f ? "水平飛行"
-                                 : t < 3.9f ? "上昇"
-                                 : t < 5.7f ? "下降"
-                                 : t < 7.9f ? "右移動"
-                                 : t < 9.7f ? "左移動"
+                                 : t < 4.9f ? "上昇"
+                                 : t < 6.7f ? "下降"
+                                 : t < 8.9f ? "右移動"
+                                 : t < 10.2f ? "左移動"
                                             : "水平飛行";
             ui.plate(25, 20, 328, 41);
             ui.band(25, 20, 178, 41, k_cyan);

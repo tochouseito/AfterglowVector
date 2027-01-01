@@ -451,7 +451,10 @@ class Course
         return lo * length;
     }
 
-    /// @brief 平行移動の上限を地形判定と共有する
+    // 上限は全空域で共通。下限と移動速度の基準は従来の空域別の値を使う
+    static constexpr float k_ceiling = 20.f;
+
+    /// @brief 左右の範囲と中央から下限までの距離を返す
     static constexpr V flight_limits(int a_stage)
     {
         return {a_stage == 2   ? 32.f
@@ -465,7 +468,7 @@ class Course
     }
 
     /// @brief 移動後に1回呼び、進行を止めずに安全な断面内へ復帰させる
-    void constrain(Game &a_g, float a_dt, float a_climbScale = 1.f)
+    void constrain(Game &a_g, float a_dt)
     {
         a_g.terrainDamage = 0;
         a_g.terrainWarning = 0;
@@ -490,7 +493,7 @@ class Course
 
         const V limits = flight_limits(a_g.stage);
         a_g.x = std::clamp(a_g.x, -limits.x, limits.x);
-        a_g.y = std::clamp(a_g.y, -limits.y, limits.y * a_climbScale);
+        a_g.y = std::clamp(a_g.y, -limits.y, k_ceiling);
         // 操縦時のバンクは表示用。狭い通路の通過判定を水平飛行時と同じに保つ
         const float radians = a_g.roll * .01745329252f;
         const V wings{3.985f * std::abs(std::cos(radians)) + .13f * std::abs(std::sin(radians)),

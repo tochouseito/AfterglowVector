@@ -59,15 +59,18 @@ struct View
 
 struct Flight
 {
-    static constexpr float k_cruiseArm = 14.2f;
-    static constexpr float k_cameraHeight = 2.25f;
+    // 25 度の上昇でも尾部と照準を収め、姿勢に応じて視点を動かさない
+    static constexpr float k_cruiseArm = 19.5f;
+    static constexpr float k_cameraHeight = 2.7f;
     static constexpr V k_cameraOffset{0.f, k_cameraHeight, -k_cruiseArm};
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_maxBank = 20.f;
-    static constexpr float k_maxClimb = 5.f, k_maxDive = 4.f;
+    static constexpr float k_maxClimb = 25.f, k_maxDive = 4.f;
+    static constexpr float k_peakStart = .45f, k_peakEnd = .55f;
     float spin{}, cool{}, recover{}, motion{}, bankRate{};
-    float pitchLead{}, pitchFollow{}, filteredPitch{};
+    float pitchLead{}, pitchFollow{}, climbOrigin{}, climbPitch{};
+    bool isClimbing{};
     int direction{};
     View view{};
 
@@ -91,17 +94,15 @@ struct Flight
     }
 
     /// @brief 全空域共通の平行移動。地形に押し戻されたときも補正後の位置から動かす
-    static void move_parallel(Game &a_game, float a_x, float a_y, float a_dt, float a_climbScale = 1.f)
+    static void move_parallel(Game &a_game, float a_x, float a_y, float a_dt)
     {
         const V limits = Course::flight_limits(a_game.stage);
         const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
         a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
-        // 撮影時に上限を広げても、1 秒あたりの上昇量は通常の空域に合わせる
-        const float ceiling = limits.y * a_climbScale;
-        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, ceiling);
+        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, Course::k_ceiling);
         // 積算誤差で最後の 1 フレームだけ微小な上昇が残るのを防ぐ
-        if (a_y > 0.f && ceiling - a_game.y < .0001f)
-            a_game.y = ceiling;
+        if (a_y > 0.f && Course::k_ceiling - a_game.y < .0001f)
+            a_game.y = Course::k_ceiling;
         a_game.roll = 0.f;
     }
 
@@ -154,20 +155,50 @@ struct Flight
             a_pitch = pitchFollow = pitchLead = 0.f;
     }
 
-    /// @brief 上昇後半は残りの高さに応じて機首を戻し、上限からの下降は水平姿勢から始める
-    float flight_pitch(float a_vertical, float a_height, float a_ceiling, float a_dt)
+    /// @brief 上昇を開始した位置と姿勢を起点に、移動距離で機首を上げて水平へ戻す
+    void flight_pitch(Game &a_game, float a_vertical, float a_previousY, float a_dt)
     {
-        if (a_height >= a_ceiling)
+        if (a_game.y >= Course::k_ceiling)
         {
-            pitchLead = pitchFollow = filteredPitch = 0.f;
-            return 0.f;
+            isClimbing = false;
+            pitchLead = pitchFollow = a_game.pitch = 0.f;
+            return;
         }
-        // 高度による補正を次フレームのフィルターへ戻すと、更新頻度によって戻り方が変わる
-        update_pitch(filteredPitch, (a_vertical > 0 ? k_maxClimb : k_maxDive) * a_vertical, a_dt);
-        if (filteredPitch <= 0.f)
-            return filteredPitch;
-        const float t = std::clamp(2.f * (a_ceiling - a_height) / a_ceiling, 0.f, 1.f);
-        return filteredPitch * (t * t * (3.f - 2.f * t));
+        if (a_dt <= 0.f)
+            return;
+        if (a_vertical <= 0.f)
+        {
+            isClimbing = false;
+            update_pitch(a_game.pitch, k_maxDive * a_vertical, a_dt);
+            return;
+        }
+        if (!isClimbing)
+        {
+            climbOrigin = a_previousY;
+            climbPitch = a_game.pitch;
+            isClimbing = true;
+        }
+        const float range = Course::k_ceiling - climbOrigin;
+        const float progress = (a_game.y - climbOrigin) / range;
+        const float previous = (a_previousY - climbOrigin) / range;
+        if (progress < k_peakStart)
+        {
+            const float t = std::clamp(progress / k_peakStart, 0.f, 1.f);
+            a_game.pitch = std::lerp(climbPitch, k_maxClimb, t * t * (3.f - 2.f * t));
+        }
+        else if (progress <= k_peakEnd || previous < k_peakStart)
+        {
+            // 保持区間を飛び越えた場合も 1 フレームは最大角を描画する
+            a_game.pitch = k_maxClimb;
+        }
+        else
+        {
+            // 残り距離の Smootherstep で上限までに角速度と角加速度をゼロにする
+            const float t = (Course::k_ceiling - a_game.y) / (range * (1.f - k_peakEnd));
+            a_game.pitch = k_maxClimb * std::clamp(t * t * t * (10.f + t * (6.f * t - 15.f)), 0.f, 1.f);
+        }
+        // 入力を離した場合や下降へ切り返した場合は直前の姿勢から補間する
+        pitchLead = pitchFollow = a_game.pitch;
     }
 
     /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
@@ -199,9 +230,9 @@ struct Flight
     }
 
     /// @brief 地形との接触による減速と復帰時間を設定する
-    void constrain(Game &a_game, Course &a_course, float a_dt, float a_climbScale = 1.f)
+    void constrain(Game &a_game, Course &a_course, float a_dt)
     {
-        a_course.constrain(a_game, a_dt, a_climbScale);
+        a_course.constrain(a_game, a_dt);
         if (a_game.terrainHit)
         {
             a_game.speed = 65;
@@ -210,7 +241,7 @@ struct Flight
     }
 
     /// @brief 全モードでゲーム内時間を使い、移動、地形補正、固定追従の順で更新する
-    void move(Game &g, const Input &i, Course &a_course, float dt, float a_climbScale = 1.f)
+    void move(Game &g, const Input &i, Course &a_course, float dt)
     {
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
         float rate =
@@ -236,10 +267,17 @@ struct Flight
         spin -= step;
         const float shift = direction * step * 4.f / .6f;
         const float x = g.x, y = g.y;
-        move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt, a_climbScale);
+        move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt);
+        // 短い再上昇で保持区間と上限を同時に越える場合は中点で 1 フレームだけ区切る
+        if (g.y >= Course::k_ceiling && y < Course::k_ceiling)
+        {
+            const float origin = isClimbing ? climbOrigin : y;
+            if (y < std::lerp(origin, Course::k_ceiling, k_peakStart))
+                g.y = std::lerp(origin, Course::k_ceiling, .5f);
+        }
         g.x += shift;
         const float requestedX = g.x - x, requestedY = g.y - y;
-        constrain(g, a_course, dt, a_climbScale);
+        constrain(g, a_course, dt);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
         const float scale = dt > 0 ? k_parallelTime / dt : 0.f;
@@ -248,7 +286,7 @@ struct Flight
         const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
         const float vertical = movement_ratio(requestedY, g.y - y, scale / limits.y);
         tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
-        g.pitch = flight_pitch(vertical, g.y, limits.y * a_climbScale, dt);
+        flight_pitch(g, vertical, y, dt);
         fixed_camera(g);
     }
 };

@@ -386,13 +386,13 @@ void check_recovery(int a_stage)
     {
         game.speed = 98 + 28 * std::sin(i * .05f);
         game.x = 26 * std::sin(i * .02f);
-        game.y = 14 * std::sin(i * .051f);
+        game.y = 22 * std::sin(i * .051f);
         game.roll = 340 * std::sin(i * .02f);
         course.constrain(game, .033f);
         const V pos{game.x, game.y, game.s};
         assert(!course.blocked(a_stage, pos, pos));
         assert(std::abs(game.x) <= (a_stage == 2 ? 32 : a_stage == 3 ? 28 : a_stage == 6 ? 25 : 22));
-        assert(std::abs(game.y) <= (a_stage == 2 ? 14 : a_stage == 3 ? 13 : 10));
+        assert(game.y >= -(a_stage == 2 ? 14 : a_stage == 3 ? 13 : 10) && game.y <= 20.f);
         assert(game.terrainWarning >= 0 && game.terrainWarning <= 1.2f);
         game.s += game.speed * .033f;
     }
