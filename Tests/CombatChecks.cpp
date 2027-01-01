@@ -235,7 +235,11 @@ void turn_sight()
         check_sight(run);
         movedLeft |= g.x < 0;
         movedRight |= g.x > 0;
-        assert(g.bank == 0 && run.flight.view.roll == 0);
+        assert(run.flight.view.roll == 0);
+        if (tick == 17)
+            assert(g.bank > 18.f);
+        if (tick == 47)
+            assert(g.bank < -18.f);
     }
     assert(movedLeft && movedRight && !g.shots.empty());
 }
@@ -358,12 +362,18 @@ void canyon_volley(float a_speed)
         run.step();
     assert(run.count() == 3 && run.count(true) == 0);
     g.ammo = 2;
+    g.bank = -av::Flight::k_maxBank;
     run.input.missile = true;
     run.step();
     run.input.missile = false;
     assert(run.count(true) == 2 && g.ammo == 0);
     assert(g.shots.size() == 2 && g.shots[0].target != g.shots[1].target);
+    // 右に傾いた両翼から発射し、発射点の高低差があっても初速は共通の照準へ向ける
+    const auto span = av::offset(g.shots[1].prev, g.shots[0].prev, -1);
+    assert(span.y < 0 && std::abs(av::dot(span, av::Flight::aircraft(g).right) - 5.4f) < .001f);
+    assert(run.flight.view.roll == 0);
     check_sight(run);
+    g.bank = 0;
     for (int i = 0; i < 48; ++i)
         run.step();
     assert(g.ammo == 1 && run.count() == 1 && run.count(true) == 0 && g.progress == 2);

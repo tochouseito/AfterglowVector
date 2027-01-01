@@ -23,9 +23,9 @@ void check_fixed_camera(const av::Session &a_session)
     const auto &view = a_session.flight.view;
     const auto player = av::absolute(g.stage, {g.x, g.y, g.s});
     const auto body = av::Flight::aircraft(g);
-    assert(g.bank == 0 && g.roll == 0);
+    assert(std::abs(g.bank) <= av::Flight::k_maxBank + .001f && g.roll == 0);
     assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
-    assert(body.yaw == 0 && body.pitch == 0 && body.roll == 0);
+    assert(body.yaw == 0 && body.pitch == 0 && body.roll == g.bank * av::k_rad);
     assert(view.eye.x == player.x && view.eye.y == player.y + av::Flight::k_cameraHeight);
     assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
     // 通路を抜けてから横移動しても、手前の壁を除き、機体の後端は残す
@@ -39,7 +39,7 @@ void check_fixed_camera(const av::Session &a_session)
     const auto center = view.project(player);
     assert(center.x == .5f && center.y > .60f && center.y < .68f);
     assert(g.sight.screen.x == center.x && g.sight.screen.y > .5f && g.sight.screen.y < .505f);
-    // 全長 12 m、全高 2.8 m の外接箱で照準に最も近い上端と、閃航時の枠にも余白を残す
+    // 中央の胴体上端と閃航時の枠の間に余白を残す。傾いた翼端は別途投影する
     const auto top = view.project(av::offset(player, {0.f, 1.4f, 6.f}));
     assert((top.y - g.sight.screen.y) * 540.f > 8.f * std::sqrt(3.f) + 1.15f);
     assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
@@ -770,7 +770,7 @@ void check_shared_flight()
                 const auto &g = normal.g;
                 const auto &o = other.g;
                 assert(o.page == Page::Fly && o.stage == g.stage);
-                assert(o.x == g.x && o.y == g.y && o.s == g.s);
+                assert(o.x == g.x && o.y == g.y && o.s == g.s && o.bank == g.bank);
                 assert(o.speed == g.speed && o.fov == g.fov && o.terrainHit == g.terrainHit);
                 assert(other.flight.roll_angle() == normal.flight.roll_angle());
                 check_fixed_camera(other);
@@ -793,6 +793,49 @@ void check_shared_flight()
                     compare(extra);
                 }
             }
+        }
+}
+
+/// @brief 両方向の傾き、反転、停止、移動端での水平復帰を固定視点と一緒に検査する
+void check_aircraft_bank()
+{
+    for (int hz : {30, 60, 120})
+        for (float sign : {-1.f, 1.f})
+        {
+            av::Session session;
+            auto &g = session.g;
+            session.stage(1);
+            session.page(Page::Fly);
+            const float dt = 1.f / hz;
+            const auto step = [&](float x, float y, int ticks)
+            {
+                Input input{};
+                input.x = x;
+                input.y = y;
+                for (int i = 0; i < ticks; ++i)
+                {
+                    const float previous = g.bank;
+                    session.update(input, dt);
+                    check_fixed_camera(session);
+                    assert(std::abs(g.bank - previous) < 360.f * dt);
+                }
+            };
+            step(0, 1, hz / 5);
+            assert(g.bank == 0);
+            step(sign, 0, hz / 3);
+            const auto body = av::Flight::aircraft(g);
+            assert(sign * body.right.y < 0 && -sign * g.bank > 19.f);
+            step(-sign, 0, 1);
+            assert(-sign * g.bank > 0);
+            step(-sign, 0, hz / 3 - 1);
+            assert(sign * g.bank > 19.f);
+            const float stopped = g.x;
+            step(0, 0, hz / 2);
+            assert(g.bank == 0 && g.x == stopped);
+            step(sign * .5f, 0, hz / 3);
+            assert(std::abs(g.bank + sign * av::Flight::k_maxBank * .5f) < .1f);
+            step(sign, 0, hz);
+            assert(g.x == sign * av::Course::flight_limits(g.stage).x && g.bank == 0);
         }
 }
 
@@ -957,7 +1000,7 @@ void check_manual_flight()
                     flight.move(g, input, course, 1.f / hz);
                     if (g.terrainHit)
                         std::printf("manual hit %d %d %d %.2f %.2f %.2f\n", stage, craft, hz, g.x, g.y, g.s);
-                    assert(!g.terrainHit && g.bank == 0 && g.roll == 0);
+                    assert(!g.terrainHit && std::abs(g.bank) <= av::Flight::k_maxBank + .001f && g.roll == 0);
                     assert(flight.view.yaw == 0 && flight.view.pitch == 0 && flight.view.roll == 0);
                     width = std::max(width, std::abs(g.x));
                     height = std::max(height, std::abs(g.y));
@@ -1166,6 +1209,7 @@ int main()
     campaign(2, 1, false, false, true);
     mixed_routes();
     check_shared_flight();
+    check_aircraft_bank();
     check_flight_effects();
     check_camera_framing();
     check_manual_flight();

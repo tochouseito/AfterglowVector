@@ -491,7 +491,8 @@ class Course
         const V limits = flight_limits(a_g.stage);
         a_g.x = std::clamp(a_g.x, -limits.x, limits.x);
         a_g.y = std::clamp(a_g.y, -limits.y, limits.y);
-        const float radians = (a_g.roll + a_g.bank) * .01745329252f;
+        // 操縦時のバンクは表示用。狭い通路の通過判定を水平飛行時と同じに保つ
+        const float radians = a_g.roll * .01745329252f;
         const V wings{3.985f * std::abs(std::cos(radians)) + .13f * std::abs(std::sin(radians)),
                       3.985f * std::abs(std::sin(radians)) + .13f * std::abs(std::cos(radians)), 1.4f};
         const V pos{a_g.x, a_g.y, a_g.s};

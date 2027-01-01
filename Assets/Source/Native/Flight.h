@@ -64,7 +64,8 @@ struct Flight
     static constexpr V k_cameraOffset{0.f, k_cameraHeight, -k_cruiseArm};
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_sightRange = 600.f;
-    float spin{}, cool{}, recover{}, motion{};
+    static constexpr float k_maxBank = 20.f;
+    float spin{}, cool{}, recover{}, motion{}, bankRate{};
     int direction{};
     View view{};
 
@@ -79,11 +80,11 @@ struct Flight
             a_input.y = -a_input.y;
     }
 
-    /// @brief 射撃と描画で同じ水平姿勢を使う
+    /// @brief 機首方向を変えず、機体と翼端、噴射口、ミサイル発射位置だけを傾ける
     static View aircraft(const Game &a_game)
     {
         View body;
-        body.orient(0.f, 0.f, 0.f, a_game.fov);
+        body.orient(0.f, 0.f, a_game.bank * k_rad, a_game.fov);
         return body;
     }
 
@@ -94,13 +95,27 @@ struct Flight
         const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
         a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
         a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, limits.y);
-        a_game.bank = a_game.roll = 0.f;
+        a_game.roll = 0.f;
+    }
+
+    /// @brief 移動側の翼を下げる。臨界減衰で切り返しと水平復帰の角速度を連続に保つ
+    void update_bank(Game &a_game, float a_lateral, float a_dt)
+    {
+        constexpr float k_response = 24.f;
+        const float target = -k_maxBank * std::clamp(a_lateral, -1.f, 1.f);
+        const float error = a_game.bank - target;
+        const float step = (bankRate + k_response * error) * a_dt;
+        const float decay = std::exp(-k_response * a_dt);
+        a_game.bank = target + (error + step) * decay;
+        bankRate = (bankRate - k_response * step) * decay;
+        if (target == 0 && std::abs(a_game.bank) < .01f && std::abs(bankRate) < .2f)
+            a_game.bank = bankRate = 0.f;
     }
 
     /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
     void fixed_camera(Game &a_game)
     {
-        view = aircraft(a_game);
+        view.orient(0.f, 0.f, 0.f, a_game.fov);
         const V player{a_game.x, a_game.y, a_game.s};
         view.eye = offset(absolute(a_game.stage, player), k_cameraOffset);
         const V target = offset(player, view.forward, k_sightRange);
@@ -165,10 +180,15 @@ struct Flight
         const float x = g.x, y = g.y;
         move_parallel(g, i.x, g.settings.invert ? -i.y : i.y, dt);
         g.x += shift;
+        const float requested = g.x - x;
         constrain(g, a_course, dt);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
-        motion = dt > 0 ? std::hypot((g.x - x) / limits.x, (g.y - y) / limits.y) * k_parallelTime / dt : 0.f;
+        const float scale = dt > 0 ? k_parallelTime / dt : 0.f;
+        motion = std::hypot((g.x - x) / limits.x, (g.y - y) / limits.y) * scale;
+        // 移動端では水平へ戻し、壁に押し戻された分で逆向きに傾けない
+        const float travel = std::clamp(g.x - x, std::min(0.f, requested), std::max(0.f, requested));
+        update_bank(g, travel * scale / limits.x, dt);
         fixed_camera(g);
     }
 };
