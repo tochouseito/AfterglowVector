@@ -216,7 +216,7 @@ struct Flight
         const V delta = offset(a_game.sight.point, {a_game.x, a_game.y, a_game.s}, -1);
         View body;
         // 微振動は機首軸回りの表示姿勢だけに足し、操作、照準と当たり判定を維持する
-        const float tremor = a_game.page == Page::Fly
+        const float tremor = a_game.page == Page::Fly && a_game.lesson == LessonMode::Off
                                  ? .5f * a_game.settings.shake * (.28f * std::sin(3.7f * a_game.world) +
                                                                   .13f * std::sin(6.1f * a_game.world))
                                  : 0.f;

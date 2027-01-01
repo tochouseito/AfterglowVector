@@ -12,7 +12,6 @@ struct Session
     Course course;
     Combat combat;
     Flight flight;
-    FlightLesson lesson;
     Guidance guidance;
     Settings original;
     bool save{}, insert{}, display{}, holdFire{}, skipReady{}, restart{};
@@ -172,8 +171,7 @@ struct Session
         begin();
         g.s = 500.f;
         g.lesson = LessonMode::Demo;
-        lesson = {};
-        lesson.move(g, flight, {}, 0);
+        FlightLesson::move(g, flight, {}, 0);
     }
 
     /// @brief 実演が終わったら同じ視点のまま操作を渡す。手動でも記録や戦闘は進めない
@@ -195,7 +193,7 @@ struct Session
             i = FlightLesson::demo(g.elapsed, dt);
         else if (g.settings.invert)
             i.y = -i.y;
-        lesson.move(g, flight, i, dt);
+        FlightLesson::move(g, flight, i, dt);
         g.elapsed += dt;
         if (g.s >= g.length)
             stage_select(1);

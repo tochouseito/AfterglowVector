@@ -736,7 +736,7 @@ class Interface final
             panel.meter(x + 10, 314, 242, 4, result.remaining / k_interimDuration, accent);
         }
 
-        /// @brief 旋回中の水平線と下降時の尾部を隠さずに実演と操作方法を示す
+        /// @brief 基本操縦の移動方向と操作方法を示す
         void lesson() const
         {
             const bool demo = game.lesson == LessonMode::Demo;
@@ -745,8 +745,8 @@ class Interface final
                                  : t < 2.3f ? "水平飛行"
                                  : t < 3.9f ? "上昇"
                                  : t < 5.7f ? "下降"
-                                 : t < 7.9f ? "右旋回"
-                                 : t < 9.7f ? "左旋回"
+                                 : t < 7.9f ? "右移動"
+                                 : t < 9.7f ? "左移動"
                                             : "水平飛行";
             ui.plate(25, 20, 328, 41);
             ui.band(25, 20, 178, 41, k_cyan);

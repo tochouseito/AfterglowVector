@@ -340,7 +340,7 @@ void game_over()
     p.await_page(Page::Fly, 123);
 }
 
-/// @brief 海上の基本操縦で、照準と機体がすれ違う時刻、左右旋回、手動への移行を検査する
+/// @brief 実演と手動のどちらでも機体とカメラが水平のまま同じフレームで移動することを確かめる
 void check_flight_lesson()
 {
     for (int hz : {30, 60, 120})
@@ -348,99 +348,77 @@ void check_flight_lesson()
         av::Session session;
         auto &g = session.g;
         const float dt = 1.f / hz;
+        g.settings.shake = 2;
+        g.settings.bank = true;
         session.stage_select(1);
         Input play{};
         play.special = true;
         session.update(play, dt);
         assert(g.lesson == av::LessonMode::Demo && g.page == Page::Fly && g.stage == 1);
         const auto &view = session.flight.view;
+        const auto limits = av::Course::flight_limits(g.stage);
+        const auto checkPose = [&]()
+        {
+            const auto player = av::absolute(g.stage, {g.x, g.y, g.s});
+            const auto body = av::Flight::aircraft(g);
+            assert(view.yaw == 0 && view.pitch == 0 && view.roll == 0);
+            assert(body.yaw == 0 && body.pitch == 0 && body.roll == 0);
+            assert(view.eye.x == player.x && view.eye.y == player.y);
+            assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
+            const auto center = view.project(player);
+            assert(center.x == .5f && center.y == .5f);
+            assert(g.sight.screen.x == center.x && g.sight.screen.y == center.y);
+            assert(g.sight.point.x == g.x && g.sight.point.y == g.y && g.sight.point.s > g.s);
+            assert(g.enemies.empty() && g.shots.empty() && !session.insert && !session.save);
+        };
+        checkPose();
         for (int tick = 1; tick <= 11 * hz; ++tick)
         {
             session.update({}, dt);
-            const auto center = av::absolute(1, {g.x, g.y, g.s});
-            const auto body = av::Flight::aircraft(g);
-            const auto tail = view.project(av::offset(center, body.forward, -5.54f));
-            const auto aim = view.project(av::offset(center, body.forward, 600.f / body.forward.s));
-            assert(std::abs(aim.x - g.sight.screen.x) < .0001f && std::abs(aim.y - g.sight.screen.y) < .0001f);
-            assert(g.enemies.empty() && g.shots.empty() && !session.insert && !session.save);
-            if (tick == 24 * hz / 10)
-                assert(g.sight.screen.y < .43f && tail.y > .55f);
-            if (tick == 32 * hz / 10)
-                assert(tail.y < .41f && g.sight.screen.y > .49f && view.pitch > .18f);
-            if (tick == 5 * hz)
-                assert(tail.y > .75f && g.sight.screen.y < .4f && view.pitch < -.16f);
-            if (tick == 66 * hz / 10)
-                assert(tail.x > .61f && view.roll < -.8f);
-            if (tick == 87 * hz / 10)
-                assert(tail.x < .39f && view.roll > .8f);
-
-            // 左右の初動で照準が先に出て、切り返した後は中央を少しだけ通り過ぎる
-            assert(std::abs(aim.x - .5f) <= .1341f && aim.y > .15f && aim.y < .75f);
-            if (tick == 6 * hz)
-                assert(aim.x > .59f && aim.x < .61f);
-            if (tick == 82 * hz / 10)
-                assert(aim.x > .38f && aim.x < .4f);
-            if (tick == 72 * hz / 10)
-                assert(aim.x > .485f && aim.x < .495f);
-            if (tick == 94 * hz / 10)
-                assert(aim.x > .505f && aim.x < .515f);
-            if (tick == 7 * hz || tick == 91 * hz / 10)
-                assert(aim.y > .465f && aim.y < .495f);
-            if (tick == 105 * hz / 10)
-                assert(std::abs(aim.x - .5f) < .001f && std::abs(aim.y - .445f) < .001f);
-
-            // 照準が中央付近に戻っても、噴射口の中点は上昇・下降した側に残る
-            const auto nozzle = av::JetMounts::for_craft(g.craft).nozzle;
-            const auto left = view.project(av::JetMounts::point(center, body, nozzle, -1.f));
-            const auto right = view.project(av::JetMounts::point(center, body, nozzle, 1.f));
-            const float exhaustY = (left.y + right.y) * .5f;
-            if (tick == 38 * hz / 10)
-                assert(exhaustY < .52f && std::abs(aim.y - .445f) < .03f);
-            if (tick == 54 * hz / 10)
-                assert(exhaustY > .82f && exhaustY < .91f && std::abs(aim.y - .445f) < .04f);
-            if (tick == 67 * hz / 10 || tick == 89 * hz / 10)
-                assert(exhaustY > .45f && exhaustY < (tick < 8 * hz ? .59f : .54f));
-            if (tick == 7 * hz || tick == 91 * hz / 10)
-            {
-                // 水平線に旋回が残り、機体はそれより小さな角度で切り返す
-                const float direction = tick == 7 * hz ? -1.f : 1.f;
-                const float bank = std::atan2(right.y - left.y, (right.x - left.x) * av::k_aspect);
-                assert(view.roll * direction > 25.f * av::k_rad && view.roll * direction < 37.f * av::k_rad);
-                assert(bank * direction > 11.f * av::k_rad && bank * direction < 19.f * av::k_rad);
-            }
+            checkPose();
+            if (tick == 29 * hz / 10)
+                assert(std::abs(g.y - limits.y) < .01f && g.x == 0);
+            if (tick == 45 * hz / 10)
+                assert(std::abs(g.y + limits.y) < .01f && g.x == 0);
+            if (tick == 63 * hz / 10)
+                assert(std::abs(g.x - limits.x) < .01f && std::abs(g.y) < .01f);
+            if (tick == 85 * hz / 10)
+                assert(std::abs(g.x + limits.x) < .01f && std::abs(g.y) < .01f);
         }
-        assert(g.lesson == av::LessonMode::Manual && std::abs(g.x) < .05f && std::abs(g.y) < .05f);
+        assert(g.lesson == av::LessonMode::Manual && std::abs(g.x) < .01f && std::abs(g.y) < .01f);
         Input input{};
         input.x = 1;
         input.y = 1;
         g.settings.invert = true;
         g.settings.bank = false;
         for (int i = 0; i < hz; ++i)
+        {
             session.update(input, dt);
-        assert(g.x > 15 && g.y < -6 && view.roll == 0);
+            checkPose();
+        }
+        assert(g.x == limits.x && g.y == -limits.y);
+        input.x = -1;
+        input.y = 0;
+        session.update(input, dt);
+        checkPose();
+        assert(g.x < limits.x && g.y == -limits.y);
+        const float held = g.x;
+        const float distance = g.s;
+        for (int i = 0; i < hz; ++i)
+        {
+            session.update({}, dt);
+            checkPose();
+            assert(g.x == held && g.y == -limits.y);
+        }
+        assert(g.s > distance);
         session.update(play, dt);
         assert(g.lesson == av::LessonMode::Demo && g.elapsed == 0 && g.x == 0 && g.y == 0);
-        assert(std::abs(g.aimX - .5f) < .0001f && std::abs(g.aimY - .445f) < .0001f);
+        checkPose();
         input = {};
         input.ok = true;
         session.update(input, dt);
         assert(g.lesson == av::LessonMode::Manual);
-
-        // 手動で途中まで切り返して離す。慣性が消えても移動先を維持する
-        input = {};
-        input.x = 1.f;
-        for (int i = 0; i < 4 * hz / 10; ++i)
-            session.update(input, dt);
-        input.x = -1.f;
-        for (int i = 0; i < 2 * hz / 10; ++i)
-            session.update(input, dt);
-        for (int i = 0; i < 2 * hz; ++i)
-            session.update({}, dt);
-        assert(g.aimX > .57f && g.aimX < .59f && g.x > 0 && view.roll == 0);
-        const float held = g.aimX;
-        for (int i = 0; i < hz; ++i)
-            session.update({}, dt);
-        assert(std::abs(held - g.aimX) < .0005f);
+        checkPose();
         input = {};
         input.cancel = input.pause = true;
         session.update(input, dt);
