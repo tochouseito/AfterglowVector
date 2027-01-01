@@ -9,6 +9,7 @@ namespace av
 /// @brief 海上の基本操縦。自動実演も手動操作も同じ軸入力から機体と視点を更新する
 struct FlightLesson
 {
+    static constexpr float k_diveStart = 4.f;
     static constexpr float k_end = 10.5f;
 
     /// @brief 画面座標を記録せず、往路と復路の入力時間をフレーム境界で分割する
@@ -27,8 +28,9 @@ struct FlightLesson
         // 端へ向かう往路だけ減速距離を加え、到達後も視線が落ち着くまで入力を保つ
         constexpr float k_hold = .35f;
         constexpr float k_outward = 1.f + Flight::k_brakeFraction;
-        input.y = stroke(2.30f, k_climbTime * k_outward + k_hold) - stroke(4.f, k_climbTime) -
-                  stroke(5.04f, Flight::k_parallelTime * k_outward + k_hold) + stroke(6.19f);
+        // 上限から下限までは一続きの入力とし、中央で機首が水平に戻り始めるのを防ぐ
+        constexpr float k_diveTime = k_climbTime + Flight::k_parallelTime * k_outward + k_hold;
+        input.y = stroke(2.30f, k_climbTime * k_outward + k_hold) - stroke(k_diveStart, k_diveTime) + stroke(6.19f);
         input.x = stroke(6.76f) - stroke(7.44f) - stroke(8.92f) + stroke(9.58f);
         return input;
     }

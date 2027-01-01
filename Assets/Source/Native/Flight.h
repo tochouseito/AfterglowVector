@@ -68,6 +68,7 @@ struct Flight
     // 上側には機首を水平にしたときの垂直尾翼とステージ名の間に 1 m 分の余裕を取る
     static constexpr float k_cameraCeiling = Course::k_ceiling * .55f;
     static constexpr float k_climbLag = 12.f, k_diveLag = 7.3f;
+    static constexpr float k_climbOffset = 1.25f;
     // 下降中の見下ろし用。機首を起こすにつれて視点も下げ、尾翼の余白を保つ
     static constexpr float k_diveViewHeight = 12.f, k_holdViewHeight = 10.6f;
     static constexpr float k_parallelTime = .5f;
@@ -400,10 +401,27 @@ struct Flight
         // 深い空域では元の見下ろし角が大きい分だけ追加の回転を減らす
         const float correction = std::atan2(k_diveViewHeight - base, k_cruiseArm) * .4f;
         a_pitch -= weight * correction;
-        // 急降下の途中で視線の回転が急に止まらないよう、見下ろし角に滑らかな上限を設ける
-        constexpr float k_start = -18.f * k_rad, k_span = 2.5f * k_rad;
+        // 中央を過ぎたら見下ろしの余裕を徐々に絞り、機首が戻る前に視線を起こし始める
+        constexpr float k_start = -18.f * k_rad;
+        const float span = std::lerp(2.5f, 1.25f, camera_blend(2.f * progress - 1.f)) * k_rad;
         if (a_pitch < k_start)
-            a_pitch = k_start + k_span * std::tanh((a_pitch - k_start) / k_span);
+            a_pitch = k_start + span * std::tanh((a_pitch - k_start) / span);
+    }
+
+    /// @brief 上下移動の途中で先読み角を最大にし、端の減速より先に視線を戻し始める
+    static float vertical_lead(float a_height, float a_depth, float a_travel, float a_dt)
+    {
+        if (a_dt <= 0.f || a_travel == 0.f)
+            return 0.f;
+        // 上限からの下降では中央を通過する前から先読みを始める
+        const bool climbing = a_travel > 0.f;
+        const float progress = climbing ? a_height / Course::k_ceiling : -a_height / a_depth;
+        const float peak = climbing ? .45f : .12f;
+        const float entry = camera_blend((progress - peak) / .35f + 1.f);
+        const float recovery = camera_blend((progress - peak) / (1.f - k_brakeFraction - peak));
+        // 減速中も速度に比例する成分を残し、端に到達した直後の追従を滑らかにする
+        const float speed = a_travel * k_parallelTime / (a_depth * a_dt);
+        return speed * entry * std::lerp(climbing ? 4.4f : 4.f, climbing ? 1.8f : 2.7f, recovery);
     }
 
     /// @brief 機首方向の照準と機体を収めながら、高低差からカメラの上下角を決める
@@ -438,15 +456,16 @@ struct Flight
         const float tracking = std::lerp(.62f, .405f, camera_blend(.5f + lookLag * .25f));
         const float extent = a_game.y > 0.f ? Course::k_ceiling : depth;
         const float remaining = (1.f - std::abs(a_game.y) / extent) / k_brakeFraction;
-        // 減速開始前に先読みを立ち上げ、減速中は速度とともに弱めて視線の二度目の折り返しを防ぐ
-        const float speed = a_dt > 0.f && a_travel * a_game.y > 0.f ? a_travel * k_parallelTime / (depth * a_dt) : 0.f;
-        const float lead = camera_blend(2.f - remaining) * speed * 3.f;
+        const float lead = vertical_lead(a_game.y, depth, a_travel, a_dt);
         const float target = elevation * tracking + (pitchCommand * .23f + lead) * k_rad;
         follow_rotation(target, a_dt, camera_blend(1.f - remaining));
         // 視点の補正は操縦や次フレームの追従に戻さず、照準と機体を同じ視点から投影する
         const float extraLag = edge_framing(a_game.y - .5f * a_travel, extent, a_dt);
         float viewLag = std::clamp(cameraLag + extraLag, -k_diveLag, k_climbLag);
         float viewPitch = followPitch;
+        // 上昇途中からカメラを機体の下に残し、中央で噴射口の動きが止まらないようにする
+        const float lift = camera_blend((a_game.y - 6.f) / 10.f) * std::clamp(pitchCommand / k_holdPitch, 0.f, 1.f);
+        viewLag = std::min(viewLag + k_climbOffset * lift, k_climbLag);
         frame_dive(a_game, depth, viewLag, viewPitch);
         place_camera(a_game, viewLag, viewPitch, true);
     }

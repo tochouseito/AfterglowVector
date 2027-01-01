@@ -407,6 +407,13 @@ void check_flight_lesson()
             checkPose();
             if (tick == 38 * hz / 10)
                 assert(g.y == 20.f && g.pitch == 12.f && g.x == 0);
+            // 中央を通過する前後で下入力を途切れさせず、機首角も戻さない
+            if (tick >= 48 * hz / 10 && tick <= 52 * hz / 10)
+            {
+                const float expected = (5.f - tick * dt) * limits.y / av::Flight::k_parallelTime;
+                assert(std::abs(g.y - expected) < .01f && g.pitch == -25.f);
+                assert(av::FlightLesson::demo(g.elapsed, dt).y < -.999f);
+            }
             if (tick == 59 * hz / 10)
                 assert(g.y == -limits.y && g.pitch == -12.f && g.x == 0);
             if (tick == 73 * hz / 10)
@@ -913,7 +920,11 @@ void check_aircraft_pitch()
                 if (time == 15 * hz)
                     assert(std::abs(g.y - 10.f) < .001f && g.pitch == 25.f && command == g.pitch);
                 if (time == 20 * hz)
+                {
                     assert(std::abs(g.y - 18.75f) < .001f && g.pitch > 12.f && g.pitch < 15.f);
+                    // 上昇開始から 1 秒で中央を抜け、視線の折り返し後も機体が上がっている
+                    assert(screenY < .43f && heights[16 * hz / 10 - 1] - screenY > .14f);
+                }
                 if (tick + 1 == climbEnd)
                 {
                     assert(g.y == 20.f && side < 0.f && g.pitch == 12.f && screenY < .46f && view.eye.y < pos.y);
@@ -925,7 +936,9 @@ void check_aircraft_pitch()
                     // 上昇が止まり、入力を離して機首が水平になった後も下面が見える
                     assert(side < 0.f);
                     const float under = pos.y - view.eye.y;
-                    assert(under >= 6.299f && under <= 7.301f);
+                    assert(under >= 6.299f && under <= 8.551f);
+                    if (g.pitch == 12.f)
+                        assert(under >= 7.55f);
                     if (g.pitch == 0.f)
                         assert(std::abs(under - 6.3f) < .001f);
                     // 上限で水平に戻ったとき、垂直尾翼が上部のステージ名に隠れない余白を確保する
@@ -974,13 +987,13 @@ void check_aircraft_pitch()
             const auto riseDelay = (top - h) - (up - a);
             const auto fallDelay = (bottom - h) - (down - a);
             assert(*up > 14.f * av::k_rad && *down < -.7f * cap * av::k_rad);
-            assert(top == h + climbEnd - 1 && riseDelay > .4f * hz && riseDelay < .5f * hz);
+            assert(top == h + climbEnd - 1 && riseDelay > .58f * hz && riseDelay < .7f * hz);
             for (int tick = climbEnd; tick < 27 * hz / 10; ++tick)
                 assert(heights[tick] <= heights[tick - 1] + .00001f);
             const float rise = *top - heights[27 * hz / 10 - 1];
             assert(rise > .04f && rise < .06f);
             assert(bottom == h + diveEnd - 1);
-            assert(fallDelay > .18f * hz && fallDelay < .33f * hz);
+            assert(fallDelay > .35f * hz && fallDelay < .55f * hz);
             for (int tick = diveEnd; tick < 55 * hz / 10; ++tick)
                 assert(heights[tick] >= heights[tick - 1] - .00001f);
             const float fall = heights[55 * hz / 10 - 1] - *bottom;
@@ -1066,7 +1079,7 @@ void check_vertical_hold(float a_direction)
                             const auto pos = av::absolute(stage, {g.x, g.y, g.s});
                             const float extra = (eyeHeight - (flight.view.eye.y - pos.y)) * a_direction;
                             if (a_direction > 0.f)
-                                assert(extra >= lastOffset - .001f && extra <= 1.001f);
+                                assert(extra >= lastOffset - .001f && extra <= 1.001f + av::Flight::k_climbOffset);
                             else
                             {
                                 const float height = flight.view.eye.y - pos.y;

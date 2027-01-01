@@ -320,7 +320,7 @@ void limit_sight()
                     {
                         const float eye = run.flight.view.eye.y - av::k_railHeight;
                         // 巡航時の下端では保持用の高低差に停止後の 0.75 m が加わる
-                        const float expectedEye = y > 0 ? av::Flight::k_cameraHeight + 10.f
+                        const float expectedEye = y > 0 ? av::Flight::k_cameraHeight + 10.f - av::Flight::k_climbOffset
                                                         : height + av::Flight::k_holdViewHeight + .75f;
                         assert(std::abs(eye - expectedEye) < .001f);
                         if (y > 0)
