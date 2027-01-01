@@ -24,7 +24,11 @@ struct FlightLesson
             return std::max(0.f, last - first) / a_dt;
         };
         constexpr float k_climbTime = Flight::k_parallelTime * Course::k_ceiling / Course::flight_limits(1).y;
-        input.y = stroke(2.30f, k_climbTime) - stroke(3.46f, k_climbTime) - stroke(4.92f) + stroke(5.65f);
+        // 端へ向かう往路だけ減速距離を加え、到達後も視線が落ち着くまで入力を保つ
+        constexpr float k_hold = .35f;
+        constexpr float k_outward = 1.f + Flight::k_brakeFraction;
+        input.y = stroke(2.30f, k_climbTime * k_outward + k_hold) - stroke(4.f, k_climbTime) -
+                  stroke(5.04f, Flight::k_parallelTime * k_outward + k_hold) + stroke(6.19f);
         input.x = stroke(6.76f) - stroke(7.44f) - stroke(8.92f) + stroke(9.58f);
         return input;
     }

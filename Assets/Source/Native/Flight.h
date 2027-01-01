@@ -69,6 +69,7 @@ struct Flight
     static constexpr float k_cameraCeiling = Course::k_ceiling * .55f;
     static constexpr float k_climbLag = 12.f, k_diveLag = 7.3f;
     static constexpr float k_parallelTime = .5f;
+    static constexpr float k_brakeFraction = .25f;
     static constexpr float k_sightRange = 600.f;
     static constexpr float k_maxBank = 20.f;
     static constexpr float k_maxClimb = 25.f, k_maxDive = 25.f;
@@ -99,18 +100,32 @@ struct Flight
         return body;
     }
 
+    /// @brief 端の手前だけ等減速度で止める。反転時は反対の端までの距離を使い、即座に離れられる
+    static float move_vertical(float a_y, float a_travel, float a_limit)
+    {
+        a_y = std::clamp(a_y, -a_limit, Course::k_ceiling);
+        if (a_travel == 0.f)
+            return a_y;
+        const float edge = a_travel > 0.f ? Course::k_ceiling : -a_limit;
+        const float band = std::abs(edge) * k_brakeFraction;
+        const float distance = std::abs(edge - a_y);
+        const float step = std::abs(a_travel);
+        if (distance >= band + step)
+            return a_y + a_travel;
+        // 等速換算の残り距離から 1 フレーム分を引く。減速区間を通過する時間は等速時の 2 倍
+        const float remaining = distance > band ? distance + band : 2.f * std::sqrt(band * distance);
+        const float left = std::max(0.f, remaining - step);
+        const float gap = left * left / (4.f * band);
+        return gap < .00001f ? edge : edge - std::copysign(gap, edge);
+    }
+
     /// @brief 全空域共通の平行移動。地形に押し戻されたときも補正後の位置から動かす
     static void move_parallel(Game &a_game, float a_x, float a_y, float a_dt)
     {
         const V limits = Course::flight_limits(a_game.stage);
         const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
         a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
-        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, Course::k_ceiling);
-        // 積算誤差で最後の 1 フレームだけ微小な移動が残るのを防ぐ
-        if (a_y > 0.f && Course::k_ceiling - a_game.y < .0001f)
-            a_game.y = Course::k_ceiling;
-        if (a_y < 0.f && a_game.y + limits.y < .0001f)
-            a_game.y = -limits.y;
+        a_game.y = move_vertical(a_game.y, limits.y * step * a_y, limits.y);
         a_game.roll = 0.f;
     }
 
@@ -134,7 +149,7 @@ struct Flight
             a_angle = a_rate = 0.f;
     }
 
-    /// @brief 中央から下限までの 0.5 秒のうち、最後の 1/6 秒で 25 度から保持角まで緩める
+    /// @brief 下限までの等速換算の残り時間に合わせて 25 度から保持角まで緩める
     static float dive_blend(float a_remaining)
     {
         // 両端の 12% で加減速し、中央の等速区間も 90 度/秒を超えないようにする
@@ -301,12 +316,12 @@ struct Flight
     }
 
     /// @brief 高さとは別の時定数で上下角を追い、フレーム中の目標角の変化を線形として積分する
-    void follow_rotation(float a_target, float a_dt)
+    void follow_rotation(float a_target, float a_dt, float a_edge)
     {
         if (a_dt <= 0.f)
             return;
-        constexpr float k_response = 14.f;
-        const float step = k_response * a_dt;
+        // 端では停止後も約 0.35 秒で残りの角度差の 95% を追従する
+        const float step = std::lerp(14.f, 8.6f, a_edge) * a_dt;
         const float weight = -std::expm1(-step);
         followPitch += weight * (previousPitchTarget - followPitch) +
                        (1.f - weight / step) * (a_target - previousPitchTarget);
@@ -332,8 +347,15 @@ struct Flight
         return std::copysign(limit - remaining * remaining / (4.f * k_blend), a_height);
     }
 
+    /// @brief カメラの追従率を切り替えるとき、両端で変化量をゼロにする
+    static float camera_blend(float a_weight)
+    {
+        const float t = std::clamp(a_weight, 0.f, 1.f);
+        return t * t * (3.f - 2.f * t);
+    }
+
     /// @brief 機首方向の照準と機体を収めながら、高低差からカメラの上下角を決める
-    void chase_camera(Game &a_game, float a_dt)
+    void chase_camera(Game &a_game, float a_dt, float a_travel = 0.f)
     {
         // 視点が元々機体より上にある分、下降側は早めに追いつかせて尾部を画面内に残す
         // 減速で画角が狭まるときは、照準と尾部の両方が入るよう下降時の高度差を縮める
@@ -348,7 +370,8 @@ struct Flight
         // 機体までの仰角変化を一部だけ追い、機体が上下に動く余白を確保する
         // 到達後に視点だけが追いつき、静止した機首が再び上を向いて見えるのを防ぐ
         constexpr float k_ceilingLag = Course::k_ceiling - k_cameraCeiling;
-        const float floorLag = camera_drop(a_game.stage) - Course::flight_limits(a_game.stage).y;
+        const float depth = Course::flight_limits(a_game.stage).y;
+        const float floorLag = camera_drop(a_game.stage) - depth;
         const float offsetY = std::clamp(a_game.y - camera_travel(a_game.stage, a_game.y - lag), floorLag, k_ceilingLag);
         // 最速の通常上昇（28 m/s）を超える地形補正では、高低差を段階的に戻す
         constexpr float k_recoveryRate = 32.f;
@@ -360,9 +383,15 @@ struct Flight
         const float elevation =
             std::atan2(lookLag - k_cameraHeight, k_cruiseArm) + std::atan2(k_cameraHeight, k_cruiseArm);
         // 高度差がゼロを通る切り返しでも、上向きと下向きの追従率を連続させる
-        const float blend = std::clamp(.5f + lookLag * .25f, 0.f, 1.f);
-        const float tracking = std::lerp(.62f, .405f, blend * blend * (3.f - 2.f * blend));
-        follow_rotation(elevation * tracking + pitchCommand * .23f * k_rad, a_dt);
+        const float tracking = std::lerp(.62f, .405f, camera_blend(.5f + lookLag * .25f));
+        // 高低差を戻すと機首が傾き直して見えるため、端での追従は視線だけに残す
+        const float extent = a_game.y > 0.f ? Course::k_ceiling : depth;
+        const float remaining = (1.f - std::abs(a_game.y) / extent) / k_brakeFraction;
+        // 減速開始前に先読みを立ち上げ、減速中は速度とともに弱めて視線の二度目の折り返しを防ぐ
+        const float speed = a_dt > 0.f && a_travel * a_game.y > 0.f ? a_travel * k_parallelTime / (depth * a_dt) : 0.f;
+        const float lead = camera_blend(2.f - remaining) * speed * 3.f;
+        const float target = elevation * tracking + (pitchCommand * .23f + lead) * k_rad;
+        follow_rotation(target, a_dt, camera_blend(1.f - remaining));
         // 補正後の角度は次フレームの追従に戻さず、切り返し時に補正が蓄積するのを防ぐ
         place_camera(a_game, cameraLag, followPitch, true);
     }
@@ -442,7 +471,7 @@ struct Flight
         // 地形による押し戻しを操縦による移動として蓄積しない
         const float travel = std::clamp(g.y - y, std::min(0.f, requestedY), std::max(0.f, requestedY));
         follow_height(travel, dt);
-        chase_camera(g, dt);
+        chase_camera(g, dt, travel);
     }
 };
 } // namespace av
