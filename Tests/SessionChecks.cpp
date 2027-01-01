@@ -862,6 +862,9 @@ void check_aircraft_pitch()
                 // 発艦直後の甲板による下降制限を避けて基本操縦の海上から始める
                 session.start_lesson();
                 g.settings.invert = invert;
+                // 上昇の応答と切り返しは、上限手前の水平復帰が始まらない高さで調べる
+                const float startY = sign > 0 ? -.5f * av::Course::flight_limits(g.stage).y : 0.f;
+                g.y = startY;
                 const float dt = 1.f / hz;
                 const float up = av::Flight::k_maxClimb, down = av::Flight::k_maxDive;
                 const int settle = 13 * hz / 30;
@@ -886,7 +889,7 @@ void check_aircraft_pitch()
                 };
                 step(0, sign, hz / 6);
                 // 位置は即応し、機首だけが遅れて目標角へ近づく
-                assert(std::abs(g.y - sign * av::Course::flight_limits(g.stage).y / 3.f) < .001f);
+                assert(std::abs(g.y - startY - sign * av::Course::flight_limits(g.stage).y / 3.f) < .001f);
                 const float limit = sign > 0 ? up : -down;
                 assert(g.pitch / limit > .65f && g.pitch / limit < .70f);
                 // 最大角の手前で毎フレーム減速し、開始から 0.3 秒で約 9 割まで傾く
@@ -916,6 +919,40 @@ void check_aircraft_pitch()
                 step(-1, sign, hz / 3);
                 // 斜め入力は移動端でも正規化され、横速度は最大の 1/√2 になる
                 assert(std::abs(g.bank - av::Flight::k_maxBank / std::sqrt(2.f)) < .1f && g.pitch == 0);
+            }
+}
+
+/// @brief 上限到達前に機首が戻り、到達したフレームから上入力を続けても水平を保つ
+void check_ceiling_pitch()
+{
+    for (int hz : {30, 60, 120})
+        for (bool invert : {false, true})
+            for (float strength : {.5f, 1.f})
+            {
+                av::Session session;
+                session.start_lesson();
+                auto &g = session.g;
+                g.settings.invert = invert;
+                const float ceiling = av::Course::flight_limits(g.stage).y;
+                const int arrival = strength == 1.f ? hz / 2 : hz;
+                Input input{};
+                input.ok = true;
+                input.y = invert ? -strength : strength;
+                for (int tick = 1; tick <= arrival + hz / 3; ++tick)
+                {
+                    const float previous = g.pitch;
+                    session.update(input, 1.f / hz);
+                    check_fixed_camera(session);
+                    if (tick == arrival / 2)
+                        assert(g.pitch > 2.f && g.y < ceiling);
+                    if (tick > 3 * arrival / 4 && tick < arrival)
+                        assert(g.pitch > 0 && g.pitch < previous && g.y < ceiling);
+                    if (tick >= arrival)
+                        assert(g.y == ceiling && g.pitch == 0 && av::Flight::aircraft(g).forward.y == 0);
+                }
+                input.y = -input.y;
+                session.update(input, 1.f / hz);
+                assert(g.y < ceiling && g.pitch < 0);
             }
 }
 
@@ -1339,6 +1376,7 @@ int main()
     check_shared_flight();
     check_aircraft_bank();
     check_aircraft_pitch();
+    check_ceiling_pitch();
     check_pitch_replays();
     check_flight_effects();
     check_camera_framing();

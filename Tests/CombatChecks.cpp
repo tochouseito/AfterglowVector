@@ -240,8 +240,11 @@ void turn_sight()
             assert(g.bank > 18.f);
         if (tick == 47)
             assert(g.bank < -18.f);
-        if (tick == 67)
+        if (tick == 62)
             assert(g.pitch > 4.f && run.flight.view.pitch == 0);
+        // 上昇を続けながら機首を戻している間も、視点と射線は水平を保つ
+        if (tick == 67)
+            assert(g.pitch > 3.f && g.pitch < 4.f && run.flight.view.pitch == 0);
         if (tick == 89)
             assert(g.pitch < -3.f && run.flight.view.pitch == 0);
     }

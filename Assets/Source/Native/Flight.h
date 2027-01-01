@@ -67,7 +67,7 @@ struct Flight
     static constexpr float k_maxBank = 20.f;
     static constexpr float k_maxClimb = 5.f, k_maxDive = 4.f;
     float spin{}, cool{}, recover{}, motion{}, bankRate{};
-    float pitchLead{}, pitchFollow{};
+    float pitchLead{}, pitchFollow{}, filteredPitch{};
     int direction{};
     View view{};
 
@@ -97,7 +97,11 @@ struct Flight
         const float step = a_dt / (k_parallelTime * std::max(1.f, std::hypot(a_x, a_y)));
         a_game.x = std::clamp(a_game.x + limits.x * step * a_x, -limits.x, limits.x);
         // 撮影時に上限を広げても、1 秒あたりの上昇量は通常の空域に合わせる
-        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, limits.y * a_climbScale);
+        const float ceiling = limits.y * a_climbScale;
+        a_game.y = std::clamp(a_game.y + limits.y * step * a_y, -limits.y, ceiling);
+        // 積算誤差で最後の 1 フレームだけ微小な上昇が残るのを防ぐ
+        if (a_y > 0.f && ceiling - a_game.y < .0001f)
+            a_game.y = ceiling;
         a_game.roll = 0.f;
     }
 
@@ -148,6 +152,22 @@ struct Flight
         }
         if (a_target == 0 && std::max({std::abs(a_pitch), std::abs(pitchFollow), std::abs(pitchLead)}) < .005f)
             a_pitch = pitchFollow = pitchLead = 0.f;
+    }
+
+    /// @brief 上昇後半は残りの高さに応じて機首を戻し、上限からの下降は水平姿勢から始める
+    float flight_pitch(float a_vertical, float a_height, float a_ceiling, float a_dt)
+    {
+        if (a_height >= a_ceiling)
+        {
+            pitchLead = pitchFollow = filteredPitch = 0.f;
+            return 0.f;
+        }
+        // 高度による補正を次フレームのフィルターへ戻すと、更新頻度によって戻り方が変わる
+        update_pitch(filteredPitch, (a_vertical > 0 ? k_maxClimb : k_maxDive) * a_vertical, a_dt);
+        if (filteredPitch <= 0.f)
+            return filteredPitch;
+        const float t = std::clamp(2.f * (a_ceiling - a_height) / a_ceiling, 0.f, 1.f);
+        return filteredPitch * (t * t * (3.f - 2.f * t));
     }
 
     /// @brief 移動と地形補正を終えた機体を後方の少し高い位置から追い、照準を進行軸の延長上に置く
@@ -228,7 +248,7 @@ struct Flight
         const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
         const float vertical = movement_ratio(requestedY, g.y - y, scale / limits.y);
         tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
-        update_pitch(g.pitch, (vertical > 0 ? k_maxClimb : k_maxDive) * vertical, dt);
+        g.pitch = flight_pitch(vertical, g.y, limits.y * a_climbScale, dt);
         fixed_camera(g);
     }
 };
