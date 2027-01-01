@@ -33,7 +33,10 @@ void check_flight_view(const av::Session &a_session)
     assert(view.eye.x == player.x);
     assert(std::abs(player.s - view.eye.s - av::Flight::k_cruiseArm) < .001f);
     const float lag = player.y + av::Flight::k_cameraHeight - view.eye.y;
-    assert(lag <= av::Flight::k_climbLag + .001f && lag >= -av::Flight::k_diveLag - .001f);
+    assert(lag <= av::Flight::k_climbLag + .001f);
+    assert(view.eye.y - player.y <= av::Flight::k_diveViewHeight + .001f);
+    if (g.pitch >= 0.f)
+        assert(lag >= -av::Flight::k_diveLag - .001f);
 
     const float nearPlane = flight.near_plane(g, a_session.course);
     const av::V eye{g.x, view.eye.y - av::k_railHeight, view.eye.s};
@@ -933,6 +936,17 @@ void check_aircraft_pitch()
                     assert(g.y == 20.f && std::abs(command - 12.f) < .001f);
                 if (time == 31 * hz || time == 59 * hz)
                     assert(g.pitch == 0 && flight.pitchRate == 0);
+                // 上限からの連続下降で以前は高低差が 7.7 m に止まっていた区間
+                if (cap == 25.f && time > 40 * hz && time <= 46 * hz)
+                {
+                    const float lastY = heights[heights.size() - 2];
+                    assert(g.pitch == -25.f && screenY > lastY && screenY - lastY < .05f);
+                    if (time == 46 * hz)
+                    {
+                        assert(screenY - heights[4 * hz - 1] > .14f);
+                        assert(screenY - g.sight.screen.y > .14f && view.eye.y - pos.y > 11.f);
+                    }
+                }
                 if (time == 42 * hz)
                     assert(std::abs(g.y - 2.f) < .001f && std::abs(command + cap) < .001f);
                 if (time == 48 * hz)
@@ -941,8 +955,9 @@ void check_aircraft_pitch()
                 {
                     // 下降角を変えても、下限では機首を止めたまま視点だけを上げる
                     assert(g.y == -10.f && g.pitch == -12.f && flight.pitchRate == 0.f);
-                    assert(side > 0.f && screenY > .73f && screenY < .81f);
-                    assert(view.eye.y - pos.y > 7.7f && view.eye.y - pos.y < 8.401f);
+                    assert(side > 0.f && screenY > .78f && screenY < .90f);
+                    assert(view.eye.y - pos.y > 10.6f && view.eye.y - pos.y < 11.36f);
+                    assert(screenY - g.sight.screen.y > .35f);
                 }
                 if (time == 72 * hz)
                     assert(g.pitch > 0.f && command > 15.f && flight.pitchRate < 0.f);
@@ -1050,7 +1065,14 @@ void check_vertical_hold(float a_direction)
                             assert(pitch == 12.f && flight.pitchRate == 0.f);
                             const auto pos = av::absolute(stage, {g.x, g.y, g.s});
                             const float extra = (eyeHeight - (flight.view.eye.y - pos.y)) * a_direction;
-                            assert(extra >= lastOffset - .001f && extra <= 1.001f);
+                            if (a_direction > 0.f)
+                                assert(extra >= lastOffset - .001f && extra <= 1.001f);
+                            else
+                            {
+                                const float height = flight.view.eye.y - pos.y;
+                                assert(height > 9.8f && height < 11.36f);
+                                assert(flight.view.project(pos).y - g.sight.screen.y > .18f);
+                            }
                             lastOffset = extra;
                             if (arrival < 0)
                             {

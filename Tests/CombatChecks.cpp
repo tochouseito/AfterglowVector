@@ -319,10 +319,17 @@ void limit_sight()
                     if (x == 0 && craft == 1)
                     {
                         const float eye = run.flight.view.eye.y - av::k_railHeight;
-                        // ステージ 4 では構図用の視点移動が上端で 1 m、下端で 0.7 m 加わる
-                        const float travel = height * (y > 0 ? .55f : .5f) - (y > 0 ? 1.f : -.7f);
-                        assert(std::abs(eye - av::Flight::k_cameraHeight - travel) < .001f);
-                        assert(std::abs(run.flight.view.pitch) < (y > 0 ? 16.f : 12.f) * av::k_rad);
+                        // 巡航時の下端では保持用の高低差に停止後の 0.75 m が加わる
+                        const float expectedEye = y > 0 ? av::Flight::k_cameraHeight + 10.f
+                                                        : height + av::Flight::k_holdViewHeight + .75f;
+                        assert(std::abs(eye - expectedEye) < .001f);
+                        if (y > 0)
+                            assert(std::abs(run.flight.view.pitch) < 16.f * av::k_rad);
+                        else
+                        {
+                            assert(run.flight.view.pitch < -15.f * av::k_rad);
+                            assert(run.flight.view.pitch > -17.f * av::k_rad && g.sight.screen.y < .46f);
+                        }
                     }
                     input.gun = true;
                     run.combat.update(g, input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
