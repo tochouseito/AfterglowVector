@@ -743,9 +743,12 @@ class Interface final
             const bool demo = game.lesson == LessonMode::Demo;
             const float t = game.elapsed;
             const char *action = !demo     ? "手動操作"
-                                 : t < 2.3f ? "水平飛行"
-                                 : t < FlightLesson::k_diveStart ? "上昇"
-                                 : t < 6.7f ? "下降"
+                                 : t < FlightLesson::k_climbStart ? "水平飛行"
+                                 : t < FlightLesson::k_climbEnd ? "上昇"
+                                 : t < FlightLesson::k_diveStart ? "入力解除"
+                                 : t < FlightLesson::k_diveEnd ? "下降"
+                                 : t < FlightLesson::k_returnStart ? "入力解除"
+                                 : t < 6.7f ? "中央復帰"
                                  : t < 8.9f ? "右移動"
                                  : t < 10.2f ? "左移動"
                                             : "水平飛行";

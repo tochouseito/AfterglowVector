@@ -320,8 +320,7 @@ void limit_sight()
                     {
                         const float eye = run.flight.view.eye.y - av::k_railHeight;
                         // 巡航時の下端では保持用の高低差に停止後の 0.75 m が加わる
-                        const float expectedEye = y > 0 ? av::Flight::k_cameraHeight + 10.f - av::Flight::k_climbOffset
-                                                        : height + av::Flight::k_holdViewHeight + .75f;
+                        const float expectedEye = y > 0 ? height - 7.8f : height + av::Flight::k_holdViewHeight + .75f;
                         assert(std::abs(eye - expectedEye) < .001f);
                         if (y > 0)
                             assert(std::abs(run.flight.view.pitch) < 16.f * av::k_rad);
@@ -368,7 +367,17 @@ void edge_sight()
             for (int tick = 0; tick < hz / 10; ++tick)
                 run.flight.move(g, run.input, run.terrain, run.frame);
             assert(g.y == edge && g.pitch == 12.f * sign);
-            assert((eye - run.flight.view.eye.y) * sign > .1f);
+            if (sign > 0.f)
+            {
+                // 上端では構図が既に安定しているため、入力解除後の水平復帰中に射線を検査する
+                assert(std::abs(eye - run.flight.view.eye.y) < .001f);
+                run.input.y = 0.f;
+                for (int tick = 0; tick < hz / 10; ++tick)
+                    run.flight.move(g, run.input, run.terrain, run.frame);
+                assert(g.y == edge && g.pitch > 0.f && g.pitch < 12.f && run.flight.view.eye.y > eye + .1f);
+            }
+            else
+                assert(run.flight.view.eye.y > eye + .1f);
             run.input.gun = true;
             run.combat.update(g, run.input, run.frame, run.frame, run.flight, [](av::V, av::V) { return false; });
             assert(g.shots.size() == 1 && !g.shots.front().missile);
