@@ -321,12 +321,14 @@ class StageView
         {
             m_fov = pose.camera(m_view, g.sortieIdle, static_cast<float>(g.settings.shake));
         }
-        else if (g.page == Page::Clear)
+        else if (g.page == Page::Clear || g.page == Page::Grade || g.page == Page::Result)
         {
-            float end = std::min(1.f, g.timer * .5f);
+            const float end = g.page == Page::Clear ? std::min(1.f, g.timer * .5f) : 1.f;
             m_fov += 4 * end;
             m_view.eye = offset(m_view.eye, {0, 7 * end, -8 * end});
-            m_view.orient(m_view.yaw, m_view.pitch - .21f * end, 0, m_fov);
+            // 最後の旋回姿勢を引き継ぎ、引きのカメラへ移る間に水平線を戻す
+            const float level = 1.f - Flight::camera_blend(end);
+            m_view.orient(m_view.yaw * level, m_view.pitch - .21f * end, m_view.roll * level, m_fov);
         }
         if (hangar || launch)
             deck.camera(m_view, m_fov, pose, s.flight.view, g.fov);

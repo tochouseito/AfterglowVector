@@ -62,8 +62,8 @@ struct View
 
 struct Flight
 {
-    // 左右と前後の追従距離は固定し、高度だけを機体に遅れて追従させる
-    static constexpr float k_cruiseArm = 19.5f;
+    // 追従計算の基準距離と描画用の後方距離。横移動と高度は別々に追従させる
+    static constexpr float k_followArm = 19.5f, k_cruiseArm = 13.5f;
     static constexpr float k_cameraHeight = 2.7f;
     // 上昇中は視点を低く残し、入力解除後は尾翼とステージ名の余白を保つ高さまで戻す
     static constexpr float k_cameraCeiling = Course::k_ceiling * .55f;
@@ -75,10 +75,10 @@ struct Flight
     static constexpr float k_parallelTime = .5f;
     static constexpr float k_brakeFraction = .25f;
     static constexpr float k_sightRange = 600.f;
-    static constexpr float k_maxBank = 20.f;
+    static constexpr float k_maxBank = 58.f, k_maxRoll = 48.f;
     static constexpr float k_maxClimb = 25.f, k_maxDive = 25.f;
     static constexpr float k_holdPitch = 12.f, k_pitchRateLimit = 90.f;
-    float spin{}, cool{}, recover{}, motion{}, bankRate{};
+    float spin{}, cool{}, recover{}, motion{};
     float pitchCommand{}, pitchRate{}, maxDive{k_maxDive};
     // 連続下降を開始した高度。中央より下の短い下降では 0 とする
     float diveOrigin{}, diveTravel{};
@@ -104,7 +104,7 @@ struct Flight
     static View aircraft(const Game &a_game)
     {
         View body;
-        body.orient(0.f, a_game.pitch * k_rad, a_game.bank * k_rad, a_game.fov);
+        body.orient(a_game.yaw * k_rad, a_game.pitch * k_rad, a_game.bank * k_rad, a_game.fov);
         return body;
     }
 
@@ -137,24 +137,49 @@ struct Flight
         a_game.roll = 0.f;
     }
 
-    /// @brief 地形による押し戻しを除き、実際に操縦で移動できた分を各軸の速度比に直す
-    static float movement_ratio(float a_request, float a_actual, float a_scale)
+    /// @brief 操作量とその変化率を臨界減衰で追う。左右反転時にも速度を引き継ぐ
+    struct Response
     {
-        const float travel = std::clamp(a_actual, std::min(0.f, a_request), std::max(0.f, a_request));
-        return std::clamp(travel * a_scale, -1.f, 1.f);
-    }
+        float value{}, rate{};
 
-    /// @brief バンクは従来の臨界減衰で反転と水平復帰の角速度を連続に保つ
-    static void tilt(float &a_angle, float &a_rate, float a_target, float a_dt)
+        /// @brief 一定の入力に対する追従量と速度を同時に進める
+        void follow(float a_input, float a_frequency, float a_dt)
+        {
+            const float error = value - a_input;
+            const float step = (rate + a_frequency * error) * a_dt;
+            const float decay = std::exp(-a_frequency * a_dt);
+            value = a_input + (error + step) * decay;
+            rate = (rate - a_frequency * step) * decay;
+            if (a_input == 0.f && std::abs(value) < .00005f && std::abs(rate) < .001f)
+                value = rate = 0.f;
+        }
+    };
+    Response steering{}, turn{}, trail{}, pressure{};
+    float cameraRoll{};
+
+    /// @brief 機首、水平線、視点の横移動の順で追う。壁や回避で押された距離は舵に含めない
+    void update_turn(Game &a_game, float a_input, float a_dt)
     {
-        constexpr float k_response = 24.f;
-        const float error = a_angle - a_target;
-        const float step = (a_rate + k_response * error) * a_dt;
-        const float decay = std::exp(-k_response * a_dt);
-        a_angle = a_target + (error + step) * decay;
-        a_rate = (a_rate - k_response * step) * decay;
-        if (a_target == 0 && std::abs(a_angle) < .01f && std::abs(a_rate) < .2f)
-            a_angle = a_rate = 0.f;
+        if (a_dt <= 0.f)
+            return;
+        const int steps = std::max(1, static_cast<int>(std::ceil(a_dt * 240.f)));
+        const float dt = a_dt / steps;
+        for (int i = 0; i < steps; ++i)
+        {
+            steering.follow(std::clamp(a_input, -1.f, 1.f), 15.f, dt);
+            turn.follow(steering.value, 6.1f, dt);
+            trail.follow(turn.value, 10.4f, dt);
+            pressure.follow(camera_blend(std::abs(a_input) / .28f), 10.f, dt);
+        }
+        // 機体は視線よりも先に逆へ傾く。舵を固定すると相対バンクだけが緩む
+        const float angle = 57.f * std::abs(turn.value);
+        constexpr float k_knee = 42.f;
+        constexpr float k_range = k_maxRoll - k_knee;
+        const float horizon = std::min(angle, k_knee) + k_range * std::tanh(std::max(0.f, angle - k_knee) / k_range);
+        cameraRoll = -std::copysign(horizon, turn.value);
+        const float lead = 24.5f * std::tanh(1.4f * (steering.value - turn.value));
+        a_game.bank = std::clamp(cameraRoll - 4.f * turn.value - lead, -k_maxBank, k_maxBank);
+        a_game.yaw = 18.f * steering.value;
     }
 
     /// @brief 下限までの等速換算の残り時間に合わせて 25 度から保持角まで緩める
@@ -174,7 +199,9 @@ struct Flight
     {
         if (a_input == 0.f)
             return 0.f;
-        const float strength = std::min(1.f, 2.f * std::abs(a_input));
+        // 微小入力で最大角に寄り過ぎないよう移動中は比例させ、端では半分の入力で保持角に達する
+        const float strength = std::min(1.f, std::abs(a_input));
+        const float hold = k_holdPitch * std::min(2.f * strength, 1.f);
         if (a_input < 0.f)
         {
             const float remaining = (a_height + a_limit) * k_parallelTime / a_limit;
@@ -186,14 +213,14 @@ struct Flight
             const float recovery = camera_blend(diveOrigin / Course::k_ceiling) *
                                    camera_blend((travel - 10.6f) / 6.8f);
             const float blend = dive_blend(remaining) * (1.f - .8f * recovery);
-            return -strength * entry * std::lerp(k_holdPitch, maxDive, blend);
+            return -entry * std::lerp(std::min(hold, maxDive * strength), maxDive * strength, blend);
         }
         const float remaining = (Course::k_ceiling - a_height) * k_parallelTime / a_limit;
         // 下限から引き起こすときは中央までに最大角を許し、尾部を収めるための視点移動を抑える
         // 上限までは全入力で残り 0.28 秒の区間を使い、両端で角速度が 0 になるようにする
         const float climb = std::min(remaining / .28f, 1.f + a_height / a_limit);
         const float t = std::clamp(climb, 0.f, 1.f);
-        return strength * std::lerp(k_holdPitch, k_maxClimb, t * t * (3.f - 2.f * t));
+        return std::lerp(hold, k_maxClimb * strength, t * t * (3.f - 2.f * t));
     }
 
     /// @brief 下降開始時の角加速度と残り角度から、停止できる範囲の角速度を求める
@@ -243,7 +270,7 @@ struct Flight
                 const float sign = std::copysign(1.f, a_input);
                 const float cap = target_pitch(sign, end, a_limit);
                 if (sign * (a_pitch + change - cap) > 0.f ||
-                    (std::abs(a_input) >= .5f && sign * (a_pitch - cap) >= -.01f))
+                    (std::abs(a_input) >= 1.f && sign * (a_pitch - cap) >= -.01f))
                 {
                     change = cap - a_pitch;
                     const bool atLimit = end == (sign > 0.f ? Course::k_ceiling : -a_limit);
@@ -292,29 +319,104 @@ struct Flight
         return frame_pitch(a_pitch, aim, span, a_pitch < aim ? -.10f : .05f);
     }
 
+    /// @brief 旋回時の小さな上下舵を視線で追い、見上げ中は機体の下に視点を残す
+    float frame_turn(const Game &a_game, V a_center, float a_pitch)
+    {
+        const float weight = pressure.value;
+        const float altitude = camera_blend((a_game.y - 7.f) / 8.f);
+        const float rise = camera_blend((a_game.y - 14.f) / 5.f);
+        const float dive = camera_blend(-a_game.pitch / k_holdPitch);
+        // 深いバンクで照準が上端へ流れる分だけ視線を戻し、下降に切り返すときは早めに海面を見せる
+        const float level = 4.5f * steering.value * steering.value;
+        const float pitch = a_game.pitch - 3.6f + (5.5f * altitude + level) * (1.f - dive);
+        const float lift = 5.6f * altitude + 1.7f * rise + .55f * camera_blend((a_game.y - 1.f) / 4.f) * (1.f - rise);
+        const float height = k_cameraHeight - .32f * a_game.pitch - lift * (1.f - .92f * dive);
+        const float ceiling = std::min(k_diveViewHeight, k_cameraHeight + k_neutralCeiling - a_game.y);
+        view.eye.y = std::lerp(view.eye.y, a_center.y + std::clamp(height, k_cameraHeight - k_climbLag, ceiling),
+                               .87f * weight);
+        view.eye.x -= 2.12f * steering.value + 2.98f * trail.value;
+        return std::lerp(a_pitch, std::clamp(pitch, -19.f, 19.f) * k_rad, .9f * weight);
+    }
+
+    /// @brief 反転中に水平線と機首が逆方向を向いても、照準を画面上で固定せず視線で収める
+    void orient_camera(const Game &a_game, V a_world, float a_pitch, float a_dt)
+    {
+        const float yaw = k_rad * turn.value;
+        const float roll = cameraRoll * k_rad;
+        const float previous = view.pitch;
+        view.orient(yaw, a_pitch, roll, a_game.fov);
+        const float y = view.project(a_world).y;
+        if (y < .26f || y > .62f)
+        {
+            const float edge = y < .26f ? .26f : .62f;
+            const float margin = .04f * std::tanh((y - edge) / .04f);
+            a_pitch += std::atan((edge + margin - y) * 2.f * view.tangent / std::cos(roll));
+        }
+        if (a_dt > 0.f)
+            a_pitch = approach(previous, a_pitch, 117.f * k_rad * a_dt);
+        if (a_pitch != view.pitch)
+            view.orient(yaw, a_pitch, roll, a_game.fov);
+    }
+
+    /// @brief 噴射口付近を結ぶ直線に沿って視点を寄せ、操縦による画面上の軌跡を維持する
+    void close_view(V a_center, const View &a_body)
+    {
+        const V exhaust = offset(offset(a_center, a_body.forward, -5.54f), a_body.up, -.74f);
+        const V ray = offset(exhaust, view.eye, -1.f);
+        view.eye = offset(view.eye, ray, (k_followArm - k_cruiseArm) / ray.s);
+        view.eye.s = a_center.s - k_cruiseArm;
+        // 通常飛行より広角の比較撮影でも、水平時に照準と機首の間隔を保つ
+        view.eye.y += 1.2f * std::max(0.f, view.tangent - std::tan(34.f * k_rad));
+        // 尾部が下端へ近づいたときだけ視点を下げ、降下中に余白を残す
+        const V tail = offset(offset(a_center, a_body.forward, -6.f), a_body.up, -1.4f);
+        const auto screen = view.project(tail);
+        if (screen.y > .9f)
+        {
+            const float gap = screen.y - .9f;
+            const float shift = (gap - .04f * std::tanh(gap / .04f)) * screen.depth * 2.f * view.tangent;
+            view.eye.y -= shift / std::cos(view.roll);
+        }
+    }
+
     /// @brief 機首の先に機関砲と捕捉判定の共通目標を置き、最終的な視点から投影する
-    void place_camera(Game &a_game, float a_lag, float a_pitch, bool a_frameSight)
+    void place_camera(Game &a_game, float a_lag, float a_pitch, bool a_frameSight, float a_dt)
     {
         const V player{a_game.x, a_game.y, a_game.s};
         const V center = absolute(a_game.stage, player);
-        view.eye = offset(center, {0.f, k_cameraHeight - a_lag, -k_cruiseArm});
+        view.eye = offset(center, {0.f, k_cameraHeight - a_lag, -k_followArm});
         const View body = aircraft(a_game);
         const V target = offset(player, body.forward, k_sightRange);
         const V world = absolute(a_game.stage, target);
         if (a_frameSight)
+        {
             a_pitch = frame_aircraft(body, center, world, a_game.fov, a_pitch);
-        view.orient(0.f, a_pitch, 0.f, a_game.fov);
+            a_pitch = frame_turn(a_game, center, a_pitch);
+            orient_camera(a_game, world, a_pitch, a_dt);
+        }
+        else
+            view.orient(0.f, a_pitch, 0.f, a_game.fov);
+        close_view(center, body);
         a_game.sight = {target, view.project(world)};
+    }
+
+    /// @brief 共通の飛行軸を跨ぐときは進行距離だけを更新し、追従や角速度制限を二重に適用しない
+    void rebase_camera(Game &a_game)
+    {
+        view.eye.s = a_game.s - k_cruiseArm;
+        a_game.sight.point.s = a_game.s + aircraft(a_game).forward.s * k_sightRange;
+        a_game.sight.screen = view.project(absolute(a_game.stage, a_game.sight.point));
     }
 
     /// @brief 初期配置や姿勢比較専用の撮影を水平な視点から始める
     void fixed_camera(Game &a_game)
     {
+        steering = turn = trail = pressure = {};
+        a_game.yaw = cameraRoll = 0.f;
         diveOrigin = diveTravel = 0.f;
         heightLag = followSpeed = cameraLag = followPitch = previousPitchTarget = 0.f;
         edgeOffset = edgeSpeed = 0.f;
         neutralTime = neutralLag = levelTime = 0.f;
-        place_camera(a_game, 0.f, 0.f, false);
+        place_camera(a_game, 0.f, 0.f, false, 0.f);
     }
 
     /// @brief 等速移動する高さへの臨界減衰を積分し、移動を止めた後も滑らかに高度差を解消する
@@ -414,7 +516,7 @@ struct Flight
         const float limit = std::max(a_game.y - k_cameraCeiling, k_cameraHeight - k_diveViewHeight);
         a_lag = std::max(a_lag - raise, limit);
         // 深い空域では元の見下ろし角が大きい分だけ追加の回転を減らす
-        const float correction = std::atan2(k_diveViewHeight - base, k_cruiseArm) * .4f;
+        const float correction = std::atan2(k_diveViewHeight - base, k_followArm) * .4f;
         a_pitch -= weight * correction;
         // 中央を過ぎたら見下ろしの余裕を徐々に絞り、機首が戻る前に視線を起こし始める
         constexpr float k_start = -18.f * k_rad;
@@ -504,7 +606,7 @@ struct Flight
         // 実際の高低差だけを使い、上下端で停止後に視線が折り返さないようにする
         const float lookLag = cameraLag;
         const float elevation =
-            std::atan2(lookLag - k_cameraHeight, k_cruiseArm) + std::atan2(k_cameraHeight, k_cruiseArm);
+            std::atan2(lookLag - k_cameraHeight, k_followArm) + std::atan2(k_cameraHeight, k_followArm);
         // 高度差がゼロを通る切り返しでも、上向きと下向きの追従率を連続させる
         const float tracking = std::lerp(.62f, .405f, camera_blend(.5f + lookLag * .25f));
         const float extent = a_game.y > 0.f ? Course::k_ceiling : depth;
@@ -531,7 +633,7 @@ struct Flight
         viewLag = std::min(viewLag + k_climbOffset * lift, k_climbLag);
         frame_dive(a_game, depth, viewLag, viewPitch);
         frame_vertical(a_game.y, depth, viewLag, viewPitch);
-        place_camera(a_game, viewLag, viewPitch, true);
+        place_camera(a_game, viewLag, viewPitch, true, a_dt);
     }
 
     /// @brief 通路を抜ける瞬間は視点を動かさず、カメラと尾部の間に残った壁を描画範囲から外す
@@ -565,7 +667,7 @@ struct Flight
         }
     }
 
-    /// @brief 全モードでゲーム内時間を使い、移動、地形補正、上下追従の順で更新する
+    /// @brief 全モードでゲーム内時間を使い、移動、地形補正、姿勢と視点の追従の順で更新する
     void move(Game &g, const Input &i, Course &a_course, float dt)
     {
         const float top = k_top[g.craft] - 100, target = 100 + i.throttle * (i.throttle < 0 ? 35 : top);
@@ -595,15 +697,13 @@ struct Flight
         const float verticalInput = g.settings.invert ? -i.y : i.y;
         move_parallel(g, i.x, verticalInput, dt);
         g.x += shift;
-        const float requestedX = g.x - x, requestedY = g.y - y;
+        const float requestedY = g.y - y;
         constrain(g, a_course, dt);
         // 航跡は姿勢に依存させず、地形で制限された後の実移動量から求める
         const V limits = Course::flight_limits(g.stage);
         const float scale = dt > 0 ? k_parallelTime / dt : 0.f;
         motion = std::hypot((g.x - x) / limits.x, (g.y - y) / limits.y) * scale;
-        // バンクは実移動量を使い、上下の端では入力を続けている間だけ機首の傾きを残す
-        const float lateral = movement_ratio(requestedX, g.x - x, scale / limits.x);
-        tilt(g.bank, bankRate, -k_maxBank * lateral, dt);
+        update_turn(g, i.x, dt);
         update_neutral(verticalInput, g.y, limits.y, dt);
         update_pitch(pitchCommand, verticalInput, y, g.y, limits.y, dt);
         g.pitch = pitchCommand;

@@ -4,6 +4,7 @@
 #include "../Assets/Source/Native/Controls.h"
 #include "../Assets/Source/Native/Session.h"
 #include <cassert>
+#include <cmath>
 
 int main()
 {
@@ -105,9 +106,8 @@ int main()
     assert(stick.x == .1f && stick.y == .7f && stick.throttle == .5f);
     tap(B::L1);
     assert(s.g.x < 0 && s.g.y > 0 && s.flight.roll_angle() > 0);
-    assert(s.g.roll == 0 && s.g.bank > 0 && s.flight.view.roll == 0);
+    assert(s.g.roll == 0);
     assert(s.g.pitch > 0 && s.flight.view.pitch > 0);
-    assert(s.flight.view.eye.x == s.g.x);
     assert(s.flight.view.eye.y < s.g.y + av::k_railHeight + av::Flight::k_cameraHeight);
     pad.axes = {};
     tap(B::Start);
@@ -116,6 +116,26 @@ int main()
     for (int t = 0; t < 65; ++t)
         s.update(av::controls(f), 1.f / 60);
     assert(s.g.page == av::Page::Fly);
+    // 回避入力と分離して、左右のスティック操作だけで機首と追従視点が動くことを確認する
+    for (float sign : {-1.f, 1.f})
+    {
+        s.start_lesson();
+        tap(B::A);
+        pad.axes[0] = .75f * sign;
+        for (int t = 0; t < 12; ++t)
+            s.update(av::controls(f), 1.f / 60);
+        const auto &view = s.flight.view;
+        assert(s.g.x * sign > 0 && s.g.yaw * sign > 0 && s.g.bank * sign < 0);
+        assert((s.g.x - view.eye.x) * sign > 0 && view.roll * sign < 0);
+        const float yaw = s.g.yaw, bank = s.g.bank, roll = view.roll;
+        pad.axes = {};
+        s.update(av::controls(f), 1.f / 60);
+        assert(s.g.yaw * sign > 0 && s.g.bank * sign < 0 && view.roll * sign < 0);
+        for (int t = 1; t < 60; ++t)
+            s.update(av::controls(f), 1.f / 60);
+        assert(std::abs(s.g.yaw) < std::abs(yaw) && std::abs(s.g.bank) < std::abs(bank));
+        assert(std::abs(view.roll) < std::abs(roll));
+    }
     for (B b : {B::X, B::A, B::Y, B::R1})
         pad.buttons[static_cast<unsigned>(b)] = press;
     auto attack = av::controls(f);

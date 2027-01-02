@@ -102,7 +102,7 @@ struct Session
         combat.reset(g);
         if (a_continuous)
         {
-            flight.chase_camera(g, 0.f);
+            flight.rebase_camera(g);
             return;
         }
         flight.fixed_camera(g);

@@ -27,7 +27,7 @@ class Director : public cue::Behaviour
     bool m_replay{};
     int m_frame{};
     bool m_screenShot{}, m_joinShot{}, m_reticleRun{}, m_limitRun{}, m_cameraRun{};
-    bool m_oceanRun{}, m_verticalRun{}, m_ceilingRun{};
+    bool m_oceanRun{}, m_verticalRun{}, m_ceilingRun{}, m_turnRun{};
     int m_pitchCurve{};
     int m_diveAngle{};
     int m_titleTick{-1};
@@ -189,7 +189,8 @@ class Director : public cue::Behaviour
         m_limitRun = name[0] == 'E';
         m_cameraRun = name[0] == 'F';
         m_verticalRun = name[0] == 'Y';
-        m_oceanRun = name[0] == 'O' || m_verticalRun;
+        m_turnRun = name[0] == 'B';
+        m_oceanRun = name[0] == 'O' || m_verticalRun || m_turnRun;
         const int stage = m_oceanRun ? 1 : (m_reticleRun || m_limitRun || m_cameraRun ? 2 : name[0] - '0');
         if (stage < 1 || stage > 7)
             return false;
@@ -404,6 +405,8 @@ class Director : public cue::Behaviour
                 Input demo{};
                 if (m_diveAngle)
                     demo = dive_input(m_frame);
+                else if (m_turnRun)
+                    demo = turn_input(m_frame);
                 else if (m_ceilingRun)
                     demo = ceiling_input(m_frame);
                 else

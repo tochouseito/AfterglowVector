@@ -208,7 +208,9 @@ void check_sight(const Scenario &a_run)
         const auto point = av::offset(origin, axis, (g.sight.point.s - origin.s) / axis.s);
         const auto screen = camera.project(av::absolute(g.stage, point));
         assert(std::hypot(point.x - g.sight.point.x, point.y - g.sight.point.y) < .001f);
-        assert(screen.x == .5f && screen.y >= .3499f && screen.y <= .6001f);
+        assert(screen.x >= .2999f && screen.x <= .7001f && screen.y >= .2099f && screen.y <= .6701f);
+        if (g.yaw == 0 && camera.yaw == 0 && camera.roll == 0 && camera.eye.x == g.x)
+            assert(screen.x == .5f && screen.y >= .345f && screen.y <= .602f);
         assert(std::abs(screen.x - g.sight.screen.x) * 1920 < .01f);
         assert(std::abs(screen.y - g.sight.screen.y) * 1080 < .01f);
     };
@@ -218,15 +220,21 @@ void check_sight(const Scenario &a_run)
             verify(shot.prev, shot.velocity);
 }
 
-/// @brief 機首方向とレール方向に標的を置き、上下どちらでも照準側だけを捕捉する
+/// @brief 機首方向とレール方向に標的を置き、上下左右どの向きでも照準側だけを捕捉する
 void nose_lock()
 {
-    for (float pitch : {-12.f, 12.f})
+    struct Attitude
+    {
+        float yaw, pitch;
+    };
+    constexpr Attitude k_angles[]{{-12.f, 0.f}, {12.f, 0.f}, {0.f, -12.f}, {0.f, 12.f}};
+    for (const auto [yaw, pitch] : k_angles)
     {
         Scenario run(4, 0.f);
         run.useTerrain = false;
         auto &g = run.game;
         g.page = av::Page::Fly;
+        g.yaw = yaw;
         g.pitch = pitch;
         const av::V aim = av::offset({}, av::Flight::aircraft(g).forward, 600.f);
         for (const av::V point : {aim, av::V{0.f, 0.f, 600.f}})
@@ -242,10 +250,19 @@ void nose_lock()
         for (int i = 0; i < 20; ++i)
             run.step();
         assert(g.enemies.size() == 2 && g.enemies.front().locked && !g.enemies.back().locked);
-        assert(g.enemies.back().visible && g.enemies.front().screen.y == g.sight.screen.y);
+        const auto &rail = g.enemies.back();
+        assert(rail.visible && rail.screen.x >= 0 && rail.screen.x <= 1 && rail.screen.y >= 0 && rail.screen.y <= 1);
+        const auto &target = g.enemies.front();
+        assert(target.screen.x == g.sight.screen.x && target.screen.y == g.sight.screen.y);
+        if (yaw != 0.f)
+        {
+            const float separation = (target.screen.x - rail.screen.x) * av::k_aspect;
+            assert(separation * yaw > 0 && std::abs(separation) > .08f);
+        }
         run.input.missile = run.input.gun = true;
         run.step();
         assert(g.shots.size() == 2 && run.count(true) == 1);
+        assert(g.enemies.front().tracking && !g.enemies.back().tracking);
         check_sight(run);
     }
 }
@@ -256,7 +273,6 @@ void turn_sight()
     Scenario run(4);
     auto &g = run.game;
     g.page = av::Page::Fly;
-    g.settings.bank = true;
     run.input.gun = true;
     bool movedLeft = false, movedRight = false;
     for (int tick = 0; tick < 112; ++tick)
@@ -268,11 +284,10 @@ void turn_sight()
         check_sight(run);
         movedLeft |= g.x < 0;
         movedRight |= g.x > 0;
-        assert(run.flight.view.roll == 0);
         if (tick == 17)
-            assert(g.bank > 18.f);
+            assert(g.bank > 18.f && g.yaw < 0 && run.flight.view.roll > 0 && g.sight.screen.x < .5f);
         if (tick == 47)
-            assert(g.bank < -18.f);
+            assert(g.bank < -18.f && g.yaw > 0 && run.flight.view.roll < 0 && g.sight.screen.x > .5f);
         if (tick == 77)
             assert(g.pitch == 25.f && run.flight.view.pitch > 10.f * av::k_rad);
         // 最高角でも照準と弾道は機首に従い、カメラが機首と同じだけ傾く必要はない
@@ -308,20 +323,27 @@ void limit_sight()
                         run.flight.move(g, input, run.terrain, run.frame);
                     };
                     for (int i = 0; i < hz * 3; ++i)
+                    {
                         move();
+                        check_sight(run);
+                    }
                     const auto body = av::Flight::aircraft(g);
                     const float expected = y * 12.f * av::k_rad;
-                    assert(std::abs(body.yaw) < .001f && std::abs(body.pitch - expected) < .001f);
-                    assert(g.bank == 0 && g.roll == 0 && run.flight.view.roll == 0);
+                    assert(body.yaw == g.yaw * av::k_rad && std::abs(body.pitch - expected) < .001f);
+                    assert(g.roll == 0);
+                    if (x == 0)
+                        assert(body.yaw == 0 && g.bank == 0 && run.flight.view.roll == 0);
+                    else
+                        assert(body.yaw * x > 0 && g.bank * x < 0 && run.flight.view.roll * x < 0);
                     const auto limits = av::Course::flight_limits(g.stage);
                     const float height = y > 0 ? av::Course::k_ceiling : y * limits.y;
                     assert(std::abs(g.x - x * limits.x) < .001f && std::abs(g.y - height) < .001f);
                     if (x == 0 && craft == 1)
                     {
                         const float eye = run.flight.view.eye.y - av::k_railHeight;
-                        // 巡航時の下端では保持用の高低差に停止後の 0.75 m が加わる
-                        const float expectedEye = y > 0 ? height - 7.8f : height + av::Flight::k_holdViewHeight + .75f;
-                        assert(std::abs(eye - expectedEye) < .001f);
+                        // 噴射口を基準に寄せた視点が上下端のどちらでも保持される
+                        const float expectedEye = y > 0 ? height - 5.303f : height + 6.38f;
+                        assert(std::abs(eye - expectedEye) < .02f);
                         if (y > 0)
                             assert(std::abs(run.flight.view.pitch) < 16.f * av::k_rad);
                         else
@@ -339,12 +361,17 @@ void limit_sight()
                     for (int i = 0; i < hz / 2; ++i)
                         move();
                     assert(g.x == heldX && g.y == heldY && g.pitch == 0.f);
+                    if (x != 0)
+                        assert(std::abs(g.yaw * av::k_rad) < std::abs(body.yaw));
                     input.x = -x;
                     input.y = -y;
                     move();
                     const auto reverse = av::Flight::aircraft(g);
-                    assert(reverse.yaw == 0 && (y == 0 ? reverse.pitch == 0 : reverse.pitch * y < 0));
+                    assert(y == 0 ? reverse.pitch == 0 : reverse.pitch * y < 0);
                     assert((x == 0 || (g.x - heldX) * x < 0) && (y == 0 || (g.y - heldY) * y < 0));
+                    for (int i = 1; i < hz / 4; ++i)
+                        move();
+                    assert(x == 0 ? g.yaw == 0 : g.yaw * x < 0);
                 }
 }
 
@@ -453,6 +480,7 @@ void canyon_volley(float a_speed)
         run.step();
     assert(run.count() == 3 && run.count(true) == 0);
     g.ammo = 2;
+    const float initialRoll = run.flight.view.roll;
     g.bank = -av::Flight::k_maxBank;
     g.pitch = av::Flight::k_maxClimb;
     run.input.missile = true;
@@ -463,7 +491,8 @@ void canyon_volley(float a_speed)
     // 右に傾いた両翼から発射し、発射点の高低差があっても初速は共通の照準へ向ける
     const auto span = av::offset(g.shots[1].prev, g.shots[0].prev, -1);
     assert(span.y < 0 && std::abs(av::dot(span, av::Flight::aircraft(g).right) - 5.4f) < .001f);
-    assert(run.flight.view.roll == 0);
+    // 姿勢だけを与えた場合は、操縦時間を進めるまでカメラを旋回させない
+    assert(run.flight.view.roll == initialRoll);
     check_sight(run);
     g.bank = g.pitch = 0;
     for (int i = 0; i < 48; ++i)
