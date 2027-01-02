@@ -880,7 +880,7 @@ void check_aircraft_bank()
         }
 }
 
-/// @brief 旋回中の左右反転で照準、水平線、尾部の順に中央を通ることを実入力経路で検査する
+/// @brief 上下の切り返しで視線と高度差が作る間隔、左右反転時の中央通過順を検査する
 void check_ocean_turn()
 {
     for (int hz : {30, 60, 120})
@@ -893,6 +893,7 @@ void check_ocean_turn()
             auto &flight = s.flight;
             const auto &view = flight.view;
             float sightTime = -1.f, levelTime = -1.f, tailTime = -1.f;
+            int descentCrossing = -1;
             for (int tick = 0; tick < 9 * hz; ++tick)
             {
                 const int sample = tick * 60 / hz;
@@ -903,11 +904,29 @@ void check_ocean_turn()
                 check_flight_view(s);
                 assert(!g.terrainHit && g.speed == av::k_cruise);
                 assert(std::abs(view.pitch - pitch) * hz < 120.f * av::k_rad);
-                if (sample < 360 || sample > 435)
-                    continue;
                 const auto player = av::absolute(g.stage, {g.x, g.y, g.s});
                 const auto nozzle = av::JetMounts::for_craft(g.craft).nozzle;
                 const auto tail = av::JetMounts::point(player, av::Flight::aircraft(g), nozzle, 0.f);
+                // 画面高 540 換算で噴射口が照準の下に来たときを正とする
+                const float gap = (view.project(tail).y - g.sight.screen.y) * 540.f;
+                if (sample == 134)
+                    assert(gap < -55.f && view.eye.y < player.y);
+                if (sample > 134 && gap >= 0.f && descentCrossing < 0)
+                    descentCrossing = sample;
+                if (sample == 154)
+                {
+                    assert(descentCrossing >= 142 && descentCrossing <= 150);
+                    assert(view.pitch < -10.f * av::k_rad && view.eye.y > player.y + 1.5f);
+                    assert(gap > 35.f && gap < 72.f);
+                }
+                if (sample == 240 || sample == 442)
+                    assert(gap > 130.f && gap < 168.f);
+                if (sample == 378 || sample == 474)
+                    assert(gap > 12.f && gap < 56.f);
+                if (sample == 414 || sample == 494)
+                    assert(gap > 96.f && gap < 138.f);
+                if (sample < 360 || sample > 435)
+                    continue;
                 const float time = static_cast<float>(tick) / hz;
                 if (sightTime < 0.f && sign * (g.sight.screen.x - .5f) < 0.f)
                 {

@@ -155,6 +155,7 @@ struct Flight
         }
     };
     Response steering{}, turn{}, trail{}, pressure{};
+    Response laggedPitch{}, trim{};
     float cameraRoll{};
 
     /// @brief 機首、水平線、視点の横移動の順で追う。壁や回避で押された距離は舵に含めない
@@ -239,6 +240,10 @@ struct Flight
         if (a_dt <= 0.f)
             return;
         diveOrigin = a_input < 0.f ? std::max(diveOrigin, a_start) : 0.f;
+        // 浅い上下入力も旋回と同じ構図で追う。深く倒したときは移動端までの上下追従に任せる
+        const float vertical = std::abs(a_input);
+        const float partial = camera_blend(vertical / .42f) * camera_blend((1.f - vertical) / .58f);
+        trim.follow(partial * (a_input > 0.f ? .32f : 1.f), 10.f, a_dt);
         // 上昇では最も縦移動の速い空域でも、上限手前で緩め始める前に最大角に達する
         const float response = a_input > 0.f ? 44.f : 22.f;
         // 大きな角度差では、減衰と釣り合う速度が毎秒 90 度になる範囲にばねの変位を抑える
@@ -280,6 +285,8 @@ struct Flight
             // 切り返しで残った角速度が機体の可動端を越えないようにする
             const float next = a_pitch + std::clamp(change, -k_pitchRateLimit * dt, k_pitchRateLimit * dt);
             a_pitch = std::clamp(next, -maxDive, k_maxClimb);
+            // 視点の高さに使う機首角だけを遅らせる。降下中は機体の上方へ早めに回り込む
+            laggedPitch.follow(a_pitch, a_pitch > laggedPitch.value ? 10.f : 16.f, dt);
             if (a_pitch != next)
                 pitchRate = 0.f;
         }
@@ -316,21 +323,44 @@ struct Flight
         a_pitch = frame_pitch(a_pitch, tailAngle, span, .41f);
         // 上端から 40～55% は自由に動かし、外側では 35～60% に収まるよう上下角だけを補正する
         const float aim = std::atan2(a_target.y - view.eye.y, a_target.s - view.eye.s);
-        return frame_pitch(a_pitch, aim, span, a_pitch < aim ? -.10f : .05f);
+        // 視点を噴射口に寄せた後の投影ずれに備え、下側に画面高の 0.2% を残す
+        return frame_pitch(a_pitch, aim, span, a_pitch < aim ? -.10f : .048f);
     }
 
-    /// @brief 旋回時の小さな上下舵を視線で追い、見上げ中は機体の下に視点を残す
+    /// @brief 浅い上昇でバンクを戻す間は見上げ、機首が反対を向くと視線を下げて間隔を開く
+    float bank_pitch(float a_pitch) const
+    {
+        const float release = (turn.value - steering.value) * turn.value;
+        const float reverse = -trail.value * steering.value;
+        const float bank = camera_blend((std::abs(turn.value) - .55f) / .25f);
+        const float crossing = 3.5f * bank * camera_blend(release / .1f) - 3.f * camera_blend(reverse / .2f);
+        return crossing * camera_blend((a_pitch + laggedPitch.value) / .8f) *
+               (1.f - camera_blend(std::abs(a_pitch) / 5.f));
+    }
+
+    /// @brief 旋回や浅い上下舵では視線を先に向け、視点の高さを遅れて追従させる
     float frame_turn(const Game &a_game, V a_center, float a_pitch)
     {
-        const float weight = pressure.value;
+        // 切り返しで横入力が一瞬抜けても、機首を追っている視線と視点の高さを保つ
+        const float pressureWeight = pressure.value * (2.f - pressure.value);
+        const float trimWeight = (1.f - camera_blend(levelTime)) * camera_blend((20.f - std::abs(a_game.pitch)) / 8.f);
+        const float weight = std::lerp(pressureWeight, 1.f, trim.value * trimWeight);
         const float altitude = camera_blend((a_game.y - 7.f) / 8.f);
         const float rise = camera_blend((a_game.y - 14.f) / 5.f);
         const float dive = camera_blend(-a_game.pitch / k_holdPitch);
         // 深いバンクで照準が上端へ流れる分だけ視線を戻し、下降に切り返すときは早めに海面を見せる
         const float level = 4.5f * steering.value * steering.value;
-        const float pitch = a_game.pitch - 3.6f + (5.5f * altitude + level) * (1.f - dive);
+        const float down = std::tanh(-laggedPitch.value / 8.f);
+        const float descent = camera_blend(-a_game.pitch / 7.f);
+        const float bias = 2.f * down * (1.f - altitude) + descent * (5.f * altitude + .5f);
+        const float correction = bank_pitch(a_game.pitch);
+        const float pitch = a_game.pitch - 3.6f + (5.5f * altitude + level) * (1.f - dive) - bias + correction;
         const float lift = 5.6f * altitude + 1.7f * rise + .55f * camera_blend((a_game.y - 1.f) / 4.f) * (1.f - rise);
-        const float height = k_cameraHeight - .32f * a_game.pitch - lift * (1.f - .92f * dive);
+        // 高さだけは直前の機首角を残し、照準と噴射口の間隔を切り返しの後から変える
+        const float swing = std::lerp(2.9f, 1.75f, camera_blend(-laggedPitch.value / 6.f));
+        const float delay = (swing * down * (1.f - altitude) + .65f * descent - .4f * correction) *
+                            (1.f - camera_blend((std::abs(laggedPitch.value) - 10.f) / 10.f));
+        const float height = k_cameraHeight - .32f * a_game.pitch - lift * (1.f - .92f * dive) + delay;
         const float ceiling = std::min(k_diveViewHeight, k_cameraHeight + k_neutralCeiling - a_game.y);
         view.eye.y = std::lerp(view.eye.y, a_center.y + std::clamp(height, k_cameraHeight - k_climbLag, ceiling),
                                .87f * weight);
@@ -410,7 +440,7 @@ struct Flight
     /// @brief 初期配置や姿勢比較専用の撮影を水平な視点から始める
     void fixed_camera(Game &a_game)
     {
-        steering = turn = trail = pressure = {};
+        steering = turn = trail = pressure = laggedPitch = trim = {};
         a_game.yaw = cameraRoll = 0.f;
         diveOrigin = diveTravel = 0.f;
         heightLag = followSpeed = cameraLag = followPitch = previousPitchTarget = 0.f;
